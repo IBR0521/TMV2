@@ -1,0 +1,401 @@
+import { randomUUID } from 'node:crypto';
+import {
+  checkDraft,
+  matchCustomer,
+  matchFacility,
+  normalizeMc,
+  type DraftStop,
+  type RateConDraft,
+} from '@/domain/rate-con';
+import type { Json } from '../db/database.types';
+import type { Ctx } from '../context';
+import { fail } from '../db/errors';
+import { ActionError } from '../errors';
+import * as audit from './audit';
+import { listCustomers, saveCustomer } from './customers';
+import { BUCKET } from './documents';
+import { listFacilities, saveFacility } from './facilities';
+import { moveLoad, saveCharge, saveLoad, saveStop } from './loads';
+import { clearCardFor } from './suggestions';
+
+/**
+ * A rate confirmation, from the file to the load.
+ *
+ * docs/spec/screens.md, row 3: "Drop a rate con for an AI draft, or type it
+ * in." This is the first half. The worker reads the document (worker/ai) and
+ * leaves a draft on the row; everything here is about showing that draft to a
+ * person and writing what they confirm.
+ *
+ * Nothing in this file trusts the draft. It is one model's claim about a
+ * scanned page: the office sees every field, the ones nobody is sure of are
+ * marked, and the load is written by the same services the manual screens use,
+ * with the clicking user's ctx — so a load that came off a rate con is
+ * indistinguishable, in the database, from one that was typed.
+ */
+const ALLOWED_MIME: readonly string[] = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+
+export type StartInput = { path: string; mime: string; sizeBytes: number };
+
+/**
+ * Record the uploaded file and the document on top of it.
+ *
+ * The insert is what starts everything: a database trigger writes the
+ * document.uploaded event and queues the worker job in the same transaction
+ * (CLAUDE.md rule 4), so by the time this returns the reading is already on
+ * its way.
+ */
+export async function startRateCon(ctx: Ctx, input: StartInput): Promise<string> {
+  if (!input.path.startsWith(`${ctx.companyId}/`)) {
+    throw new ActionError('That file does not belong to this carrier.');
+  }
+  if (!ALLOWED_MIME.includes(input.mime)) {
+    throw new ActionError('Upload a PDF or a photo of the rate con.');
+  }
+
+  const { data: file, error } = await ctx.db
+    .from('files')
+    .insert({
+      company_id: ctx.companyId,
+      storage_path: input.path,
+      mime: input.mime,
+      size_bytes: input.sizeBytes,
+      uploaded_by: ctx.userId,
+    })
+    .select('id')
+    .single();
+
+  if (error) fail(error, 'That file could not be recorded.');
+
+  const { data: document, error: documentError } = await ctx.db
+    .from('documents')
+    .insert({
+      company_id: ctx.companyId,
+      file_id: file.id,
+      kind: 'rate_con',
+      uploaded_by: ctx.userId,
+    })
+    .select('id')
+    .single();
+
+  if (documentError) {
+    // Nothing points at the file, so it does not stay.
+    await ctx.db.from('files').delete().eq('company_id', ctx.companyId).eq('id', file.id);
+    await ctx.db.storage.from(BUCKET).remove([input.path]);
+    fail(documentError, 'That rate con could not be recorded.');
+  }
+
+  return document.id;
+}
+
+/** Where to put the file. The server names it; a client never chooses a path. */
+export function uploadPath(ctx: Ctx, mime: string): string {
+  const extension = mime === 'application/pdf' ? 'pdf' : mime.replace('image/', '');
+  return `${ctx.companyId}/${randomUUID()}.${extension}`;
+}
+
+// ---------------------------------------------------------------------------
+// Showing the draft
+// ---------------------------------------------------------------------------
+export type StopChoice = {
+  stop: DraftStop;
+  /** The facility this stop is already on record as, if it is. */
+  facilityId: string | null;
+};
+
+export type DraftView = {
+  documentId: string;
+  status: 'uploaded' | 'extracting' | 'needs_review' | 'confirmed' | 'failed';
+  draft: RateConDraft | null;
+  /** Why there is no draft, in the words the worker left. */
+  problem: string | null;
+  /** True when no reading key is set up and the draft was invented. */
+  standIn: boolean;
+  /** Set once the load has been made, so the screen can point at it. */
+  loadId: string | null;
+  customers: { id: string; name: string }[];
+  facilities: { id: string; name: string }[];
+  matchedCustomerId: string | null;
+  stops: StopChoice[];
+  /** A load already carrying this broker reference: the same rate con twice. */
+  duplicate: { loadId: string; loadNumber: string } | null;
+};
+
+type StoredExtraction = { draft?: unknown };
+
+function draftIn(extracted: unknown): RateConDraft | null {
+  if (extracted === null || typeof extracted !== 'object') return null;
+  const draft = (extracted as StoredExtraction).draft;
+  return draft === undefined ? null : (draft as RateConDraft);
+}
+
+export async function getRateCon(ctx: Ctx, documentId: string): Promise<DraftView | null> {
+  const { data: document, error } = await ctx.db
+    .from('documents')
+    .select('id, kind, extraction_status, extracted, extraction_error, extracted_by, load_id')
+    .eq('company_id', ctx.companyId)
+    .eq('id', documentId)
+    .maybeSingle();
+
+  if (error) fail(error, 'That rate con could not be read.');
+  if (document === null || document.kind !== 'rate_con') return null;
+
+  // Only a reading that passed its checks is offered for review. A reading
+  // that failed them is still on the row — the first thing anyone asks is what
+  // it got wrong — but it is evidence, not a draft, and a screen that showed it
+  // with a Save button would undo the entire point of validating in code.
+  const draft =
+    document.extraction_status === 'needs_review' || document.extraction_status === 'confirmed'
+      ? draftIn(document.extracted)
+      : null;
+
+  const base: DraftView = {
+    documentId: document.id,
+    status: document.extraction_status,
+    draft,
+    problem: document.extraction_error,
+    standIn: document.extracted_by === 'stand-in',
+    loadId: document.load_id,
+    customers: [],
+    facilities: [],
+    matchedCustomerId: null,
+    stops: [],
+    duplicate: null,
+  };
+
+  if (draft === null) return base;
+
+  const [customers, facilities] = await Promise.all([listCustomers(ctx), listFacilities(ctx)]);
+
+  const known = customers.map((customer) => ({
+    id: customer.id,
+    name: customer.name,
+    mcNumber: customer.mcNumber,
+  }));
+  const docks = facilities.map((facility) => ({
+    id: facility.id,
+    name: facility.name,
+    address: facility.address,
+  }));
+
+  return {
+    ...base,
+    customers: customers.map((customer) => ({ id: customer.id, name: customer.name })),
+    facilities: facilities.map((facility) => ({ id: facility.id, name: facility.name })),
+    matchedCustomerId: matchCustomer(draft, known),
+    stops: draft.stops.map((stop) => ({ stop, facilityId: matchFacility(stop, docks) })),
+    duplicate: await duplicateOf(ctx, draft.brokerRef, document.id),
+  };
+}
+
+/**
+ * The same rate con, already a load.
+ *
+ * A broker sends the rate con, then sends it again with a correction, and the
+ * office uploads both. Two loads for one job is the kind of mistake that is
+ * found at invoicing, so the reference is checked here and the screen says so
+ * before anybody presses the button.
+ */
+async function duplicateOf(
+  ctx: Ctx,
+  brokerRef: string | null,
+  documentId: string,
+): Promise<{ loadId: string; loadNumber: string } | null> {
+  if (brokerRef === null || brokerRef.trim() === '') return null;
+
+  const { data, error } = await ctx.db
+    .from('loads')
+    .select('id, load_number')
+    .eq('company_id', ctx.companyId)
+    .eq('broker_ref', brokerRef.trim())
+    .neq('status', 'cancelled')
+    .limit(1)
+    .maybeSingle();
+
+  if (error) fail(error, 'The loads could not be checked for a duplicate.');
+  if (data === null) return null;
+
+  // A document that already made its own load is not a duplicate of itself.
+  const { data: mine } = await ctx.db
+    .from('documents')
+    .select('id')
+    .eq('company_id', ctx.companyId)
+    .eq('id', documentId)
+    .eq('load_id', data.id)
+    .maybeSingle();
+
+  return mine === null ? { loadId: data.id, loadNumber: data.load_number } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Writing the load
+// ---------------------------------------------------------------------------
+export type ConfirmStop = {
+  /** An existing facility, or null to create one from what the document says. */
+  facilityId: string | null;
+  /** Only read when a facility is being created: the dock's own zone. */
+  timezone: string;
+  apptStart: string | null;
+  apptEnd: string | null;
+  reference: string | null;
+};
+
+export type ConfirmInput = {
+  documentId: string;
+  customerId: string | null;
+  brokerRef: string | null;
+  totalMiles: number | null;
+  stops: ConfirmStop[];
+};
+
+/**
+ * What the person changed. Kept so a field the reader always gets wrong can be
+ * found later instead of guessed at (docs/spec/architecture.md, step 6).
+ */
+function correctionsIn(draft: RateConDraft, input: ConfirmInput): Record<string, Json> {
+  const changes: Record<string, Json> = {};
+
+  const note = (field: string, from: string | number | null, to: string | number | null) => {
+    if ((from ?? null) !== (to ?? null)) changes[field] = { from: from ?? null, to: to ?? null };
+  };
+
+  note('brokerRef', draft.brokerRef, input.brokerRef);
+  note('totalMiles', draft.totalMiles, input.totalMiles);
+
+  for (const [index, stop] of input.stops.entries()) {
+    const read = draft.stops[index];
+    if (read === undefined) continue;
+    note(`stops.${index}.apptStart`, read.apptStart, stop.apptStart);
+    note(`stops.${index}.apptEnd`, read.apptEnd, stop.apptEnd);
+    note(`stops.${index}.reference`, read.reference, stop.reference);
+  }
+
+  return changes;
+}
+
+/** The dock as the document describes it, on one line, as facilities store it. */
+function addressOf(stop: DraftStop): string {
+  const place = [stop.city, stop.state].filter((part) => part !== null).join(', ');
+  const line = [stop.address, place, stop.zip].filter((part) => part !== null && part !== '');
+  return line.join(' ').trim();
+}
+
+export async function createLoadFromDraft(ctx: Ctx, input: ConfirmInput): Promise<string> {
+  const view = await getRateCon(ctx, input.documentId);
+  if (view === null) throw new ActionError('That rate con is no longer there.');
+  if (view.loadId !== null) throw new ActionError('That rate con is already a load.');
+
+  const draft = view.draft;
+  if (draft === null) {
+    throw new ActionError('There is no reading of that document to confirm.');
+  }
+  if (input.stops.length !== draft.stops.length) {
+    throw new ActionError('The stops do not match the document. Open it again.');
+  }
+
+  // The checks run once more here, on the server, because the browser's copy of
+  // the draft is not what we believe: a draft that failed arithmetic must not
+  // become a load whatever is posted.
+  const checked = checkDraft(draft);
+  if (!checked.usable) {
+    throw new ActionError(`That reading does not hold up: ${checked.problems[0]?.what ?? 'it is wrong'}.`);
+  }
+
+  // The broker. Creating one from the document is a choice the office made on
+  // the screen, so it is made with their ctx like any other customer.
+  let customerId = input.customerId;
+  if (customerId === null && draft.brokerName !== null) {
+    customerId = await saveCustomer(ctx, {
+      name: draft.brokerName,
+      type: 'broker',
+      mcNumber: normalizeMc(draft.brokerMcNumber),
+      billingEmail: null,
+      paymentTermsDays: 30,
+      // The defaults a new broker starts on; the customer screen is where
+      // somebody who knows their terms puts the real ones in.
+      sendMode: 'email',
+    });
+  }
+
+  const loadId = await saveLoad(ctx, {
+    customerId,
+    brokerRef: input.brokerRef,
+    totalMiles: input.totalMiles,
+    emptyMiles: null,
+    notes: null,
+  });
+
+  for (const [index, stop] of input.stops.entries()) {
+    const read = draft.stops[index]!;
+
+    let facilityId = stop.facilityId;
+    if (facilityId === null && read.name !== null) {
+      facilityId = await saveFacility(ctx, {
+        name: read.name,
+        address: addressOf(read),
+        timezone: stop.timezone,
+        detentionFreeMinutes: 120,
+        notes: null,
+      });
+    }
+
+    await saveStop(ctx, {
+      loadId,
+      seq: index + 1,
+      type: read.type,
+      facilityId,
+      apptStart: stop.apptStart,
+      apptEnd: stop.apptEnd,
+      reference: stop.reference,
+      notes: null,
+    });
+  }
+
+  // The money, as the document printed it. The lines were checked against the
+  // total before the draft was ever offered, so they go on as they are; a
+  // document with one figure and no breakdown becomes one linehaul line.
+  const charges =
+    draft.charges.length > 0
+      ? draft.charges
+      : [{ kind: 'linehaul' as const, description: null, amountCents: draft.totalRateCents ?? 0 }];
+
+  for (const charge of charges) {
+    await saveCharge(ctx, {
+      loadId,
+      kind: charge.kind,
+      description: charge.description,
+      amountCents: charge.amountCents,
+      billCustomer: true,
+      payDriver: false,
+    });
+  }
+
+  // A rate con is a booking: the broker has committed the freight to us. So the
+  // load goes on as booked, which is what asks the worker for a driver.
+  await moveLoad(ctx, loadId, 'booked');
+
+  const corrections = correctionsIn(draft, input);
+
+  const { error } = await ctx.db
+    .from('documents')
+    .update({
+      extraction_status: 'confirmed',
+      load_id: loadId,
+      corrections,
+    })
+    .eq('company_id', ctx.companyId)
+    .eq('id', input.documentId);
+
+  if (error) fail(error, 'The rate con could not be marked as done.');
+
+  await clearCardFor(ctx, `document.uploaded:${input.documentId}`);
+
+  await audit.record(ctx, {
+    action: 'load.created_from_rate_con',
+    subjectType: 'load',
+    subjectId: loadId,
+    before: { documentId: input.documentId, read: draft.uncertain },
+    after: { corrections },
+  });
+
+  return loadId;
+}

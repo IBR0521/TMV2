@@ -19,6 +19,7 @@ export type Suggestion = {
   subjectType: string | null;
   subjectId: string | null;
   actionName: string | null;
+  actionParams: Record<string, unknown>;
   createdAt: string;
 };
 
@@ -78,7 +79,7 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
 export async function listOpen(ctx: Ctx): Promise<Suggestion[]> {
   const { data, error } = await ctx.db
     .from('suggestions')
-    .select('id, type, title, detail, subject_type, subject_id, action_name, created_at')
+    .select('id, type, title, detail, subject_type, subject_id, action_name, action_params, created_at')
     .eq('company_id', ctx.companyId)
     .eq('status', 'open')
     .order('created_at', { ascending: false });
@@ -93,6 +94,7 @@ export async function listOpen(ctx: Ctx): Promise<Suggestion[]> {
     subjectType: row.subject_type,
     subjectId: row.subject_id,
     actionName: row.action_name,
+    actionParams: (row.action_params ?? {}) as Record<string, unknown>,
     createdAt: row.created_at,
   }));
 }
@@ -119,7 +121,7 @@ async function resolve(
     .eq('company_id', ctx.companyId)
     .eq('id', suggestionId)
     .eq('status', 'open')
-    .select('id, type, title, detail, subject_type, subject_id, action_name, created_at')
+    .select('id, type, title, detail, subject_type, subject_id, action_name, action_params, created_at')
     .maybeSingle();
 
   if (error) fail(error, 'That card could not be updated.');
@@ -133,8 +135,29 @@ async function resolve(
     subjectType: data.subject_type,
     subjectId: data.subject_id,
     actionName: data.action_name,
+    actionParams: (data.action_params ?? {}) as Record<string, unknown>,
     createdAt: data.created_at,
   };
+}
+
+/**
+ * Take down the card for something that has now been done on its own screen.
+ *
+ * Some cards are not accepted, they are followed: a rate con card leads to the
+ * review screen, because creating a load from a draft nobody looked at is
+ * exactly what the review step exists to prevent. Once the load is made the
+ * card has no job left, and the office should not have to tidy up after
+ * itself.
+ */
+export async function clearCardFor(ctx: Ctx, dedupeKey: string): Promise<void> {
+  const { error } = await ctx.db
+    .from('suggestions')
+    .update({ status: 'accepted', resolved_at: new Date().toISOString(), resolved_by: ctx.userId })
+    .eq('company_id', ctx.companyId)
+    .eq('dedupe_key', dedupeKey)
+    .eq('status', 'open');
+
+  if (error) fail(error, 'That card could not be updated.');
 }
 
 export async function dismiss(ctx: Ctx, suggestionId: string): Promise<void> {

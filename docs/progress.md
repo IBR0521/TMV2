@@ -1,10 +1,118 @@
 # Progress
 
+## Phase 3b — Reading rate confirmations
+
+**Status: built and proven on localhost, with no API key involved.** The owner's
+instruction on 27 November 2026 was to leave every account and API connection
+until the end and keep building against the local stack, so that is what this
+is: the whole path works, and the one step that needs money is behind a seam
+with a stand-in on the other side of it.
+
+### What is there
+
+1. **The checks, before anything else.** `src/domain/rate-con.ts` decides
+   whether a reading is believable: charges that do not add up to the printed
+   total, a state code that is not a state, a mileage nobody could drive, a
+   missing pickup or delivery. It separates a *problem* (the draft is wrong, so
+   it is refused) from *uncertainty* (it may be right, so the field is marked
+   and a person looks). 29 tests.
+2. **One seam, two readers.** `worker/ai/reader.ts` is the whole surface
+   TruckMates has for reading a document: bytes in, a claim out.
+   `worker/ai/claude.ts` is the real one — claude-haiku-5-5 with a strict output
+   schema, one retry on claude-sonnet-5-5 at a higher effort, typed error
+   handling, refusal and truncation handled, and prices in one table so the
+   recorded cost can be checked against the bill. `worker/ai/stand-in.ts`
+   invents a draft when there is no key.
+3. **The model transcribes; code converts.** Every figure is asked for as the
+   document printed it — "$2,520.00", not 252000 — and turned into integer cents
+   by the same parser the manual form uses. A model that multiplies by a hundred
+   for us is a model we have to trust with arithmetic.
+4. **The pipeline, in the spec's order.** `worker/ai/pipeline.ts`: claim the
+   document so a repeated job cannot pay twice, hash the bytes and reuse an
+   earlier reading of the same file for nothing, refuse a file no model can read
+   *before* touching the quota, reserve one document of quota atomically, read,
+   check, retry once, store. A ten-minute takeover means a crashed worker does
+   not leave a document saying "being read" for ever.
+5. **Off means off.** The reading happens in a fact fetcher, which
+   `worker/tasks/process-event.ts` only calls once the company's mode for the
+   rule is not "off". A carrier who turns rate con reading off in Settings has
+   no model called and nothing billed.
+6. **The review screen** is `/loads/new?document=…`: the same screen as typing a
+   load in, because it is the same thing being made. Uncertain fields are
+   outlined and say "Check this". The broker and every dock are matched to
+   records the carrier already has, and where there is no match the choice is to
+   add one — never a silent new facility. Charges are shown and not editable
+   there; they go on the load as printed, and a line is changed on the load,
+   where it is audited.
+7. **Cards lead, they do not act.** A rate con card on Today is a link to the
+   review screen, not an Accept button. A load made from a draft nobody looked
+   at is exactly what the review step exists to prevent.
+8. **The money counter is honest.** One rate con read by haiku costs about six
+   hundredths of a cent, which an integer-cent column rounds to nothing, so
+   `ai_usage` now accumulates in millionths of a dollar and keeps the cent
+   figure as the rounded total.
+
+### What the guard found
+
+`tm_company_id_functions()` is a new migration that lists every function in
+`public` which takes a company_id argument and which `authenticated` may
+execute. CLAUDE.md rule 1 says there must be none; `tests/rls/functions.test.ts`
+asserts the list is empty.
+
+It found two the moment it existed — both of the quota functions written an hour
+earlier in this same phase. Supabase's default privileges grant EXECUTE on every
+new function in `public` to `anon` and `authenticated` directly, so the
+`revoke all ... from public` they were created with did nothing, and any
+signed-in user could have called them with any company's id. Migration
+`20261127000500_ai_function_grants.sql` revokes them properly. The lesson is the
+guard, not the fix: this is a mistake that would have been made again.
+
+### A defect the end-to-end test found
+
+The review screen offered a draft that the checks had already refused, with a
+"Save as booked" button on it. The failed reading is deliberately kept on the
+document row — the first thing anyone asks is what it got wrong — and
+`getRateCon` was handing that stored draft to the screen without looking at the
+document's status. The server would still have refused to write it, but a screen
+that shows a refused reading as a load to save undoes the entire point of
+validating in code. Both the service and the worker's repeat-job path now offer
+a draft only when its checks passed.
+
+### What has actually been proven on localhost
+
+- A rate con PDF uploaded through the screen becomes a draft, is reviewed, and
+  is saved as a **booked** load with both stops, both facilities created, the
+  broker added as a customer, and both charges — then `load.booked` puts
+  "#1000 needs a driver" on Today. The whole spine, in one run.
+- The same file uploaded a second time is read again for free from the first
+  reading, and the screen says load #1000 already carries that reference rather
+  than letting somebody make a second load for one job.
+- A reading whose lines come to $2,220 against a printed $2,400 is refused in
+  those words, with the manual form on the same screen.
+- `ai_usage` records one document per rate con — not two for the retry, and not
+  a second one for the re-upload.
+- `authenticated` cannot call either quota function, and nothing is written by
+  the attempt.
+
+### What 3b does not do
+
+- **No real extraction has ever run.** `worker/ai/claude.ts` is written,
+  typechecked and unreachable without `ANTHROPIC_API_KEY`. Its prompt and its
+  schema are a considered guess at what reads a rate con well; the first ten
+  real documents will change them, and that is the work the owner's ten rate
+  cons are for.
+- **PODs and receipts** are the same event in the spec's catalogue and the same
+  pipeline, but their rules are phases 4 and 6. The trigger fires for rate cons
+  only, so nothing queues work no rule can do.
+- **Corrections are recorded, not used.** Every field the office types over is
+  stored on the document. Tuning the prompt from them needs real readings first.
+
 ## Phase 3a — Loads and dispatch
 
 **Status: everything 3a set out to do is built on branch `phase-3a-loads`.**
-The owner approved the plan and the three-way split on 26 November 2026.
-Nothing is pushed and there is no pull request yet.
+The owner approved the plan and the three-way split on 26 November 2026. It is
+pushed, pull request 4 is open with Auto-fix on, and the owner has not merged
+it yet.
 
 ### What is there
 

@@ -29,6 +29,7 @@
     "test:visual": "playwright test tests/visual"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@sentry/nextjs": "11.17.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",

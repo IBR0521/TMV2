@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "ai_usage": {
                   Row: {
-                    "company_id": string,"cost_cents": number,"created_at": string,"documents": number,"id": string,"month": string,"updated_at": string
+                    "company_id": string,"cost_cents": number,"cost_micros": number,"created_at": string,"documents": number,"id": string,"month": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"cost_cents"?: number,"created_at"?: string,"documents"?: number,"id"?: string,"month": string,"updated_at"?: string
+                    "company_id": string,"cost_cents"?: number,"cost_micros"?: number,"created_at"?: string,"documents"?: number,"id"?: string,"month": string,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"cost_cents"?: number,"created_at"?: string,"documents"?: number,"id"?: string,"month"?: string,"updated_at"?: string
+                    "company_id"?: string,"cost_cents"?: number,"cost_micros"?: number,"created_at"?: string,"documents"?: number,"id"?: string,"month"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -241,14 +241,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "company_id": string,"created_at": string,"extracted": Json | null,"extracted_at": string | null,"extracted_by": string | null,"extraction_error": string | null,"extraction_status": Database["public"]['Enums']["extraction_status"],"file_id": string,"id": string,"kind": Database["public"]['Enums']["document_kind"],"load_id": string | null,"stop_id": string | null,"updated_at": string,"uploaded_by": string | null
+                    "company_id": string,"corrections": Json | null,"created_at": string,"extracted": Json | null,"extracted_at": string | null,"extracted_by": string | null,"extraction_error": string | null,"extraction_status": Database["public"]['Enums']["extraction_status"],"file_id": string,"id": string,"kind": Database["public"]['Enums']["document_kind"],"load_id": string | null,"stop_id": string | null,"updated_at": string,"uploaded_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id": string,"id"?: string,"kind": Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
+                    "company_id": string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id": string,"id"?: string,"kind": Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Update: {
-                    "company_id"?: string,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
+                    "company_id"?: string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -763,8 +763,19 @@ isOneToOne: false
 "tm_apply_tenant_rls":
 { Args: { "p_ops"?: string,"p_table": string }; Returns: undefined
                            },
+"tm_company_id_functions":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "arguments": string,"function_name": string
+            }[]
+                           },
 "tm_create_company_with_owner":
 { Args: { "p_dot_number": string,"p_mc_number": string,"p_name": string,"p_timezone": string }; Returns: string
+                           },
+"tm_record_ai_cost":
+{ Args: { "p_company_id": string,"p_cost_micros": number,"p_month": string }; Returns: undefined
+                           },
+"tm_reserve_ai_document":
+{ Args: { "p_company_id": string,"p_month": string,"p_quota": number }; Returns: boolean
                            },
 "tm_tenant_tables":
 { Args: Record<PropertyKey, never>; Returns: {

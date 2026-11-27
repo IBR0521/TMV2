@@ -1,6 +1,7 @@
 import type { Task } from 'graphile-worker';
 import { defaultModeFor, isAutomationMode, type AutomationMode } from '../../src/domain/automation';
 import { serviceDb } from '../db';
+import { documentReadingFor } from '../facts/document-reading';
 import { driverCandidatesFor } from '../facts/driver-candidates';
 import { stopDwellFor } from '../facts/stop-dwell';
 import { rulesListeningFor } from '../rules';
@@ -64,6 +65,10 @@ async function factsFor(rule: Rule, event: WorkerEvent): Promise<RuleFacts> {
 
   if (rule.needs === 'driver_candidates') {
     return driverCandidatesFor(event.companyId, event.subjectId);
+  }
+
+  if (rule.needs === 'document_reading') {
+    return documentReadingFor(event.companyId, event.subjectId);
   }
 
   return { dwell: await stopDwellFor(event.companyId, event.subjectId) };

@@ -1,5 +1,6 @@
 import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
+import { documentUploadedRule } from './document-uploaded';
 import { loadBookedRule } from './load-booked';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
@@ -14,6 +15,7 @@ const RULES: readonly Rule[] = [
   complianceExpiringRule,
   loadBookedRule,
   stopDepartedRule,
+  documentUploadedRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

@@ -1,0 +1,141 @@
+import { createHash } from 'node:crypto';
+import type { RateConDraft } from '../../src/domain/rate-con';
+import type { Reader, Reading, Source } from './reader';
+
+/**
+ * A reader for a laptop with no API key.
+ *
+ * It does not read the document. It cannot: that is the whole job of the other
+ * reader. What it does is answer in exactly the shape a real reading has, so
+ * the quota, the validation, the matching, the review screen and the automation
+ * card can all be built and used before anyone signs up for anything.
+ *
+ * There are three answers, one for each path the pipeline has: a clean reading,
+ * a reading with a field nobody is sure of, and a reading whose charges do not
+ * add up and is therefore refused. A document can ask for one by carrying the
+ * marker "TM-STANDIN:question" in its text, which is how the end-to-end tests
+ * say which path they are testing. Anything else — a real rate con somebody
+ * drops in while trying the screens out — is decided by the file's own hash, so
+ * the same document always gives the same draft and a screen being worked on
+ * does not change under you between page loads.
+ *
+ * It writes "stand-in" into documents.extracted_by, and every screen that
+ * shows a draft says so in words. A made-up draft that looks like a reading of
+ * the carrier's own paperwork would be the worst bug in TruckMates, so it is
+ * labelled at the source rather than remembered about later.
+ */
+const CLEAN: RateConDraft = {
+  brokerName: 'Northline Logistics',
+  brokerMcNumber: '883102',
+  brokerRef: 'NL-774120',
+  totalRateCents: 271_200,
+  charges: [
+    { kind: 'linehaul', description: null, amountCents: 252_000 },
+    { kind: 'fuel_surcharge', description: null, amountCents: 19_200 },
+  ],
+  stops: [
+    {
+      type: 'pickup',
+      name: 'Memphis Rail Yard',
+      address: '2345 Channel Avenue',
+      city: 'Memphis',
+      state: 'TN',
+      zip: '38113',
+      apptStart: '2026-12-01T08:00',
+      apptEnd: '2026-12-01T10:00',
+      reference: 'PO 44182',
+    },
+    {
+      type: 'delivery',
+      name: 'Atlanta Crossdock',
+      address: '1890 Fulton Industrial Boulevard',
+      city: 'Atlanta',
+      state: 'GA',
+      zip: '30336',
+      apptStart: '2026-12-02T13:00',
+      apptEnd: '2026-12-02T15:00',
+      reference: null,
+    },
+  ],
+  totalMiles: 390,
+  uncertain: [],
+};
+
+/** The usual case: most of it read, one window nobody would swear to. */
+const WITH_A_QUESTION: RateConDraft = {
+  ...CLEAN,
+  brokerName: 'Pelham Freight Brokers',
+  brokerMcNumber: '611904',
+  brokerRef: null,
+  totalRateCents: 185_000,
+  charges: [{ kind: 'linehaul', description: null, amountCents: 185_000 }],
+  stops: [
+    { ...CLEAN.stops[0]!, name: 'Birmingham Steel', city: 'Birmingham', state: 'AL', zip: '35206' },
+    {
+      ...CLEAN.stops[1]!,
+      name: 'Nashville DC',
+      city: 'Nashville',
+      state: 'TN',
+      zip: '37210',
+      apptStart: null,
+      apptEnd: null,
+    },
+  ],
+  totalMiles: 191,
+  uncertain: ['stops.1.apptStart'],
+};
+
+/** The refusal: the lines do not come to the printed total, so nobody saves it. */
+const DOES_NOT_ADD_UP: RateConDraft = {
+  ...CLEAN,
+  brokerName: 'Gulf Lane Transport Services',
+  brokerMcNumber: '420881',
+  brokerRef: 'GL-20918',
+  totalRateCents: 240_000,
+  charges: [
+    { kind: 'linehaul', description: null, amountCents: 198_000 },
+    { kind: 'fuel_surcharge', description: null, amountCents: 24_000 },
+  ],
+  totalMiles: 612,
+  uncertain: [],
+};
+
+const DRAFTS: readonly RateConDraft[] = [CLEAN, WITH_A_QUESTION, DOES_NOT_ADD_UP];
+
+const ASKED_FOR: Record<string, RateConDraft> = {
+  clean: CLEAN,
+  question: WITH_A_QUESTION,
+  mismatch: DOES_NOT_ADD_UP,
+};
+
+function draftFor(source: Source): RateConDraft {
+  // latin1 so a PDF's binary stretches cannot throw off the search.
+  const marker = source.bytes.toString('latin1').match(/TM-STANDIN:(clean|question|mismatch)/);
+  const asked = marker === null ? undefined : ASKED_FOR[marker[1]!];
+  if (asked !== undefined) return asked;
+
+  const digest = createHash('sha256').update(source.bytes).digest();
+  return DRAFTS[digest[0]! % DRAFTS.length]!;
+}
+
+export function standInReader(): Reader {
+  return {
+    name: 'stand-in',
+    read: (source, model): Promise<Reading> => {
+      const draft = draftFor(source);
+
+      return Promise.resolve({
+        ok: true,
+        draft,
+        // The raw column is meant to be what the reader returned, and what this
+        // reader returned is an invention. Saying so there too means a draft
+        // can be traced back to this file from the database alone.
+        raw: { standIn: true, model, draft },
+        model,
+        // Nothing was spent. The quota is still taken, because the point of a
+        // stand-in is that the path behaves the same.
+        costMicros: 0,
+      });
+    },
+  };
+}

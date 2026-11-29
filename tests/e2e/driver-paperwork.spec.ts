@@ -67,11 +67,17 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   await phonePage.getByRole('button', { name: 'Send it' }).click();
   await expect(phonePage.getByText(/waiting/)).toBeHidden({ timeout: 60_000 });
 
-  // The office has the document on the load, and a card about it.
-  await officePage.goto('/today');
-  await expect(officePage.getByText(/has a signed POD on its last stop/)).toBeVisible({
-    timeout: 60_000,
-  });
+  // The office has the document on the load, and a card about it. Today
+  // carries new cards over Realtime — today-live.spec.ts is what proves that
+  // — but this test is about the paperwork, so it asks again rather than
+  // depending on a socket that has been idle through six screens of setup.
+  await expect(async () => {
+    await officePage.goto('/today');
+    await expect(officePage.getByText(/has a signed POD on its last stop/)).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 90_000 });
+
   await expect(officePage.getByText(/no reading key is set up yet/)).toBeVisible();
 
   // Accepting it runs the same service the automatic move would have run.
@@ -102,10 +108,12 @@ test('a photograph nobody can read is sent back to the driver', async ({ browser
   await expect(phonePage.getByText('Take it again', { exact: true })).toBeVisible();
 
   // And the office, who cannot see any of that, is told a load is waiting.
-  await officePage.goto('/today');
-  await expect(officePage.getByText(/photograph .* paperwork again/)).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(async () => {
+    await officePage.goto('/today');
+    await expect(officePage.getByText(/photograph .* paperwork again/)).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 90_000 });
 
   await office.close();
   await phone.close();

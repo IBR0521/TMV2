@@ -1,5 +1,91 @@
 # Progress
 
+## Phase 4b — Paperwork
+
+**Status: built and proven on localhost.** Photographs of freight paperwork,
+from a phone at a dock to the office's records, with a POD that finishes the
+load. Push and the install walkthrough are 4c, which the owner approved
+splitting off on 29 November 2026.
+
+### What is there
+
+1. **A PDF writer with no library** (`src/domain/pdf.ts`). A JPEG goes in
+   under /DCTDecode exactly as it is, so the whole job is a header, three
+   objects per page and a table of byte offsets. The same reasoning as the
+   IndexedDB layer: this runs on a driver's phone, and a dependency here is a
+   dependency in the one place where a broken build means somebody in a yard
+   unable to send a POD. The test reads the file back and checks every offset
+   lands on the object it claims; a PDF built from two real JPEGs opens, and
+   macOS Quick Look renders it with the photo centred.
+2. **The camera step.** A four-megabyte photo of a flat piece of paper is
+   resized before it is anything else — which also turns an iPhone's HEIC into
+   a JPEG and gives the driver exactly the bytes that will be sent. A file
+   already a small JPEG is left alone.
+3. **Pages are written to the phone as they are taken**, not when send is
+   pressed, and nothing uploads until the driver says it is finished: half a
+   bill of lading is worse than none, because it looks like a whole one.
+4. **A resumable upload**, and the file always goes up before the fact that
+   points at it. Nothing is ever overwritten — each capture has its own name,
+   made on the phone — which is why a driver needs permission only to put a
+   file in, and not to read the folder or replace what is in it.
+5. **The worker files it.** A driver never writes the files row or the
+   documents row; those are the carrier's records, and making them is what
+   sets off the look.
+6. **Looking at a photograph** is a much smaller question than reading a rate
+   con, so it runs the cheapest model at the lowest effort through the same
+   seam phase 3b built, with the same quota and cost ledger.
+7. **One line, drawn in a pure function** (`src/domain/photo.ts`): only
+   "nobody can read it" sends a driver back to the paperwork. A wrong button
+   or an unsigned POD is kept and reported, because a driver already walking
+   away should not be sent back over a tick box.
+8. **A signed POD on the last stop delivers the load** — and never on a
+   stand-in verdict. With no API key the reader invents "readable, signed",
+   so there the rule offers the card instead and accepting it runs the same
+   service the automatic move would have run.
+9. **D5, Me**: the driver's own paperwork, read-only, with a camera for a
+   renewal. The renewal goes through driver_facts like everything else, and
+   lands with no expiry date — a driver who could type their own would make
+   the compliance rule a formality. The office gets a card to put the date on.
+
+### What this phase found
+
+- **Three bugs of mine, all caught by the end-to-end tests.** Starting a
+  capture and adding its first page in one tap read a stale closure, so the
+  page vanished. A fact dropped from the outbox the moment the office took it
+  sprang back off the screen until the worker applied it — it is now kept
+  until the office's own copy shows it. And nothing told a phone its POD was
+  no good: the app now syncs every half minute while it is open and in front
+  of somebody, until push arrives in 4c.
+- **The RLS sweep caught a policy that was too wide.** Drivers were given
+  select on their carrier's whole storage folder along with insert. "A driver
+  reaches nothing in the bucket" stopped being true, which it should not have.
+  Insert only now — and dropping the read turned out to need the upload to
+  stop asking to overwrite, which it never needed to do.
+- **Two rules asking the same question** would have cost two model calls per
+  photograph. Facts are now fetched once per event.
+- **A stale worker cost an hour, for the second time in this phase.** There is
+  a `pnpm worker:dev` now, which reloads.
+
+### What has actually been proven on localhost
+
+A driver works both stops, photographs a two-page POD, drops the bad page,
+sends it; the file reaches storage, the worker files it and looks at it, and
+the office gets the card that finishes the load. And a photograph nobody can
+read comes back to the driver on the screen they are standing in front of,
+with the office told separately that a load is waiting on it.
+
+### What 4b does not do
+
+- **No real photograph has ever been read.** The Claude reader for photos is
+  written, typechecked and unreachable without a key. Its prompt is a
+  considered guess at what a blurred POD looks like to a model; the first ten
+  real photographs will change it.
+- **A retake can take up to half a minute to reach the phone.** That is the
+  poll, and it is what there is until push lands in 4c.
+- **The office cannot look at a driver's photograph yet** on the load screen.
+  The document row is there with its file; a viewer is a small piece of office
+  work that belongs with the invoice attachments in phase 5.
+
 ## Phase 4a — The driver app, offline
 
 **Status: built and proven on localhost.** The owner approved splitting phase 4

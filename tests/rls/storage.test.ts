@@ -117,13 +117,26 @@ describe('another carrier’s folder', () => {
 describe('a driver', () => {
   // auth_company_ids() is office-only, so the whole bucket is closed to
   // drivers until phase 4 gives the driver app its own narrow policies.
-  it('reaches nothing in the bucket', async () => {
-    const { data } = await alpha.people.driver.db.storage.from(BUCKET).list(alpha.companyId);
-    expect(data ?? []).toEqual([]);
-
+  // Phase 4b: a driver sends photographs of paperwork, so they can put a file
+  // in their own carrier's folder — and that is the whole of it.
+  it('can put a photograph in its own carrier’s folder', async () => {
     const { error } = await alpha.people.driver.db.storage
       .from(BUCKET)
       .upload(`${alpha.companyId}/from-driver.pdf`, file('driver'));
+
+    expect(error).toBeNull();
+  });
+
+  it('cannot look through the folder it just wrote to', async () => {
+    const { data } = await alpha.people.driver.db.storage.from(BUCKET).list(alpha.companyId);
+    expect(data ?? []).toEqual([]);
+  });
+
+  it('cannot put anything in another carrier’s folder', async () => {
+    const { error } = await alpha.people.driver.db.storage
+      .from(BUCKET)
+      .upload(`${beta.companyId}/from-a-stranger.pdf`, file('driver'));
+
     expect(error).not.toBeNull();
   });
 });

@@ -4,6 +4,12 @@ import { browserDb } from '@/server/db/browser';
 /**
  * Sending a photographed document, in a way a dropped connection survives.
  *
+ * Nothing is ever overwritten. Each capture gets its own name, made on the
+ * phone when the photograph is taken, and a resumed upload carries on under
+ * the same name rather than starting a second one — which is why a driver
+ * needs only permission to put a file in, and not to read the folder or
+ * replace what is in it.
+ *
  * docs/spec/architecture.md: "Photos saved locally, then uploaded with
  * resumable uploads (Supabase Storage TUS), so a dropped connection resumes
  * instead of restarting." A driver pulling out of a yard loses signal halfway
@@ -38,10 +44,6 @@ export async function uploadPdf(path: string, bytes: Uint8Array): Promise<boolea
       retryDelays: [0, 3_000, 10_000, 30_000],
       headers: {
         authorization: `Bearer ${token}`,
-        // The same bytes twice is the same document, not a second one: a phone
-        // that resumes after the server already had the whole file should
-        // finish quietly rather than fail.
-        'x-upsert': 'true',
       },
       // Supabase's resumable endpoint takes exactly this chunk size.
       chunkSize: CHUNK,

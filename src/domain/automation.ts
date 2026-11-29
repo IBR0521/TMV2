@@ -72,6 +72,24 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'suggest',
   },
   {
+    key: 'document.uploaded.check',
+    event: 'document.uploaded',
+    label: 'Driver paperwork',
+    description:
+      'Looks at every photograph a driver sends. A photo nobody can read is '
+      + 'sent back to them, and anything odd about it is put on Today.',
+    defaultMode: 'suggest',
+  },
+  {
+    key: 'document.uploaded.delivered',
+    event: 'document.uploaded',
+    label: 'Delivered',
+    description:
+      'When a signed proof of delivery arrives for the last stop, marks the '
+      + 'load delivered. Set it to suggest to decide that yourself.',
+    defaultMode: 'auto',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',
@@ -104,6 +122,7 @@ export function defaultModeFor(key: string): AutomationMode {
  */
 const WORKER_LABELS: Record<string, string> = {
   'driver.fact.refused': 'Driver app',
+  'driver.renewal': 'Driver paperwork',
 };
 
 export function suggestionLabelFor(type: string): string {

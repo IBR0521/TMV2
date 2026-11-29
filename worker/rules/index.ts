@@ -1,5 +1,6 @@
 import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
+import { documentPhotoRule, podDeliveredRule } from './document-photo';
 import { documentUploadedRule } from './document-uploaded';
 import { loadBookedRule } from './load-booked';
 import { stopDepartedInTransitRule } from './stop-departed-in-transit';
@@ -18,6 +19,8 @@ const RULES: readonly Rule[] = [
   stopDepartedRule,
   stopDepartedInTransitRule,
   documentUploadedRule,
+  documentPhotoRule,
+  podDeliveredRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

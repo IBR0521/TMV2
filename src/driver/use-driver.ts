@@ -10,6 +10,7 @@ import {
   type OutboxItem,
 } from '@/domain/driver';
 import type { Page } from '@/domain/pdf';
+import type { ComplianceKind } from '@/domain/fleet';
 import type { PhotoKind } from '@/domain/photo';
 import {
   addToOutbox,
@@ -54,7 +55,12 @@ export type Driver = {
   /** The document being photographed, if one is. */
   capture: Capture | null;
   /** Start a new one, throwing away any half-finished draft. */
-  startCapture: (kind: PhotoKind, loadId: string, stopId: string | null) => Promise<void>;
+  startCapture: (
+    kind: PhotoKind | ComplianceKind,
+    subject: 'load' | 'me',
+    loadId: string | null,
+    stopId: string | null,
+  ) => Promise<void>;
   addPage: (page: Page) => Promise<void>;
   removePage: (at: number) => Promise<void>;
   /** Finished: upload it and record it. */
@@ -83,6 +89,12 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
   const [working, setWorking] = useState(false);
   const [storeBroke, setStoreBroke] = useState(false);
   const [capture, setCapture] = useState<Capture | null>(null);
+
+  // Taking a photograph starts a capture and adds a page to it in one go, and
+  // the second half must see what the first half just did. React state does
+  // not update until the next render, so the current capture is kept here as
+  // well and every one of these callbacks reads it from here.
+  const held = useRef<Capture | null>(null);
 
   // Read after the page is live, not while rendering: on the server there is
   // no IndexedDB at all, and a warning that this phone will not keep anything
@@ -125,7 +137,9 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
 
       // A capture the driver was part way through when the app was closed.
       const drafts = await readCaptures();
-      setCapture(drafts.find((draft) => !draft.ready) ?? null);
+      const draft = drafts.find((entry) => !entry.ready) ?? null;
+      held.current = draft;
+      setCapture(draft);
 
       if (typeof navigator !== 'undefined' && navigator.onLine) await push();
     })();
@@ -146,6 +160,31 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
     if (online && !hadSignal.current) void push();
     hadSignal.current = online;
   }, [online, push]);
+
+  /**
+   * While the app is open and in front of somebody, ask again now and then.
+   *
+   * The office can change a load, and the worker can decide a photograph is
+   * no good, at any moment — and until phase 4c there is no push to tell the
+   * phone about either. A driver standing at a dock with the app open should
+   * find out that their POD was no good while they are still standing there,
+   * not the next time they tap something.
+   *
+   * Only in front: a phone in a pocket polls nothing and spends no battery.
+   */
+  useEffect(() => {
+    const ask = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) void push();
+    };
+
+    const every = window.setInterval(ask, 30_000);
+    document.addEventListener('visibilitychange', ask);
+
+    return () => {
+      window.clearInterval(every);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [push]);
 
   const record = useCallback(
     async (kind: FactKind, loadId: string, stopId: string | null) => {
@@ -181,6 +220,7 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
    * should find four pages waiting, not start again.
    */
   const keep = useCallback(async (next: Capture | null) => {
+    held.current = next;
     setCapture(next);
     if (next === null) return;
     try {
@@ -191,51 +231,64 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
   }, []);
 
   const startCapture = useCallback(
-    async (kind: PhotoKind, loadId: string, stopId: string | null) => {
-      if (capture !== null) await dropCapture(capture.id);
+    async (
+      kind: PhotoKind | ComplianceKind,
+      subject: 'load' | 'me',
+      loadId: string | null,
+      stopId: string | null,
+    ) => {
+      const current = held.current;
+      if (current !== null) await dropCapture(current.id);
 
       await keep({
         id: crypto.randomUUID(),
         loadId,
         stopId,
         kind,
+        subject,
         pages: [],
         startedAt: new Date().toISOString(),
         ready: false,
       });
     },
-    [capture, keep],
+    [keep],
   );
 
   const addPage = useCallback(
     async (page: Page) => {
-      if (capture === null) return;
-      await keep({ ...capture, pages: [...capture.pages, page] });
+      const current = held.current;
+      if (current === null) return;
+      await keep({ ...current, pages: [...current.pages, page] });
     },
-    [capture, keep],
+    [keep],
   );
 
   const removePage = useCallback(
     async (at: number) => {
-      if (capture === null) return;
-      await keep({ ...capture, pages: capture.pages.filter((_, index) => index !== at) });
+      const current = held.current;
+      if (current === null) return;
+      await keep({ ...current, pages: current.pages.filter((_, index) => index !== at) });
     },
-    [capture, keep],
+    [keep],
   );
 
   const discardCapture = useCallback(async () => {
-    if (capture === null) return;
-    await dropCapture(capture.id);
+    const current = held.current;
+    if (current === null) return;
+    await dropCapture(current.id);
+    held.current = null;
     setCapture(null);
-  }, [capture]);
+  }, []);
 
   const sendCapture = useCallback(async () => {
-    if (capture === null || capture.pages.length === 0) return;
+    const current = held.current;
+    if (current === null || current.pages.length === 0) return;
 
-    await keep({ ...capture, ready: true });
+    await keep({ ...current, ready: true });
+    held.current = null;
     setCapture(null);
     await push();
-  }, [capture, keep, push]);
+  }, [keep, push]);
 
   // The taps that have not been sent, shown as though they had been.
   const shown = loads.map((load) =>

@@ -40,7 +40,17 @@ export type DriverLoad = {
   loadNumber: string;
   status: 'dispatched' | 'in_transit' | 'delivered';
   stops: DriverStop[];
+  /** Photographs the office cannot use, and what is wrong with them. */
+  retakes: Retake[];
 };
+
+/**
+ * A photograph that has to be taken again.
+ *
+ * It goes to the driver and not only to the office because the driver is the
+ * only person who can fix it, and only while they are still near the paper.
+ */
+export type Retake = { documentId: string; kind: string; words: string };
 
 export const FACT_KINDS = ['arrived', 'departed', 'document_captured'] as const;
 
@@ -56,12 +66,20 @@ export type FactKind = (typeof FACT_KINDS)[number];
 export type OutboxItem = {
   id: string;
   kind: FactKind;
-  loadId: string;
+  /** Null for a photograph of the driver's own paperwork. */
+  loadId: string | null;
   stopId: string | null;
   /** The phone's clock, at the moment of the tap. */
   happenedAt: string;
   /** How many times we have tried to send it, for the "stuck" case. */
   attempts: number;
+  /**
+   * When the office took it. It stays on the phone after that, and keeps
+   * being shown, until the office's own copy of the load shows it — the
+   * worker applies facts a moment later, and a tap that springs back off the
+   * screen in between is a tap a driver makes again.
+   */
+  sentAt?: string;
   payload?: Record<string, unknown>;
 };
 
@@ -158,7 +176,7 @@ export function stopCaption(load: DriverLoad, stop: DriverStop | null): string {
 export function factFor(args: {
   id: string;
   kind: FactKind;
-  loadId: string;
+  loadId: string | null;
   stopId: string | null;
   at: string;
   payload?: Record<string, unknown>;
@@ -218,7 +236,30 @@ export function syncBadge(args: {
   online: boolean;
   outbox: readonly OutboxItem[];
 }): { offline: boolean; waiting: number } {
-  return { offline: !args.online, waiting: args.outbox.length };
+  // Only what the office has not taken yet. A fact being carried the last few
+  // feet — sent, not applied — is not something to put a number on.
+  return { offline: !args.online, waiting: args.outbox.filter((item) => item.sentAt === undefined).length };
+}
+
+/**
+ * Whether a fact still has to be shown from the phone's own copy.
+ *
+ * Once the office's version of the load carries the stamp, the fact has
+ * arrived all the way and the phone can forget it. Until then the phone keeps
+ * showing it, because it is true: the driver did arrive, whatever the office
+ * has caught up with.
+ *
+ * A photograph is forgotten as soon as the office has the fact. Nothing on the
+ * driver's screen depends on what happens to it afterwards.
+ */
+export function stillShows(loads: readonly DriverLoad[], item: OutboxItem): boolean {
+  if (item.kind === 'document_captured') return false;
+  if (item.stopId === null) return false;
+
+  const stop = loads.flatMap((load) => load.stops).find((entry) => entry.id === item.stopId);
+  if (stop === undefined) return false;
+
+  return item.kind === 'arrived' ? stop.arrivedAt === null : stop.departedAt === null;
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   inOrder,
   nextStop,
   stopAction,
+  stillShows,
   stopCaption,
   stuck,
   syncBadge,
@@ -56,6 +57,7 @@ function load(over: Partial<DriverLoad> = {}): DriverLoad {
         reference: null,
       }),
     ],
+    retakes: [],
     ...over,
   };
 }
@@ -266,5 +268,47 @@ describe('an appointment that is not a wall clock', () => {
       'No appointment given',
     );
     expect(appointmentWords(stop({ apptStart: 'soon' }), now)).toBe('No appointment given');
+  });
+});
+
+describe('a fact that has been sent but not applied yet', () => {
+  const tap = factFor({
+    id: 'fact-1',
+    kind: 'arrived',
+    loadId: 'load-1',
+    stopId: 'stop-1',
+    at: '2026-11-29T08:12',
+  });
+
+  // The worker applies a fact a moment after it arrives. A tap that vanishes
+  // off the screen in between is a tap the driver makes again.
+  it('is still shown while the office’s copy does not have it', () => {
+    expect(stillShows([load()], { ...tap, sentAt: '2026-11-29T08:13' })).toBe(true);
+  });
+
+  it('is forgotten once the office’s copy has it', () => {
+    const applied = load({
+      stops: [stop({ arrivedAt: '2026-11-29T08:12' }), stop({ id: 'stop-2', seq: 2 })],
+    });
+
+    expect(stillShows([applied], tap)).toBe(false);
+  });
+
+  it('is not counted on the badge once it has been sent', () => {
+    expect(syncBadge({ online: true, outbox: [tap] }).waiting).toBe(1);
+    expect(syncBadge({ online: true, outbox: [{ ...tap, sentAt: 'now' }] }).waiting).toBe(0);
+  });
+
+  // Nothing on the driver's screen depends on what becomes of a photograph.
+  it('forgets a photograph as soon as the office has it', () => {
+    const photo = factFor({
+      id: 'fact-2',
+      kind: 'document_captured',
+      loadId: 'load-1',
+      stopId: 'stop-1',
+      at: '2026-11-29T09:00',
+    });
+
+    expect(stillShows([load()], photo)).toBe(false);
   });
 });

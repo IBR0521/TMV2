@@ -63,6 +63,18 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
   },
 
   /**
+   * The delivered card, for a carrier who would rather say so themselves —
+   * and for every carrier on a laptop with no reading key, where nothing
+   * actually looked at the POD.
+   */
+  move_load_delivered: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) throw new ActionError('That suggestion is missing the load.');
+
+    await moveLoad(ctx, loadId, 'delivered');
+  },
+
+  /**
    * The detention suggestion. It adds the line with the hours in its
    * description and no amount: the hours are what nobody can reconstruct a
    * week later, and the figure depends on a contract TruckMates does not hold.

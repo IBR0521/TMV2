@@ -1,4 +1,5 @@
 import type { DriverLoad, OutboxItem } from '@/domain/driver';
+import type { ComplianceKind } from '@/domain/fleet';
 import type { PhotoKind } from '@/domain/photo';
 import type { Page } from '@/domain/pdf';
 
@@ -121,6 +122,21 @@ export async function dropFromOutbox(ids: readonly string[]): Promise<void> {
   }
 }
 
+/** Taken by the office, but not yet on its copy of the load. */
+export async function markSent(ids: readonly string[], at: string): Promise<void> {
+  if (!storageWorks() || ids.length === 0) return;
+  const db = await open();
+  try {
+    const store = db.transaction(OUTBOX, 'readwrite').objectStore(OUTBOX);
+    for (const id of ids) {
+      const item = await done<OutboxItem | undefined>(store.get(id));
+      if (item !== undefined) await done(store.put({ ...item, sentAt: at }));
+    }
+  } finally {
+    db.close();
+  }
+}
+
 /** A send that failed. The count is what tells the driver an item is stuck. */
 export async function countAttempt(ids: readonly string[]): Promise<void> {
   if (!storageWorks() || ids.length === 0) return;
@@ -148,9 +164,13 @@ export async function countAttempt(ids: readonly string[]): Promise<void> {
  */
 export type Capture = {
   id: string;
-  loadId: string;
+  /** Null for the driver's own paperwork, which belongs to no load. */
+  loadId: string | null;
   stopId: string | null;
-  kind: PhotoKind;
+  /** A kind of freight paperwork, or a kind of the driver's own. */
+  kind: PhotoKind | ComplianceKind;
+  /** Whose paperwork this is. */
+  subject: 'load' | 'me';
   pages: Page[];
   /** The phone's clock, when the first page was taken. */
   startedAt: string;

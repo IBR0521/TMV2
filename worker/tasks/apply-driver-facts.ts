@@ -1,4 +1,6 @@
 import type { Task } from 'graphile-worker';
+import { COMPLIANCE_KINDS, complianceKindLabel, type ComplianceKind } from '../../src/domain/fleet';
+import { isPhotoKind, type PhotoKind } from '../../src/domain/photo';
 import { serviceDb } from '../db';
 
 /**
@@ -27,6 +29,7 @@ type Pending = {
   stop_id: string | null;
   kind: 'arrived' | 'departed' | 'document_captured';
   happened_at: string;
+  payload: Record<string, unknown> | null;
 };
 
 const BATCH = 500;
@@ -97,12 +100,156 @@ async function tellTheOffice(fact: Pending, driverName: string, loadNumber: stri
   if (error) throw new Error(`suggestions upsert: ${error.message}`);
 }
 
+/**
+ * Turning a photograph the driver uploaded into the office's records.
+ *
+ * The driver put the file in storage and recorded a fact saying where it is.
+ * They did not create the files row or the documents row, and they never do:
+ * those are the carrier's records. Making them here is what sets off the rest
+ * — the documents trigger writes a document.uploaded event, and the rules
+ * look at the photograph and decide whether anybody needs to do anything.
+ *
+ * Returns null when it worked, or the words to refuse the fact with.
+ */
+async function fileTheDocument(fact: Pending): Promise<string | null> {
+  const db = serviceDb();
+  const payload = fact.payload ?? {};
+
+  const path = typeof payload.path === 'string' ? payload.path : null;
+  const kind = typeof payload.documentKind === 'string' ? payload.documentKind : null;
+  const sizeBytes = typeof payload.sizeBytes === 'number' ? payload.sizeBytes : 0;
+  const subject = payload.subject === 'me' ? 'me' : 'load';
+
+  if (path === null || kind === null) return 'That capture did not say what it was.';
+  if (subject === 'load' && !isPhotoKind(kind)) {
+    return 'That capture did not say what it was.';
+  }
+  if (subject === 'me' && !(COMPLIANCE_KINDS as readonly string[]).includes(kind)) {
+    return 'That capture did not say what it was.';
+  }
+
+  // The phone proposes a path; the storage policy decided whether it could
+  // write there, and this checks the same thing again before the office's
+  // records point at it.
+  if (!path.startsWith(`${fact.company_id}/`)) {
+    return 'That file is not in the carrier folder it claims.';
+  }
+
+  // A retried job must not file the same photograph twice.
+  const { data: already, error: lookError } = await db
+    .from('files')
+    .select('id')
+    .eq('company_id', fact.company_id)
+    .eq('storage_path', path)
+    .maybeSingle();
+
+  if (lookError) throw new Error(`files: ${lookError.message}`);
+
+  let fileId = already?.id ?? null;
+
+  if (fileId === null) {
+    const { data: file, error: fileError } = await db
+      .from('files')
+      .insert({
+        company_id: fact.company_id,
+        storage_path: path,
+        mime: 'application/pdf',
+        size_bytes: sizeBytes,
+        uploaded_by: await userFor(fact.company_id, fact.driver_id),
+      })
+      .select('id')
+      .single();
+
+    if (fileError) throw new Error(`files insert: ${fileError.message}`);
+    fileId = file.id;
+  }
+
+  // The driver's own paperwork: a renewed licence or medical card. It goes on
+  // their record with no expiry date, because a driver setting their own
+  // expiry would make the whole compliance rule a formality — the office reads
+  // the photograph and types the date.
+  if (subject === 'me') {
+    const { data: already, error: seenError } = await db
+      .from('compliance_documents')
+      .select('id')
+      .eq('company_id', fact.company_id)
+      .eq('file_id', fileId)
+      .maybeSingle();
+
+    if (seenError) throw new Error(`compliance_documents: ${seenError.message}`);
+    if (already !== null) return null;
+
+    const { error: complianceError } = await db.from('compliance_documents').insert({
+      company_id: fact.company_id,
+      driver_id: fact.driver_id,
+      kind: kind as ComplianceKind,
+      file_id: fileId,
+      note: 'Photographed by the driver',
+    });
+
+    if (complianceError) throw new Error(`compliance_documents: ${complianceError.message}`);
+
+    const { data: driver } = await db
+      .from('drivers')
+      .select('name')
+      .eq('company_id', fact.company_id)
+      .eq('id', fact.driver_id)
+      .maybeSingle();
+
+    // Nobody would ever see it otherwise, and a renewal nobody records is a
+    // driver who is still showing as expired next month.
+    const { error: cardError } = await db.from('suggestions').upsert(
+      {
+        company_id: fact.company_id,
+        type: 'driver.renewal',
+        title: `${driver?.name ?? 'A driver'} sent a new ${complianceKindLabel(kind as ComplianceKind).toLowerCase()}`,
+        detail: 'Open their page, check the photograph and put the new expiry date on it.',
+        subject_type: 'driver',
+        subject_id: fact.driver_id,
+        dedupe_key: `driver.renewal:${fact.driver_id}:${kind}`,
+        action_name: 'acknowledge',
+        status: 'open',
+        resolved_at: null,
+        resolved_by: null,
+      },
+      { onConflict: 'company_id,dedupe_key' },
+    );
+
+    if (cardError) throw new Error(`suggestions: ${cardError.message}`);
+    return null;
+  }
+
+  const { data: filed, error: filedError } = await db
+    .from('documents')
+    .select('id')
+    .eq('company_id', fact.company_id)
+    .eq('file_id', fileId)
+    .maybeSingle();
+
+  if (filedError) throw new Error(`documents: ${filedError.message}`);
+  if (filed !== null) return null;
+
+  const { error: documentError } = await db.from('documents').insert({
+    company_id: fact.company_id,
+    file_id: fileId,
+    // Checked above: for a load capture this is one of the photo kinds.
+    kind: kind as PhotoKind,
+    load_id: fact.load_id,
+    stop_id: fact.stop_id,
+    uploaded_by: await userFor(fact.company_id, fact.driver_id),
+  });
+
+  if (documentError) throw new Error(`documents insert: ${documentError.message}`);
+
+  return null;
+}
+
 export const applyDriverFacts: Task = async (_payload, helpers) => {
   const db = serviceDb();
 
   const { data: facts, error } = await db
     .from('driver_facts')
-    .select('id, company_id, driver_id, load_id, stop_id, kind, happened_at')
+    .select('id, company_id, driver_id, load_id, stop_id, kind, happened_at, payload')
     .is('applied_at', null)
     .order('happened_at', { ascending: true })
     .limit(BATCH);
@@ -111,9 +258,10 @@ export const applyDriverFacts: Task = async (_payload, helpers) => {
   if (facts === null || facts.length === 0) return;
 
   for (const fact of facts as Pending[]) {
-    // Phase 4b reads the photo and files it; there is nothing to put on a stop.
     if (fact.kind === 'document_captured') {
-      await done(fact);
+      const filed = await fileTheDocument(fact);
+      if (filed === null) await done(fact);
+      else await refuse(fact, filed);
       continue;
     }
 

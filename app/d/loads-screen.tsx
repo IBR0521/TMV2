@@ -69,6 +69,12 @@ export function LoadsScreen({
         </Notice>
       )}
 
+      {(load?.retakes ?? []).map((retake) => (
+        <Notice key={retake.documentId} tone="warning" label="Take it again">
+          {retake.words}
+        </Notice>
+      ))}
+
       {load === null || stop === null ? (
         <DriverCard label={load === null ? 'No loads' : 'Load finished'}>
           <div className="font-medium">

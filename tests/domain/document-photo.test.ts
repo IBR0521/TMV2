@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { defaultModeFor, rulesForEvent } from '@/domain/automation';
+import { judgePhoto, type PhotoVerdict } from '@/domain/photo';
+import { documentPhotoRule, podDeliveredRule } from '../../worker/rules/document-photo';
+import { cardsIn, type AutoAction, type RuleFacts, type WorkerEvent } from '../../worker/rules/types';
+
+/**
+ * The two rules that act on a photograph a driver sent. Between them they can
+ * send somebody back across a yard and mark a load delivered, so most of what
+ * is tested here is when they stay quiet.
+ */
+const event: WorkerEvent = {
+  id: '00000000-0000-0000-0000-0000000000ef',
+  companyId: '00000000-0000-0000-0000-0000000000c1',
+  type: 'document.uploaded',
+  subjectType: 'document',
+  subjectId: '00000000-0000-0000-0000-0000000000d1',
+  payload: {},
+  occurredAt: '2026-11-29T18:00:00Z',
+};
+
+function facts(
+  over: { verdict?: Partial<PhotoVerdict>; photo?: Record<string, unknown> } = {},
+): RuleFacts {
+  const verdict: PhotoVerdict = {
+    kind: 'pod',
+    readable: true,
+    signed: true,
+    problems: [],
+    ...over.verdict,
+  };
+
+  return {
+    photo: {
+      look: {
+        documentId: event.subjectId!,
+        loadId: '00000000-0000-0000-0000-0000000000l1',
+        stopId: '00000000-0000-0000-0000-0000000000s2',
+        kind: 'pod',
+        verdict,
+        outcome: judgePhoto(verdict, 'pod'),
+        because: null,
+        standIn: false,
+      },
+      isLastStop: true,
+      loadStatus: 'in_transit',
+      loadNumber: '1041',
+      driverName: 'Dee Baker',
+      ...over.photo,
+    },
+  };
+}
+
+const autos = (given: RuleFacts): AutoAction[] =>
+  podDeliveredRule.handle(event, given).filter((a): a is AutoAction => a.kind === 'auto');
+
+describe('a photograph nobody can read', () => {
+  const unreadable = facts({ verdict: { readable: false, problems: ['It is too blurred.'] } });
+
+  it('puts it on Today, naming the driver and the load', () => {
+    const [card] = cardsIn(documentPhotoRule.handle(event, unreadable));
+
+    expect(card?.title).toContain('Dee Baker');
+    expect(card?.title).toContain('#1041');
+    expect(card?.detail).toContain('too blurred');
+  });
+
+  // A dispatcher cannot see that a driver is being asked for another photo,
+  // and a load waiting on paperwork is theirs to chase.
+  it('is one card per document, not per attempt', () => {
+    const [card] = cardsIn(documentPhotoRule.handle(event, unreadable));
+    expect(card?.dedupeKey).toBe(`document.retake:${event.subjectId}`);
+  });
+
+  it('never delivers the load', () => {
+    expect(autos(unreadable)).toEqual([]);
+  });
+});
+
+describe('a photograph of the wrong thing', () => {
+  it('asks the office to check it', () => {
+    const [card] = cardsIn(documentPhotoRule.handle(event, facts({ verdict: { kind: 'bol' } })));
+
+    expect(card?.title).toContain('Check the paperwork on #1041');
+    expect(card?.detail).toContain('bill of lading');
+  });
+});
+
+describe('a good photograph', () => {
+  it('says nothing to anybody', () => {
+    expect(documentPhotoRule.handle(event, facts())).toEqual([]);
+  });
+});
+
+describe('a signed POD on the last stop', () => {
+  it('delivers the load by itself', () => {
+    const [action] = autos(facts());
+
+    expect(action?.actionName).toBe('move_load');
+    expect(action?.actionParams).toEqual({
+      loadId: '00000000-0000-0000-0000-0000000000l1',
+      to: 'delivered',
+    });
+    expect(action?.audit).toBe('load.delivered');
+    expect(action?.undo).toEqual({
+      actionName: 'move_load',
+      loadId: '00000000-0000-0000-0000-0000000000l1',
+      to: 'in_transit',
+    });
+  });
+
+  // Delivering a load is what lets an invoice go out, so every one of these
+  // has to line up before it happens by itself.
+  it('does not deliver one that is not on the last stop', () => {
+    expect(autos(facts({ photo: { isLastStop: false } }))).toEqual([]);
+  });
+
+  it('does not deliver one that is not out on the road', () => {
+    expect(autos(facts({ photo: { loadStatus: 'dispatched' } }))).toEqual([]);
+    expect(autos(facts({ photo: { loadStatus: 'delivered' } }))).toEqual([]);
+  });
+
+  it('does not deliver on an unsigned POD', () => {
+    expect(autos(facts({ verdict: { signed: false } }))).toEqual([]);
+  });
+
+  it('does not deliver on a photograph of something else', () => {
+    expect(autos(facts({ verdict: { kind: 'bol' } }))).toEqual([]);
+  });
+
+  /**
+   * The one that matters most on a laptop: with no API key the reader invents
+   * "readable, signed", and a load delivered on an invented verdict is the
+   * worst thing this phase could do.
+   */
+  it('offers a card instead of acting when nothing actually read it', () => {
+    const standIn = facts();
+    standIn.photo!.look.standIn = true;
+
+    expect(autos(standIn)).toEqual([]);
+
+    const [card] = cardsIn(podDeliveredRule.handle(event, standIn));
+    expect(card?.title).toContain('#1041');
+    expect(card?.detail).toContain('no reading key');
+    expect(card?.actionName).toBe('move_load_delivered');
+  });
+});
+
+describe('the catalogue', () => {
+  it('lists both rules against the event, with sensible defaults', () => {
+    const keys = rulesForEvent('document.uploaded').map((rule) => rule.key);
+
+    expect(keys).toContain('document.uploaded.check');
+    expect(keys).toContain('document.uploaded.delivered');
+    expect(keys).toContain('document.uploaded.review');
+
+    expect(defaultModeFor('document.uploaded.delivered')).toBe('auto');
+    expect(defaultModeFor('document.uploaded.check')).toBe('suggest');
+  });
+});

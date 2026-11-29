@@ -1,4 +1,5 @@
 import { readDocument, type DocumentReading } from '../ai/pipeline';
+import { serviceDb } from '../db';
 
 /**
  * What an uploaded document says.
@@ -16,5 +17,21 @@ export async function documentReadingFor(
   companyId: string,
   documentId: string,
 ): Promise<{ reading: DocumentReading }> {
+  // Every kind of document fires document.uploaded from phase 4b. Reading one
+  // as a rate con costs a model call, so the kind is checked before anything
+  // is spent.
+  const { data, error } = await serviceDb()
+    .from('documents')
+    .select('kind')
+    .eq('company_id', companyId)
+    .eq('id', documentId)
+    .maybeSingle();
+
+  if (error) throw new Error(`documents: ${error.message}`);
+
+  if (data?.kind !== 'rate_con') {
+    return { reading: { documentId, draft: null, because: null, standIn: false } };
+  }
+
   return { reading: await readDocument(companyId, documentId) };
 }

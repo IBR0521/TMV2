@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
-import { createCarrier, signUp, uniqueAccount } from './support/accounts';
-import { CLEAN, rateConPdf } from './support/rate-con';
+import { expect, test } from '@playwright/test';
+import { signUp, uniqueAccount } from './support/accounts';
+import { arrangeALoad, inviteTheDriver } from './support/driver';
 
 /**
  * Phase 4a, "done when": arrive and depart while offline, come back online,
@@ -16,69 +16,6 @@ import { CLEAN, rateConPdf } from './support/rate-con';
  * The load is set up by dropping a rate con, which is phase 3b's path and the
  * shortest route to a real load with two stops and two facilities on it.
  */
-async function arrangeALoad(page: Page): Promise<{ driverName: string }> {
-  await createCarrier(page, 'Driver Freight');
-
-  const driverName = 'Dee Baker';
-
-  await page.goto('/fleet/drivers/new');
-  await page.getByLabel('Driver name').fill(driverName);
-  await page.getByLabel('Home location').fill('Memphis, TN');
-  await page.getByRole('button', { name: 'Add driver' }).click();
-  await expect(page.getByText(driverName).first()).toBeVisible();
-
-  await page.goto('/fleet/units/new');
-  await page.getByLabel('Unit number').fill('104');
-  await page.getByRole('button', { name: 'Add truck' }).click();
-  await expect(page.getByText('104').first()).toBeVisible();
-
-  // A real load, from a rate con: two stops, two facilities, booked.
-  await page.goto('/loads/new');
-  await page.getByLabel('Rate confirmation').setInputFiles(rateConPdf(CLEAN));
-  await page.getByRole('button', { name: 'Read it' }).click();
-  await expect(page.getByText('What the rate con says', { exact: false })).toBeVisible({
-    timeout: 60_000,
-  });
-  await page.getByRole('button', { name: 'Save as booked' }).click();
-  await expect(page).toHaveURL(/\/loads\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-
-  // Out it goes.
-  await page.goto('/dispatch');
-  await page.getByRole('button', { name: 'Assign', exact: true }).first().click();
-  await page.getByLabel('Driver', { exact: true }).selectOption({ label: driverName });
-  await page.getByLabel('Truck', { exact: true }).selectOption({ label: 'Unit 104' });
-  await page.getByRole('button', { name: 'Assign and dispatch' }).click();
-
-  // The board shows blocks, not statuses, so the load leaving the "needs a
-  // driver" list is what says it went out.
-  await expect(page.getByText('Every load has a driver')).toBeVisible({ timeout: 30_000 });
-
-  return { driverName };
-}
-
-/** The invitation from the driver's own page is what links a login to a driver row. */
-async function inviteTheDriver(page: Page, email: string): Promise<string> {
-  await page.goto('/fleet');
-  await page.getByRole('link', { name: 'Dee Baker' }).first().click();
-
-  await page.getByLabel('Their email').fill(email);
-  await page.getByRole('button', { name: 'Invite to the app' }).click();
-
-  const row = page.getByRole('region', { name: 'Driver app' });
-  await expect(row).toContainText(email, { timeout: 30_000 });
-
-  // textContent runs the row's words together, the "Copy link" button
-  // included, so the token is matched by its own shape: 43 url-safe
-  // characters, as team.ts makes it.
-  const text = (await row.textContent()) ?? '';
-  const link = text.match(/https?:\/\/\S+?\/join\/[A-Za-z0-9_-]{43}/)?.[0];
-  if (link === undefined) throw new Error(`no invitation link in: ${text}`);
-
-  return link;
-}
-
-// The office sets a load up, a second browser drives it, and a worker applies
-// the result: more steps than any other test here, and worth the minutes.
 test.setTimeout(240_000);
 
 /**

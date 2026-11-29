@@ -1,6 +1,7 @@
 import type { Task } from 'graphile-worker';
 import { defaultModeFor, isAutomationMode, type AutomationMode } from '../../src/domain/automation';
 import { serviceDb } from '../db';
+import { documentPhotoFor } from '../facts/document-photo';
 import { documentReadingFor } from '../facts/document-reading';
 import { driverCandidatesFor } from '../facts/driver-candidates';
 import { stopDwellFor } from '../facts/stop-dwell';
@@ -127,7 +128,34 @@ async function factsFor(rule: Rule, event: WorkerEvent): Promise<RuleFacts> {
     return documentReadingFor(event.companyId, event.subjectId);
   }
 
+  if (rule.needs === 'document_photo') {
+    return documentPhotoFor(event.companyId, event.subjectId);
+  }
+
   return { dwell: await stopDwellFor(event.companyId, event.subjectId) };
+}
+
+/**
+ * The same facts, fetched once per event.
+ *
+ * Two rules listen for a photograph — one asks for another, the other
+ * delivers the load — and looking at it costs a model call. Asking the same
+ * question twice would double every carrier's bill for no answer they did not
+ * already have.
+ */
+function factsOnce(event: WorkerEvent): (rule: Rule) => Promise<RuleFacts> {
+  const asked = new Map<string, Promise<RuleFacts>>();
+
+  return (rule) => {
+    if (rule.needs === undefined) return Promise.resolve({});
+
+    const held = asked.get(rule.needs);
+    if (held !== undefined) return held;
+
+    const fetching = factsFor(rule, event);
+    asked.set(rule.needs, fetching);
+    return fetching;
+  };
 }
 
 export const processEvent: Task = async (rawPayload, helpers) => {
@@ -162,11 +190,13 @@ export const processEvent: Task = async (rawPayload, helpers) => {
     occurredAt: row.occurred_at,
   };
 
+  const facts = factsOnce(event);
+
   for (const rule of rulesListeningFor(event.type)) {
     const mode = await modeFor(event.companyId, rule.key);
     if (mode === 'off') continue;
 
-    for (const action of rule.handle(event, await factsFor(rule, event))) {
+    for (const action of rule.handle(event, await facts(rule))) {
       // A rule with nothing automatic to offer — detention, where the figure
       // depends on a contract TruckMates does not hold — can only ever be a
       // card, so a carrier who set that rule to "auto" still gets the card

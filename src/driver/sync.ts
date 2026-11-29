@@ -1,10 +1,11 @@
-import { factFor, inOrder, type DriverLoad, type OutboxItem } from '@/domain/driver';
+import { factFor, inOrder, stillShows, type DriverLoad, type OutboxItem } from '@/domain/driver';
 import { pdfFromJpegs } from '@/domain/pdf';
 import {
   addToOutbox,
   countAttempt,
   dropCapture,
   dropFromOutbox,
+  markSent,
   readCaptures,
   readOutbox,
   writeLoads,
@@ -67,6 +68,7 @@ async function sendCaptures(companyId: string): Promise<void> {
         payload: {
           path,
           documentKind: capture.kind,
+          subject: capture.subject,
           pages: capture.pages.length,
           sizeBytes: pdf.byteLength,
         },
@@ -116,8 +118,23 @@ export async function sync(companyId: string): Promise<SyncResult> {
 
     const body = (await response.json()) as { applied?: string[]; loads?: DriverLoad[] };
 
-    await dropFromOutbox(body.applied ?? []);
     const loads = body.loads ?? [];
+
+    // Kept until the office's own copy shows them. The worker applies a fact
+    // a moment after it arrives, and a tap that vanishes off the screen in
+    // between is a tap the driver makes again.
+    const applied = body.applied ?? [];
+    const sent = new Set(applied);
+
+    await markSent(applied, new Date().toISOString());
+
+    const waiting = await readOutbox();
+    await dropFromOutbox(
+      waiting
+        .filter((item) => (item.sentAt !== undefined || sent.has(item.id)) && !stillShows(loads, item))
+        .map((item) => item.id),
+    );
+
     await writeLoads(loads);
 
     return { ok: true, loads, sent: outbox.length };

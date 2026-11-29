@@ -1,3 +1,4 @@
+import type { DocumentPhoto } from '../facts/document-photo';
 import type { DocumentReading } from '../ai/pipeline';
 import type { DriverCandidate } from '../../src/domain/dispatch';
 import type { StopDwell } from '../facts/stop-dwell';
@@ -77,13 +78,14 @@ export type RuleFacts = {
   pickup?: { lat: number; lng: number } | null;
   dwell?: StopDwell;
   reading?: DocumentReading;
+  photo?: DocumentPhoto;
 };
 
 export type Rule = {
   /** Matches a key in src/domain/automation.ts. */
   key: string;
   /** What the task should fetch before calling handle. */
-  needs?: 'driver_candidates' | 'stop_dwell' | 'document_reading';
+  needs?: 'driver_candidates' | 'stop_dwell' | 'document_reading' | 'document_photo';
   handle: (event: WorkerEvent, facts?: RuleFacts) => RuleAction[];
 };
 

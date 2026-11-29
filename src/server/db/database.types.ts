@@ -241,14 +241,14 @@ isOneToOne: false
                   ]
                 },"documents": {
                   Row: {
-                    "company_id": string,"corrections": Json | null,"created_at": string,"extracted": Json | null,"extracted_at": string | null,"extracted_by": string | null,"extraction_error": string | null,"extraction_status": Database["public"]['Enums']["extraction_status"],"file_id": string,"id": string,"kind": Database["public"]['Enums']["document_kind"],"load_id": string | null,"stop_id": string | null,"updated_at": string,"uploaded_by": string | null
+                    "company_id": string,"corrections": Json | null,"created_at": string,"extracted": Json | null,"extracted_at": string | null,"extracted_by": string | null,"extraction_error": string | null,"extraction_status": Database["public"]['Enums']["extraction_status"],"file_id": string,"id": string,"kind": Database["public"]['Enums']["document_kind"],"load_id": string | null,"retake": string | null,"stop_id": string | null,"updated_at": string,"uploaded_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id": string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id": string,"id"?: string,"kind": Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
+                    "company_id": string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id": string,"id"?: string,"kind": Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"retake"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Update: {
-                    "company_id"?: string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
+                    "company_id"?: string,"corrections"?: Json | null,"created_at"?: string,"extracted"?: Json | null,"extracted_at"?: string | null,"extracted_by"?: string | null,"extraction_error"?: string | null,"extraction_status"?: Database["public"]['Enums']["extraction_status"],"file_id"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["document_kind"],"load_id"?: string | null,"retake"?: string | null,"stop_id"?: string | null,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -285,14 +285,14 @@ isOneToOne: false
                   ]
                 },"driver_facts": {
                   Row: {
-                    "applied_at": string | null,"company_id": string,"created_at": string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id": string,"payload": NonNullable<Json>,"received_at": string,"refused": string | null,"stop_id": string | null
+                    "applied_at": string | null,"company_id": string,"created_at": string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id": string | null,"payload": NonNullable<Json>,"received_at": string,"refused": string | null,"stop_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "applied_at"?: string | null,"company_id": string,"created_at"?: string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id": string,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
+                    "applied_at"?: string | null,"company_id": string,"created_at"?: string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id"?: string | null,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
                   }
                   Update: {
-                    "applied_at"?: string | null,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"happened_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["driver_fact_kind"],"load_id"?: string,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
+                    "applied_at"?: string | null,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"happened_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["driver_fact_kind"],"load_id"?: string | null,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
                   }
                   Relationships: [
                     {

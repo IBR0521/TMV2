@@ -61,7 +61,9 @@ export function CaptureScreen({
         return;
       }
 
-      if (driver.capture === null) await driver.startCapture(kind, load.id, stop?.id ?? null);
+      if (driver.capture === null) {
+        await driver.startCapture(kind, 'load', load.id, stop?.id ?? null);
+      }
       await driver.addPage(page);
     });
   }
@@ -81,7 +83,9 @@ export function CaptureScreen({
   }
 
   const pages = driver.capture?.pages ?? [];
-  const sending = driver.capture?.kind ?? kind;
+  // A draft started on the Me screen is the driver's own paperwork; this
+  // screen only ever shows freight paperwork.
+  const sending = (driver.capture?.subject === 'load' ? driver.capture.kind : kind) as PhotoKind;
 
   return (
     <DriverScreen title="Paperwork" sync={driver.sync} tab="capture">
@@ -133,7 +137,10 @@ export function CaptureScreen({
               type="file"
               accept="image/*"
               capture="environment"
-              aria-label="Photograph it"
+              // The control says what it does now, not what it did when the
+              // screen was empty: a label that goes stale is one a screen
+              // reader reads wrongly.
+              aria-label={pages.length === 0 ? 'Photograph it' : 'Add another page'}
               disabled={busy || !ready}
               onChange={(event) => take(event.target.files?.[0] ?? null)}
             />

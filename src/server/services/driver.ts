@@ -1,4 +1,5 @@
 import type { DriverLoad, DriverStop, FactKind } from '@/domain/driver';
+import { complianceKindLabel, expiryOf, type ComplianceKind, type Expiry } from '@/domain/fleet';
 import { wallClockOf } from '@/domain/time';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
@@ -48,7 +49,7 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
 
   const loadIds = loads.map((load) => load.id);
 
-  const [stops, facilities] = await Promise.all([
+  const [stops, facilities, retakes] = await Promise.all([
     ctx.db
       .from('load_stops')
       .select(STOP_COLUMNS)
@@ -58,10 +59,19 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
     // Readable only for the docks on this driver's own loads; see the policy
     // facilities_read_on_own_loads.
     ctx.db.from('facilities').select('id, name, address'),
+    // Photographs the office cannot use. The driver reads these on their own
+    // loads already, which is why the request lives on the document.
+    ctx.db
+      .from('documents')
+      .select('id, kind, load_id, retake')
+      .eq('company_id', ctx.companyId)
+      .in('load_id', loadIds)
+      .not('retake', 'is', null),
   ]);
 
   if (stops.error) fail(stops.error, 'Your stops could not be read.');
   if (facilities.error) fail(facilities.error, 'Your stops could not be read.');
+  if (retakes.error) fail(retakes.error, 'Your paperwork could not be read.');
 
   const dockById = new Map(facilities.data.map((row) => [row.id, row] as const));
 
@@ -97,6 +107,9 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
       loadNumber: load.load_number,
       status: load.status as DriverLoad['status'],
       stops: stopsFor(load.id),
+      retakes: retakes.data
+        .filter((row) => row.load_id === load.id && row.retake !== null)
+        .map((row) => ({ documentId: row.id, kind: row.kind, words: row.retake as string })),
     }));
 }
 
@@ -147,4 +160,43 @@ export async function recordFacts(ctx: DriverCtx, facts: IncomingFact[]): Promis
   // record is as done as one written just now, and the phone should drop both
   // from its outbox.
   return facts.map((fact) => fact.id);
+}
+
+// ---------------------------------------------------------------------------
+// The driver's own paperwork
+// ---------------------------------------------------------------------------
+/**
+ * The licences and cards that keep a driver legal, as they can see them.
+ *
+ * Read-only, through their own session: the phase 2 policy lets a driver read
+ * their own compliance rows and nobody else's, and nothing lets them change
+ * one. A renewal they photograph goes on as a new row with no expiry date,
+ * written by the worker — a driver setting their own expiry would make the
+ * whole compliance rule a formality.
+ */
+export type MyDocument = {
+  id: string;
+  kind: ComplianceKind;
+  label: string;
+  expiresOn: string | null;
+  expiry: Expiry | null;
+};
+
+export async function myPaperwork(ctx: DriverCtx, today: string): Promise<MyDocument[]> {
+  const { data, error } = await ctx.db
+    .from('compliance_documents')
+    .select('id, kind, expires_on')
+    .eq('company_id', ctx.companyId)
+    .eq('driver_id', ctx.driverId)
+    .order('expires_on', { ascending: true, nullsFirst: false });
+
+  if (error) fail(error, 'Your paperwork could not be read.');
+
+  return data.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    label: complianceKindLabel(row.kind),
+    expiresOn: row.expires_on,
+    expiry: expiryOf(row.expires_on, today),
+  }));
 }

@@ -12,8 +12,10 @@ import {
 import { driverStatusLabel } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
 import { getDriver, listCompliance } from '@/server/services/fleet';
+import { driverAccess } from '@/server/services/team';
 import { CompliancePanel, type PaperworkRow } from '../../compliance-panel';
 import { DriverForm } from '../driver-form';
+import { AppAccess } from './app-access';
 import { ArchiveDriver } from './archive';
 
 export const metadata = { title: 'Driver' };
@@ -35,7 +37,10 @@ export default async function DriverPage({ params }: { params: Promise<{ driverI
   const driver = await getDriver(ctx, driverId);
   if (driver === null) notFound();
 
-  const documents = await listCompliance(ctx, 'driver', driverId);
+  const [documents, access] = await Promise.all([
+    listCompliance(ctx, 'driver', driverId),
+    driverAccess(ctx, driverId),
+  ]);
 
   const rows: PaperworkRow[] = documents.map((document) => ({
     id: document.id,
@@ -76,6 +81,11 @@ export default async function DriverPage({ params }: { params: Promise<{ driverI
         </MainColumn>
 
         <SideColumn>
+          <Panel label="Driver app">
+            <PanelHeader title="Driver app" />
+            <AppAccess driverId={driver.id} access={access} />
+          </Panel>
+
           <Panel label="Paperwork">
             <PanelHeader title="Paperwork" count={rows.length} />
             <CompliancePanel subject="driver" subjectId={driver.id} documents={rows} />

@@ -77,7 +77,7 @@ export async function listInvitations(ctx: Ctx): Promise<Invitation[]> {
 
 export async function invite(
   ctx: Ctx,
-  input: { email: string; role: Role },
+  input: { email: string; role: Role; driverId?: string | null },
   now: Date,
 ): Promise<Invitation> {
   if (!canInviteRole(ctx.role, input.role)) {
@@ -107,6 +107,9 @@ export async function invite(
       company_id: ctx.companyId,
       email,
       role: input.role,
+      // Which driver row this login becomes, for an invitation sent from the
+      // Fleet screen. Accepting it is what links the two (phase 4a).
+      driver_id: input.role === 'driver' ? (input.driverId ?? null) : null,
       token,
       expires_at: expiresAt.toISOString(),
       invited_by: ctx.userId,
@@ -168,4 +171,60 @@ export async function acceptInvitation(session: Session, token: string): Promise
 
   if (error) fail(error, 'This invitation has expired or was already used.');
   return data as string;
+}
+
+// ---------------------------------------------------------------------------
+// Who can sign in as a driver
+// ---------------------------------------------------------------------------
+/**
+ * Whether this driver has the app, and if not, whether a link is out.
+ *
+ * A driver row and a login are two different things: the office keeps records
+ * about a person long before that person has a phone in the app, and a driver
+ * who leaves keeps their record and loses their login. This says which state
+ * one driver is in, for the panel on their page.
+ */
+export type DriverAccess = {
+  signedIn: { name: string; email: string } | null;
+  invitation: Invitation | null;
+};
+
+export async function driverAccess(ctx: Ctx, driverId: string): Promise<DriverAccess> {
+  const [membership, invitation] = await Promise.all([
+    ctx.db
+      .from('memberships')
+      .select('users!inner(name, email)')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .eq('status', 'active')
+      .maybeSingle(),
+    ctx.db
+      .from('invitations')
+      .select('id, email, role, token, expires_at')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (membership.error) fail(membership.error, 'That driver could not be read.');
+  if (invitation.error) fail(invitation.error, 'That driver could not be read.');
+
+  const person = membership.data?.users ?? null;
+
+  return {
+    signedIn: person === null ? null : { name: person.name, email: person.email },
+    invitation:
+      invitation.data === null
+        ? null
+        : {
+            id: invitation.data.id,
+            email: invitation.data.email,
+            role: invitation.data.role,
+            expiresAt: invitation.data.expires_at,
+            link: inviteLink(invitation.data.token),
+          },
+  };
 }

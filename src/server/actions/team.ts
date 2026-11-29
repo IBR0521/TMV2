@@ -17,6 +17,30 @@ export const inviteMember = action(invited, ['owner'], async (ctx, input) => {
   return invitation;
 });
 
+/**
+ * Invite a driver to the app from their own page in Fleet, which is where the
+ * office is already looking when they think of it — and the only way a login
+ * gets linked to a driver row, so the driver app has anything to show.
+ */
+export const inviteDriverToApp = action(
+  z.object({
+    driverId: z.uuid(),
+    email: z.email('Enter a valid email address.').max(254),
+  }),
+  ['owner'],
+  async (ctx, input) => {
+    const invitation = await team.invite(
+      ctx,
+      { email: input.email, role: 'driver', driverId: input.driverId },
+      new Date(),
+    );
+
+    revalidatePath(`/fleet/drivers/${input.driverId}`);
+    revalidatePath('/settings/team');
+    return invitation;
+  },
+);
+
 export const revokeInvitation = action(
   z.object({ invitationId: z.uuid() }),
   ['owner'],

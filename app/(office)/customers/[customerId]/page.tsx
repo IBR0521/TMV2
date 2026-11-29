@@ -12,6 +12,7 @@ import {
 import { customerTypeLabel, paymentTermsLabel } from '@/domain/customers';
 import { requireSection } from '@/server/guard';
 import { getCustomer, listContacts } from '@/server/services/customers';
+import { getInvoicingSettings } from '@/server/services/invoicing-settings';
 import { CustomerForm } from '../customer-form';
 import { ArchiveCustomer } from './archive';
 import { Contacts, type ContactView } from './contacts';
@@ -37,7 +38,10 @@ export default async function CustomerPage({
   const customer = await getCustomer(ctx, customerId);
   if (customer === null) notFound();
 
-  const contacts = await listContacts(ctx, customerId);
+  const [contacts, settings] = await Promise.all([
+    listContacts(ctx, customerId),
+    getInvoicingSettings(ctx),
+  ]);
   const rows: ContactView[] = contacts.map((contact) => ({
     id: contact.id,
     name: contact.name,
@@ -51,7 +55,7 @@ export default async function CustomerPage({
 
       <PageHeader
         title={customer.name}
-        subtitle={`${customerTypeLabel(customer.type)} · ${paymentTermsLabel(customer.paymentTermsDays)}`}
+        subtitle={`${customerTypeLabel(customer.type)} · ${paymentTermsLabel(customer.paymentTermsDays, settings.defaultTermsDays)}`}
         status={
           customer.sendMode === 'email' ? (
             <StatusChip tone="idle">We email the invoice</StatusChip>

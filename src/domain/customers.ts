@@ -35,9 +35,20 @@ export function sendModeLabel(mode: SendMode): string {
 export const MAX_PAYMENT_TERMS_DAYS = 180;
 
 /** Net terms as the industry writes them. */
-export function paymentTermsLabel(days: number): string {
-  if (days === 0) return 'Due on receipt';
-  return `Net ${days}`;
+/**
+ * Terms in the words a carrier uses for them.
+ *
+ * A customer with no terms of their own is on the carrier's default, and the
+ * label says so rather than showing a figure that looks negotiated. Pass that
+ * default and it is spelled out; leave it out and the label says where to
+ * look.
+ */
+export function paymentTermsLabel(days: number | null, carrierDefault?: number): string {
+  const effective = days ?? carrierDefault ?? null;
+  if (effective === null) return 'Your default';
+
+  const words = effective === 0 ? 'Due on receipt' : `Net ${effective}`;
+  return days === null ? `${words} · your default` : words;
 }
 
 export function isPaymentTerms(days: number): boolean {

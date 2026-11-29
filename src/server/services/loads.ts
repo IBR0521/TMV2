@@ -13,6 +13,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { refreshDraftInvoiceFor } from './billing';
 
 /**
  * Loads: the thing the rest of the product is about.
@@ -641,6 +642,9 @@ export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> 
   if (input.id === undefined) {
     const { data, error } = await ctx.db.from('load_charges').insert(row).select('id').single();
     if (error) fail(error, 'That charge could not be added.');
+    // A load may already be on a draft invoice: a lumper paid at the dock
+    // arrives after the POD did.
+    await refreshDraftInvoiceFor(ctx, input.loadId);
     return data.id;
   }
 
@@ -654,6 +658,7 @@ export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> 
 
   if (error) fail(error, 'That charge could not be saved.');
   if (data === null) throw new ActionError('That charge no longer exists.');
+  await refreshDraftInvoiceFor(ctx, input.loadId);
   return data.id;
 }
 
@@ -663,11 +668,13 @@ export async function removeCharge(ctx: Ctx, chargeId: string): Promise<void> {
     .delete()
     .eq('company_id', ctx.companyId)
     .eq('id', chargeId)
-    .select('id')
+    .select('id, load_id')
     .maybeSingle();
 
   if (error) fail(error, 'That charge could not be removed.');
   if (data === null) throw new ActionError('That charge no longer exists.');
+
+  await refreshDraftInvoiceFor(ctx, data.load_id);
 }
 
 // ---------------------------------------------------------------------------

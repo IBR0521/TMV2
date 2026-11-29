@@ -140,3 +140,64 @@ export const podDeliveredRule: Rule = {
     ];
   },
 };
+
+/**
+ * A lumper receipt the driver paid for: money the carrier is owed twice over.
+ *
+ * docs/build-plan.md, phase 5 step 8: "Lumper paid by the driver: the receipt
+ * becomes a billable invoice line (the reimbursement side arrives in phase
+ * 6)." Two things follow from one receipt — the broker is billed for it and
+ * the driver gets it back — and a lumper nobody wrote down is the single
+ * most commonly lost accessorial in small-fleet trucking, because it is paid
+ * in cash at a dock by somebody who is not in the office.
+ *
+ * What this never does is invent the figure. The receipt says what it was,
+ * and reading an amount off a photograph of a thermal till roll is exactly
+ * the kind of number that must not be wrong on an invoice — so the card
+ * carries everything except the money, and the office types that from the
+ * receipt it can see on screen. A charge with no amount is still worth far
+ * more than a receipt nobody acted on.
+ *
+ * It is always a card, never automatic: a charge with a zero on it would
+ * otherwise go on an invoice by itself.
+ */
+export const lumperReceiptRule: Rule = {
+  key: 'document.uploaded.lumper',
+  needs: 'document_photo',
+  handle: (event, facts) => {
+    const photo = facts?.photo ?? null;
+    if (photo === null || photo.look.loadId === null) return [];
+    if (photo.look.kind !== 'lumper') return [];
+
+    // An unreadable one is already on its way back to the driver. Billing a
+    // customer for a receipt nobody can read is how a carrier gets a
+    // chargeback.
+    if (photo.look.outcome?.retake !== null) return [];
+
+    const number = photo.loadNumber === null ? 'a load' : `#${photo.loadNumber}`;
+    const who = photo.driverName ?? 'The driver';
+    const place = photo.facilityName;
+
+    return [
+      {
+        kind: 'suggest',
+        type: event.type,
+        title: `Bill the lumper ${who} paid on ${number}`,
+        detail:
+          `${place === null ? 'A lumper receipt came in' : `A lumper receipt came in from ${place}`}.`
+          + ' Accepting puts it on the load to bill the customer and pay the driver back —'
+          + ' type the amount from the receipt.',
+        dedupeKey: `document.lumper:${photo.look.documentId}`,
+        subjectType: 'load',
+        subjectId: photo.look.loadId,
+        actionName: 'add_lumper_charge',
+        actionParams: {
+          loadId: photo.look.loadId,
+          documentId: photo.look.documentId,
+          where: place,
+          who: photo.driverName,
+        },
+      },
+    ];
+  },
+};

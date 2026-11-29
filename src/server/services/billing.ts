@@ -2,16 +2,18 @@ import {
   agingBucket,
   balanceCents,
   isOverdue,
+  resolveTaxes,
   statusAfterPayment,
   type AgingBucket,
   type InvoiceStatus,
 } from '@/domain/invoice';
-import type { ChargeKind } from '@/domain/load';
+import { chargeKindLabel, type ChargeKind } from '@/domain/load';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import { emailSender } from '../email';
 import * as audit from './audit';
+import { getInvoicingSettings } from './invoicing-settings';
 import { buildPacketFor, packetBytes } from './packet';
 
 /**
@@ -233,6 +235,8 @@ export async function invoiceLoad(ctx: Ctx, loadId: string): Promise<string> {
   }
   if (typeof data !== 'string') throw new ActionError('That load could not be invoiced.');
 
+  await applyTaxes(ctx, data);
+
   await audit.record(ctx, {
     action: 'invoice.created',
     subjectType: 'invoice',
@@ -241,6 +245,142 @@ export async function invoiceLoad(ctx: Ctx, loadId: string): Promise<string> {
   });
 
   return data;
+}
+
+/**
+ * Put the carrier's tax on a freshly drafted invoice.
+ *
+ * The database function makes the invoice and its lines; the tax is worked
+ * out here, because src/domain/invoice.ts is the one place that knows how to
+ * back a tax-inclusive rate out of a figure, and having that arithmetic in
+ * SQL as well would be two of it that can disagree.
+ *
+ * Most carriers have no tax at all, in which case this writes what is already
+ * there.
+ */
+export async function applyTaxes(ctx: Ctx, invoiceId: string): Promise<void> {
+  const settings = await getInvoicingSettings(ctx);
+  if (!settings.tax.enabled) return;
+
+  const { data: invoice, error } = await ctx.db
+    .from('invoices')
+    .select('subtotal_cents, customer_id')
+    .eq('company_id', ctx.companyId)
+    .eq('id', invoiceId)
+    .single();
+
+  if (error) fail(error, 'That invoice could not be read.');
+
+  const taxes = resolveTaxes({
+    amountCents: invoice.subtotal_cents,
+    rules: [],
+    defaults: settings.tax,
+    where: { customerId: invoice.customer_id },
+  });
+
+  const { error: stamped } = await ctx.db
+    .from('invoices')
+    .update({
+      subtotal_cents: taxes.subtotalCents,
+      tax_cents: taxes.taxCents,
+      total_cents: taxes.totalCents,
+    })
+    .eq('company_id', ctx.companyId)
+    .eq('id', invoiceId);
+
+  if (stamped) fail(stamped, 'The tax could not be worked out.');
+}
+
+/**
+ * Keep a draft invoice in step with its load's charges.
+ *
+ * A lumper paid at the dock, a detention figure somebody finally got out of
+ * the broker, a rate corrected after the fact: all of them are charges on a
+ * load that may already be sitting on a draft invoice. Without this the
+ * invoice shows what the charges were when it was drafted, and the carrier
+ * sends a figure they have since changed.
+ *
+ * Only a draft. A sent invoice is a document the customer holds, and changing
+ * it quietly is the thing invoices exist not to do — that one is corrected by
+ * voiding it or billing the difference, on purpose.
+ */
+export async function refreshDraftInvoiceFor(ctx: Ctx, loadId: string): Promise<string | null> {
+  const { data: lines, error } = await ctx.db
+    .from('invoice_lines')
+    .select('invoice_id, invoices!inner(id, status)')
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId)
+    .eq('invoices.status', 'draft')
+    .limit(1);
+
+  if (error) fail(error, 'That load\'s invoice could not be read.');
+
+  const invoiceId = lines?.[0]?.invoice_id ?? null;
+  if (invoiceId === null) return null;
+
+  const { data: charges, error: chargeError } = await ctx.db
+    .from('load_charges')
+    .select('id, kind, description, amount_cents')
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId)
+    .eq('bill_customer', true)
+    .order('created_at');
+
+  if (chargeError) fail(chargeError, 'That load\'s charges could not be read.');
+
+  // The load's lines are replaced rather than patched: a charge may have been
+  // removed as well as changed, and one query that matches the charges exactly
+  // cannot drift from them.
+  const { error: cleared } = await ctx.db
+    .from('invoice_lines')
+    .delete()
+    .eq('company_id', ctx.companyId)
+    .eq('invoice_id', invoiceId)
+    .eq('load_id', loadId);
+
+  if (cleared) fail(cleared, 'That invoice could not be updated.');
+
+  if (charges.length > 0) {
+    const { error: written } = await ctx.db.from('invoice_lines').insert(
+      charges.map((charge, index) => ({
+        company_id: ctx.companyId,
+        invoice_id: invoiceId,
+        load_id: loadId,
+        load_charge_id: charge.id,
+        kind: charge.kind,
+        description:
+          charge.description !== null && charge.description.trim() !== ''
+            ? charge.description
+            : chargeKindLabel(charge.kind),
+        amount_cents: charge.amount_cents,
+        seq: index + 1,
+      })),
+    );
+
+    if (written) fail(written, 'That invoice could not be updated.');
+  }
+
+  const { data: all, error: totalError } = await ctx.db
+    .from('invoice_lines')
+    .select('amount_cents')
+    .eq('company_id', ctx.companyId)
+    .eq('invoice_id', invoiceId);
+
+  if (totalError) fail(totalError, 'That invoice could not be totalled.');
+
+  const subtotal = all.reduce((total, line) => total + line.amount_cents, 0);
+
+  const { error: stamped } = await ctx.db
+    .from('invoices')
+    .update({ subtotal_cents: subtotal, tax_cents: 0, total_cents: subtotal })
+    .eq('company_id', ctx.companyId)
+    .eq('id', invoiceId);
+
+  if (stamped) fail(stamped, 'That invoice could not be totalled.');
+
+  await applyTaxes(ctx, invoiceId);
+
+  return invoiceId;
 }
 
 export type SendResult = {

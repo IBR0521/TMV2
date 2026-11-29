@@ -6,12 +6,11 @@ import { serviceDb } from '../db';
  * docs/spec/flows.md, flow 3: "BOL missing from the packet — the invoice
  * stays in draft with the reason shown: 'Missing BOL'."
  *
- * Only a proof of delivery actually stops an invoice going out. A rate con
- * and a bill of lading are listed when they are not there, because the packet
- * is thinner without them and somebody may want to chase one, but plenty of
- * loads never have a separate BOL and blocking those would mean a carrier
- * never invoicing them. Which documents a carrier insists on is theirs to
- * choose in Settings, in 5b.
+ * Which documents stop an invoice going out is the carrier's own choice, in
+ * Settings → Invoicing. A proof of delivery is the default, because that is
+ * what a broker refuses an invoice without; a bill of lading can be added,
+ * and plenty of loads never have a separate one. Everything missing is listed
+ * either way, so somebody can chase it.
  */
 export type DeliveredLoad = {
   loadId: string | null;
@@ -20,8 +19,10 @@ export type DeliveredLoad = {
   billableCents: number;
   /** Document kinds the packet has not got. */
   missing: string[];
-  /** True when a proof of delivery is among them. */
+  /** True when one of the documents this carrier insists on is missing. */
   blocked: boolean;
+  /** Which ones, in words. */
+  blockedBy: string[];
   alreadyInvoiced: boolean;
 };
 
@@ -32,6 +33,7 @@ const nothing: DeliveredLoad = {
   billableCents: 0,
   missing: [],
   blocked: false,
+  blockedBy: [],
   alreadyInvoiced: false,
 };
 
@@ -58,7 +60,7 @@ export async function deliveredLoadFor(
   if (error) throw new Error(`loads: ${error.message}`);
   if (load === null) return { delivered: nothing };
 
-  const [charges, documents, invoiced, customer] = await Promise.all([
+  const [charges, documents, invoiced, customer, settings] = await Promise.all([
     db
       .from('load_charges')
       .select('amount_cents, bill_customer')
@@ -84,20 +86,27 @@ export async function deliveredLoadFor(
           .eq('company_id', companyId)
           .eq('id', load.customer_id)
           .maybeSingle(),
+    db.from('companies').select('invoice_requires').eq('id', companyId).single(),
   ]);
 
+  if (settings.error) throw new Error(`companies: ${settings.error.message}`);
   if (charges.error) throw new Error(`load_charges: ${charges.error.message}`);
   if (documents.error) throw new Error(`documents: ${documents.error.message}`);
   if (invoiced.error) throw new Error(`invoice_lines: ${invoiced.error.message}`);
 
   // A document that could not be read is not one the broker can read either.
-  const have = new Set(
+  const have = new Set<string>(
     documents.data
       .filter((document) => document.extraction_status !== 'failed')
       .map((document) => document.kind),
   );
 
   const missing = WANTED.filter((kind) => !have.has(kind)).map((kind) => WORDS[kind] ?? kind);
+
+  // What this carrier insists on, which is a POD unless they have said
+  // otherwise.
+  const required: string[] = settings.data?.invoice_requires ?? ['pod'];
+  const blocking = required.filter((kind) => !have.has(kind)).map((kind) => WORDS[kind] ?? kind);
 
   return {
     delivered: {
@@ -108,7 +117,8 @@ export async function deliveredLoadFor(
         .filter((charge) => charge.bill_customer)
         .reduce((total, charge) => total + charge.amount_cents, 0),
       missing,
-      blocked: !have.has('pod'),
+      blocked: blocking.length > 0,
+      blockedBy: blocking,
       alreadyInvoiced: (invoiced.data ?? []).length > 0,
     },
   };

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { defaultModeFor, rulesForEvent } from '@/domain/automation';
 import { judgePhoto, type PhotoVerdict } from '@/domain/photo';
-import { documentPhotoRule, podDeliveredRule } from '../../worker/rules/document-photo';
+import {
+  documentPhotoRule,
+  lumperReceiptRule,
+  podDeliveredRule,
+} from '../../worker/rules/document-photo';
 import { cardsIn, type AutoAction, type RuleFacts, type WorkerEvent } from '../../worker/rules/types';
 
 /**
@@ -47,6 +51,7 @@ function facts(
       loadNumber: '1041',
       driverName: 'Dee Baker',
       driverId: '00000000-0000-0000-0000-0000000000dr',
+      facilityName: 'Kroger DC 42',
       ...over.photo,
     },
   };
@@ -180,5 +185,87 @@ describe('the catalogue', () => {
 
     expect(defaultModeFor('document.uploaded.delivered')).toBe('auto');
     expect(defaultModeFor('document.uploaded.check')).toBe('suggest');
+  });
+});
+
+describe('a lumper receipt the driver paid', () => {
+  const receipt = (over: Record<string, unknown> = {}): RuleFacts => {
+    const verdict: PhotoVerdict = {
+      kind: 'lumper',
+      readable: true,
+      signed: null,
+      problems: [],
+      ...((over.verdict as Partial<PhotoVerdict>) ?? {}),
+    };
+
+    return facts({
+      verdict,
+      photo: {
+        look: {
+          documentId: event.subjectId!,
+          loadId: '00000000-0000-0000-0000-0000000000l1',
+          stopId: '00000000-0000-0000-0000-0000000000s1',
+          kind: 'lumper',
+          verdict,
+          outcome: judgePhoto(verdict, 'lumper'),
+          because: null,
+          standIn: false,
+        },
+        ...over,
+      },
+    });
+  };
+
+  it('offers it as a charge on the load, naming the dock', () => {
+    const [card] = cardsIn(lumperReceiptRule.handle(event, receipt()));
+
+    expect(card).toMatchObject({
+      actionName: 'add_lumper_charge',
+      subjectType: 'load',
+      subjectId: '00000000-0000-0000-0000-0000000000l1',
+    });
+    expect(card?.title).toBe('Bill the lumper Dee Baker paid on #1041');
+    expect(card?.detail).toContain('Kroger DC 42');
+  });
+
+  it('never names an amount: that comes off the receipt', () => {
+    const [card] = cardsIn(lumperReceiptRule.handle(event, receipt()));
+
+    expect(card?.detail).toContain('type the amount from the receipt');
+    // Nothing numeric is carried: the charge is made with no figure on it and
+    // the office reads the receipt.
+    expect(card?.actionParams).toEqual({
+      loadId: '00000000-0000-0000-0000-0000000000l1',
+      documentId: event.subjectId,
+      where: 'Kroger DC 42',
+      who: 'Dee Baker',
+    });
+  });
+
+  it('is a card and never automatic, because a charge with no figure on it is not an invoice', () => {
+    const actions = lumperReceiptRule.handle(event, receipt());
+
+    expect(actions.every((action) => action.kind === 'suggest')).toBe(true);
+  });
+
+  it('stays quiet on a receipt nobody can read, which is already going back', () => {
+    const blurred: PhotoVerdict = {
+      kind: 'lumper',
+      readable: false,
+      signed: null,
+      problems: ['It is too dark.'],
+    };
+
+    expect(lumperReceiptRule.handle(event, receipt({ verdict: blurred }))).toEqual([]);
+  });
+
+  it('stays quiet on every other kind of paperwork', () => {
+    expect(lumperReceiptRule.handle(event, facts())).toEqual([]);
+  });
+
+  it('says so without a dock on the stop', () => {
+    const [card] = cardsIn(lumperReceiptRule.handle(event, receipt({ facilityName: null })));
+
+    expect(card?.detail).toContain('A lumper receipt came in.');
   });
 });

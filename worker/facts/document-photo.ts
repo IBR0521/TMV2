@@ -18,6 +18,11 @@ export type DocumentPhoto = {
   driverName: string | null;
   /** Phase 4c: who to tell, when the photograph has to be taken again. */
   driverId: string | null;
+  /**
+   * Phase 5b: the dock it was taken at, for a lumper receipt. A lumper is
+   * paid at a named place and the broker's billing department asks which one.
+   */
+  facilityName: string | null;
 };
 
 export async function documentPhotoFor(
@@ -50,6 +55,7 @@ export async function documentPhotoFor(
     loadNumber: null,
     driverName: null,
     driverId: null,
+    facilityName: null,
   };
 
   // A rate con is read, not looked at; phase 3b's pipeline has it.
@@ -65,6 +71,7 @@ export async function documentPhotoFor(
       loadNumber: null,
       driverName: null,
       driverId: null,
+      facilityName: null,
     },
   };
   if (look.loadId === null) return empty;
@@ -100,6 +107,30 @@ export async function documentPhotoFor(
     .eq('id', load.driver_id ?? '')
     .maybeSingle();
 
+  // Where the photograph was taken, when it was taken at a stop with a
+  // facility on it.
+  let facilityName: string | null = null;
+
+  if (look.stopId !== null) {
+    const { data: stop } = await db
+      .from('load_stops')
+      .select('facility_id')
+      .eq('company_id', companyId)
+      .eq('id', look.stopId)
+      .maybeSingle();
+
+    if (stop?.facility_id != null) {
+      const { data: facility } = await db
+        .from('facilities')
+        .select('name')
+        .eq('company_id', companyId)
+        .eq('id', stop.facility_id)
+        .maybeSingle();
+
+      facilityName = facility?.name ?? null;
+    }
+  }
+
   return {
     photo: {
       look,
@@ -108,6 +139,7 @@ export async function documentPhotoFor(
       loadNumber: load.load_number,
       driverName: driver?.name ?? null,
       driverId: load.driver_id,
+      facilityName,
     },
   };
 }

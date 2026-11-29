@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"mc_number": string | null,"name": string,"timezone": string,"updated_at": string
+                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"default_payment_terms_days": number,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"invoice_requires": (string)[],"mc_number": string | null,"name": string,"tax_enabled": boolean,"tax_inclusive": boolean,"tax_name": string,"tax_rate_bp": number,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name": string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name": string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -221,14 +221,14 @@ isOneToOne: false
                   ]
                 },"customers": {
                   Row: {
-                    "archived_at": string | null,"billing_email": string | null,"company_id": string,"created_at": string,"id": string,"mc_number": string | null,"name": string,"payment_terms_days": number,"send_mode": Database["public"]['Enums']["invoice_send_mode"],"type": Database["public"]['Enums']["customer_type"],"updated_at": string
+                    "archived_at": string | null,"billing_email": string | null,"company_id": string,"created_at": string,"id": string,"mc_number": string | null,"name": string,"payment_terms_days": number | null,"send_mode": Database["public"]['Enums']["invoice_send_mode"],"type": Database["public"]['Enums']["customer_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"billing_email"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"mc_number"?: string | null,"name": string,"payment_terms_days"?: number,"send_mode"?: Database["public"]['Enums']["invoice_send_mode"],"type"?: Database["public"]['Enums']["customer_type"],"updated_at"?: string
+                    "archived_at"?: string | null,"billing_email"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"mc_number"?: string | null,"name": string,"payment_terms_days"?: number | null,"send_mode"?: Database["public"]['Enums']["invoice_send_mode"],"type"?: Database["public"]['Enums']["customer_type"],"updated_at"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"billing_email"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"mc_number"?: string | null,"name"?: string,"payment_terms_days"?: number,"send_mode"?: Database["public"]['Enums']["invoice_send_mode"],"type"?: Database["public"]['Enums']["customer_type"],"updated_at"?: string
+                    "archived_at"?: string | null,"billing_email"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"mc_number"?: string | null,"name"?: string,"payment_terms_days"?: number | null,"send_mode"?: Database["public"]['Enums']["invoice_send_mode"],"type"?: Database["public"]['Enums']["customer_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {

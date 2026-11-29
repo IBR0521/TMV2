@@ -20,7 +20,7 @@ export type CustomerDraft = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
-  paymentTermsDays: number;
+  paymentTermsDays: number | null;
   sendMode: SendMode;
 };
 
@@ -33,8 +33,12 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
   const [type, setType] = useState<CustomerType>(customer?.type ?? 'broker');
   const [mcNumber, setMcNumber] = useState(customer?.mcNumber ?? '');
   const [billingEmail, setBillingEmail] = useState(customer?.billingEmail ?? '');
+  // Empty is the usual case: the carrier's default in Settings → Invoicing
+  // answers for a customer who never negotiated their own terms.
   const [paymentTermsDays, setPaymentTermsDays] = useState(
-    String(customer?.paymentTermsDays ?? 30),
+    customer?.paymentTermsDays === null || customer?.paymentTermsDays === undefined
+      ? ''
+      : String(customer.paymentTermsDays),
   );
   const [sendMode, setSendMode] = useState<SendMode>(customer?.sendMode ?? 'email');
 
@@ -120,11 +124,15 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
           />
         </Field>
 
-        <Field label="Payment terms" hint="Days. 0 means due on receipt." error={first('paymentTermsDays')}>
+        <Field
+          label="Payment terms"
+          hint="Days, or empty for your own default. 0 means due on receipt."
+          error={first('paymentTermsDays')}
+        >
           <Input
             value={paymentTermsDays}
             onChange={(event) => setPaymentTermsDays(event.target.value)}
-            placeholder="30"
+            placeholder="Your default"
             aria-label="Payment terms in days"
           />
         </Field>

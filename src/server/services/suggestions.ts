@@ -110,6 +110,41 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
       payDriver: false,
     });
   },
+
+  /**
+   * The lumper card (docs/build-plan.md, phase 5 step 8). One receipt, two
+   * sides: bill_customer so it goes on the invoice, pay_driver so the driver
+   * gets back what they handed over in cash. The amount is left at nothing on
+   * purpose — the figure comes off the receipt, which is on the load for
+   * whoever accepts this to read.
+   *
+   * The invoice follows by itself: a charge saved on a load that is already
+   * on a draft invoice refreshes it (src/server/services/billing.ts).
+   */
+  add_lumper_charge: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) throw new ActionError('That suggestion is missing the load.');
+
+    const where = typeof params.where === 'string' ? params.where : null;
+    const who = typeof params.who === 'string' ? params.who : null;
+
+    const description = [
+      'Lumper',
+      where === null ? null : `at ${where}`,
+      who === null ? null : `paid by ${who}`,
+    ]
+      .filter((part) => part !== null)
+      .join(' ');
+
+    await saveCharge(ctx, {
+      loadId,
+      kind: 'lumper',
+      description,
+      amountCents: 0,
+      billCustomer: true,
+      payDriver: true,
+    });
+  },
 };
 
 export async function listOpen(ctx: Ctx): Promise<Suggestion[]> {

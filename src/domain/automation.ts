@@ -90,6 +90,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'document.uploaded.lumper',
+    event: 'document.uploaded',
+    label: 'Lumper receipts',
+    description:
+      'When a driver sends a lumper receipt, offers it as a charge to bill the '
+      + 'customer and pay the driver back. You type the amount from the receipt.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'load.dispatched.tell_driver',
     event: 'load.dispatched',
     label: 'New load alert',

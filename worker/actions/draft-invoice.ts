@@ -1,3 +1,4 @@
+import { resolveTaxes } from '../../src/domain/invoice';
 import { serviceDb } from '../db';
 import { deliveredLoadFor } from '../facts/delivered-load';
 
@@ -28,11 +29,16 @@ export async function draftInvoiceForLoad(
   if (error) return { refused: error.message };
   if (typeof invoiceId !== 'string') return { refused: 'no invoice came back' };
 
+  await applyCarrierTax(db, companyId, invoiceId);
+
   const { delivered } = await deliveredLoadFor(companyId, loadId);
 
-  // Only a missing POD stops it. The rest is said out loud so somebody can
-  // chase it, which is what the packet is for.
-  const blocked = delivered.blocked ? 'Missing POD' : null;
+  // What this carrier insists on, from Settings → Invoicing. Everything else
+  // missing is said out loud so somebody can chase it, which is what the
+  // packet listing is for.
+  const blocked = delivered.blocked
+    ? `Missing ${delivered.blockedBy.join(' and ')}`
+    : null;
 
   const { data: invoice, error: readError } = await db
     .from('invoices')
@@ -59,7 +65,9 @@ export async function draftInvoiceForLoad(
       : `The packet has no ${delivered.missing.join(' and no ')}.`;
 
   const detail = [
-    blocked === null ? 'Check it and send it.' : 'It cannot be sent without a POD.',
+    blocked === null
+      ? 'Check it and send it.'
+      : `It cannot be sent without a ${delivered.blockedBy.join(' and a ')}.`,
     missing,
   ]
     .filter((part) => part !== null)
@@ -71,7 +79,7 @@ export async function draftInvoiceForLoad(
       type: 'load.delivered',
       title: blocked === null
         ? `Invoice ${invoice.invoice_number} is ready to send`
-        : `Invoice ${invoice.invoice_number} is waiting on a POD`,
+        : `Invoice ${invoice.invoice_number} is waiting on paperwork`,
       detail,
       subject_type: 'invoice',
       subject_id: invoiceId,
@@ -88,4 +96,62 @@ export async function draftInvoiceForLoad(
   if (cardError) throw new Error(`suggestions: ${cardError.message}`);
 
   return { invoiceId, invoiceNumber: invoice.invoice_number, blocked };
+}
+
+/**
+ * The carrier's own tax, on an invoice the database function has just made.
+ *
+ * The same arithmetic the office path uses (src/server/services/billing.ts),
+ * through the same domain function, because a tax-inclusive rate is backed
+ * out one way and only one way. Most US carriers have no tax at all, in which
+ * case nothing is written.
+ */
+async function applyCarrierTax(
+  db: ReturnType<typeof serviceDb>,
+  companyId: string,
+  invoiceId: string,
+): Promise<void> {
+  const { data: company, error } = await db
+    .from('companies')
+    .select('tax_enabled, tax_rate_bp, tax_name, tax_inclusive')
+    .eq('id', companyId)
+    .single();
+
+  if (error) throw new Error(`companies: ${error.message}`);
+  if (!company.tax_enabled) return;
+
+  const { data: invoice, error: readError } = await db
+    .from('invoices')
+    .select('subtotal_cents, customer_id')
+    .eq('company_id', companyId)
+    .eq('id', invoiceId)
+    .single();
+
+  if (readError) throw new Error(`invoices: ${readError.message}`);
+
+  const taxes = resolveTaxes({
+    amountCents: invoice.subtotal_cents,
+    rules: [],
+    defaults: {
+      enabled: true,
+      // Basis points on the column, a percentage in the domain, the way a
+      // rate is written on a tax form.
+      rate: company.tax_rate_bp / 100,
+      name: company.tax_name,
+      inclusive: company.tax_inclusive,
+    },
+    where: { customerId: invoice.customer_id },
+  });
+
+  const { error: stamped } = await db
+    .from('invoices')
+    .update({
+      subtotal_cents: taxes.subtotalCents,
+      tax_cents: taxes.taxCents,
+      total_cents: taxes.totalCents,
+    })
+    .eq('company_id', companyId)
+    .eq('id', invoiceId);
+
+  if (stamped) throw new Error(`invoices: ${stamped.message}`);
 }

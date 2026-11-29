@@ -8,7 +8,9 @@ const SCREENS = [
   { href: '/settings/company', label: 'Company', detail: 'Name, MC and DOT, time zone', ownerOnly: false },
   { href: '/settings/team', label: 'Users and roles', detail: 'Invite people, change roles', ownerOnly: true },
   { href: '/settings/automation', label: 'Automation', detail: 'Each rule set to auto, suggest or off', ownerOnly: false },
-  { href: '/settings/invoicing', label: 'Invoicing and factoring', detail: 'Numbering, terms, factoring companies', ownerOnly: false },
+  // The owner's: invoice numbering and tax are wrong on every invoice at
+  // once, which is why the screen itself asks for that role.
+  { href: '/settings/invoicing', label: 'Invoicing and factoring', detail: 'Numbering, terms, tax, factoring companies', ownerOnly: true },
   { href: '/settings/plan', label: 'Plan and billing', detail: 'Plan, trucks counted, AI quota used', ownerOnly: false },
   { href: '/settings/import', label: 'Import and export', detail: 'Spreadsheet import, CSV exports', ownerOnly: false },
 ];

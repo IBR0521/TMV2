@@ -2,12 +2,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Ctx } from '@/server/context';
 import {
   aging,
+  getInvoice,
   invoiceLoad,
   listInvoices,
   sendInvoice,
   recordPayment,
   voidPayment,
 } from '@/server/services/billing';
+import { removeCharge, saveCharge } from '@/server/services/loads';
 import { adminDb, createCarrier, type Carrier, type Db } from '../support/supabase';
 
 /**
@@ -411,5 +413,124 @@ describe('AR aging', () => {
 
     const totals = await aging(theirCtx, TODAY);
     expect(totals['1-30']).toBe(200_000);
+  }, 120_000);
+});
+
+/**
+ * Phase 5b, build-plan step 8: a lumper the driver paid becomes a billable
+ * line. The card puts the charge on the load with no figure on it and the
+ * office types what the receipt says — which means the invoice has to follow
+ * a charge that changes after it was drafted.
+ */
+describe('a charge that lands after the invoice was drafted', () => {
+  async function deliveredDraft(amountCents: number): Promise<{ loadId: string; invoiceId: string }> {
+    const { data: load, error } = await admin
+      .from('loads')
+      .insert({
+        company_id: carrier.companyId,
+        load_number: `LUMP-${Math.random().toString(36).slice(2, 8)}`,
+        status: 'delivered',
+        customer_id: customerId,
+        driver_id: carrier.fleet.driverId,
+        truck_id: truckId,
+      })
+      .select('id')
+      .single();
+
+    if (error) throw new Error(`load: ${error.message}`);
+
+    const charge = await admin.from('load_charges').insert({
+      company_id: carrier.companyId,
+      load_id: load.id,
+      kind: 'linehaul',
+      amount_cents: amountCents,
+      bill_customer: true,
+    });
+    if (charge.error) throw new Error(`charge: ${charge.error.message}`);
+
+    return { loadId: load.id, invoiceId: await invoiceLoad(ctx, load.id) };
+  }
+
+  const totalOf = async (invoiceId: string): Promise<number> => {
+    const { data } = await admin
+      .from('invoices')
+      .select('total_cents')
+      .eq('company_id', carrier.companyId)
+      .eq('id', invoiceId)
+      .single();
+
+    return data!.total_cents;
+  };
+
+  it('puts the lumper on the draft invoice, and follows the figure the office types', async () => {
+    const { loadId, invoiceId } = await deliveredDraft(180_000);
+
+    // What accepting the card does: the charge, with nothing on it yet.
+    const chargeId = await saveCharge(ctx, {
+      loadId,
+      kind: 'lumper',
+      description: 'Lumper at Kroger DC 42 paid by Dee Baker',
+      amountCents: 0,
+      billCustomer: true,
+      payDriver: true,
+    });
+
+    expect(await totalOf(invoiceId)).toBe(180_000);
+
+    // Then the office reads the receipt: $125.
+    await saveCharge(ctx, {
+      id: chargeId,
+      loadId,
+      kind: 'lumper',
+      description: 'Lumper at Kroger DC 42 paid by Dee Baker',
+      amountCents: 12_500,
+      billCustomer: true,
+      payDriver: true,
+    });
+
+    expect(await totalOf(invoiceId)).toBe(192_500);
+
+    const detail = await getInvoice(ctx, invoiceId, TODAY);
+    if (detail === null) throw new Error('the invoice went missing');
+
+    const lumper = detail.lines.find((line) => line.kind === 'lumper');
+    expect(lumper?.amountCents).toBe(12_500);
+    expect(lumper?.description).toContain('Kroger DC 42');
+    // Still one linehaul line: the lines are rebuilt, not doubled.
+    expect(detail.lines.filter((line) => line.kind === 'linehaul')).toHaveLength(1);
+  }, 120_000);
+
+  it('takes a removed charge back off the draft', async () => {
+    const { loadId, invoiceId } = await deliveredDraft(200_000);
+
+    const chargeId = await saveCharge(ctx, {
+      loadId,
+      kind: 'lumper',
+      description: 'Lumper',
+      amountCents: 9_000,
+      billCustomer: true,
+      payDriver: true,
+    });
+
+    expect(await totalOf(invoiceId)).toBe(209_000);
+
+    await removeCharge(ctx, chargeId);
+    expect(await totalOf(invoiceId)).toBe(200_000);
+  }, 120_000);
+
+  it('leaves a sent invoice exactly as the customer has it', async () => {
+    const { loadId, invoiceId } = await deliveredDraft(150_000);
+    await sendInvoice(ctx, invoiceId, TODAY);
+
+    await saveCharge(ctx, {
+      loadId,
+      kind: 'lumper',
+      description: 'Lumper nobody mentioned until now',
+      amountCents: 7_500,
+      billCustomer: true,
+      payDriver: true,
+    });
+
+    expect(await totalOf(invoiceId)).toBe(150_000);
   }, 120_000);
 });

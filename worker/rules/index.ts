@@ -1,6 +1,6 @@
 import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
-import { documentPhotoRule, podDeliveredRule } from './document-photo';
+import { documentPhotoRule, lumperReceiptRule, podDeliveredRule } from './document-photo';
 import { invoiceOverdueRule } from './invoice-overdue';
 import { loadDeliveredRule } from './load-delivered';
 import { loadDispatchedAlertRule, stopRescheduledAlertRule } from './driver-alerts';
@@ -24,6 +24,7 @@ const RULES: readonly Rule[] = [
   documentUploadedRule,
   documentPhotoRule,
   podDeliveredRule,
+  lumperReceiptRule,
   loadDispatchedAlertRule,
   stopRescheduledAlertRule,
   loadDeliveredRule,

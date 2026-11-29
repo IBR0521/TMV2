@@ -61,18 +61,22 @@ const customerForm = z.object({
   type: z.enum(CUSTOMER_TYPES).optional().default('broker'),
   mcNumber,
   billingEmail: email,
+  // Empty means "use my own default", which is what most customers are:
+  // only a broker who negotiated their own terms carries a figure here.
   paymentTermsDays: z
     .union([z.number(), z.string()])
     .optional()
-    .default(30)
+    .default('')
     .transform((raw) => {
       if (typeof raw === 'number') return raw;
       const digits = raw.replace(/\D/g, '');
-      return digits === '' ? Number.NaN : Number(digits);
+      return digits === '' ? null : Number(digits);
     })
     .refine(
-      (value) => Number.isInteger(value) && value >= 0 && value <= MAX_PAYMENT_TERMS_DAYS,
-      `Enter the terms as days, up to ${MAX_PAYMENT_TERMS_DAYS}.`,
+      (value) =>
+        value === null
+        || (Number.isInteger(value) && value >= 0 && value <= MAX_PAYMENT_TERMS_DAYS),
+      `Enter the terms as days, up to ${MAX_PAYMENT_TERMS_DAYS}, or leave it empty.`,
     ),
   sendMode: z.enum(SEND_MODES).optional().default('email'),
 });

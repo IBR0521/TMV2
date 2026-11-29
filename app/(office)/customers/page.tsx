@@ -15,6 +15,7 @@ import { customerTypeLabel, paymentTermsLabel } from '@/domain/customers';
 import { requireSection } from '@/server/guard';
 import { listCustomers, type CustomerRow } from '@/server/services/customers';
 import { listFacilities } from '@/server/services/facilities';
+import { getInvoicingSettings } from '@/server/services/invoicing-settings';
 
 export const metadata = { title: 'Customers' };
 
@@ -25,7 +26,7 @@ export const metadata = { title: 'Customers' };
  * invoices and loads, so it arrives with phases 3 and 5. Nothing here stands
  * in for it.
  */
-const COLUMNS: Column<CustomerRow>[] = [
+const columnsFor = (carrierDefault: number): Column<CustomerRow>[] => [
   {
     key: 'name',
     header: 'Customer',
@@ -60,13 +61,17 @@ const COLUMNS: Column<CustomerRow>[] = [
     key: 'terms',
     header: 'Terms',
     align: 'right',
-    render: (customer) => paymentTermsLabel(customer.paymentTermsDays),
+    render: (customer) => paymentTermsLabel(customer.paymentTermsDays, carrierDefault),
   },
 ];
 
 export default async function CustomersPage() {
   const ctx = await requireSection('customers');
-  const [customers, facilities] = await Promise.all([listCustomers(ctx), listFacilities(ctx)]);
+  const [customers, facilities, settings] = await Promise.all([
+    listCustomers(ctx),
+    listFacilities(ctx),
+    getInvoicingSettings(ctx),
+  ]);
   const empty = customers.length === 0;
 
   return (
@@ -104,7 +109,7 @@ export default async function CustomersPage() {
             }
           />
         ) : (
-          <DataTable columns={COLUMNS} rows={customers} rowKey={(customer) => customer.id} />
+          <DataTable columns={columnsFor(settings.defaultTermsDays)} rows={customers} rowKey={(customer) => customer.id} />
         )}
       </Panel>
     </>

@@ -100,8 +100,45 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   await expect(officePage.getByText('Linehaul', { exact: true })).toBeVisible();
   await expect(officePage.getByText('Fuel surcharge', { exact: true })).toBeVisible();
 
+  const invoiceUrl = officePage.url();
+
+  // Phase 5b: the broker came off a rate con, which never carries an accounts
+  // payable address, so there is nowhere to send this yet. Somebody in the
+  // office puts it in once, on the customer, and every invoice after it goes
+  // there.
+  await officePage.goto('/customers');
+  await officePage.getByRole('link', { name: 'Northline Logistics' }).click();
+  await officePage.getByLabel('Billing email').fill('ap@northline-logistics.test');
+  await officePage.getByRole('button', { name: 'Save' }).click();
+
+  // The list is where it shows, which is also how this waits for the save.
+  await expect(async () => {
+    await officePage.goto('/customers');
+    await expect(officePage.getByRole('region', { name: 'Customers' })).toContainText(
+      'ap@northline-logistics.test',
+      { timeout: 5_000 },
+    );
+  }).toPass({ timeout: 30_000 });
+
+  await officePage.goto(invoiceUrl);
   await officePage.getByRole('button', { name: 'Send it' }).click();
   await expect(officePage.getByText('Sent').first()).toBeVisible({ timeout: 30_000 });
+
+  // Phase 5b: what went out is a packet, not a bare invoice. The broker's
+  // billing department wants the invoice page and the paper behind it in one
+  // PDF, which is why the POD the driver photographed four screens ago is
+  // listed here as part of it.
+  const packet = officePage.getByRole('region', { name: 'Packet' });
+  await expect(packet).toContainText('Invoice');
+  await expect(packet).toContainText('Rate con');
+  await expect(packet).toContainText('POD');
+  await expect(officePage.getByRole('button', { name: 'Open the packet' })).toBeVisible();
+
+  // It was addressed to the broker's accounts payable, and with no Resend key
+  // the sender is a stand-in — which the screen says in words, rather than
+  // letting a carrier believe a bill went out that did not.
+  await expect(officePage.getByText('Emailed to ap@northline-logistics.test.')).toBeVisible();
+  await expect(officePage.getByText(/no email account is set up yet/)).toBeVisible();
 
   await office.close();
   await phone.close();

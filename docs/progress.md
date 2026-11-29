@@ -1,5 +1,106 @@
 # Progress
 
+## Phase 5b — Sending, the packet and factoring
+
+**Status: built and proven on localhost.** An invoice leaves the building as a
+packet: the invoice page and the paper behind it in one PDF, addressed either
+to the broker or to the factor who is buying it. What a carrier decides about
+their own invoices — numbering, terms, tax, and which documents an invoice
+cannot go out without — is now theirs to set rather than ours to assume.
+
+### What is there
+
+1. **The packet** (`src/server/packet/build.ts`): the invoice page drawn with
+   pdf-lib, then every document on its loads copied in behind it — rate con,
+   BOL, POD. One file, which is what a broker's accounts payable asks for.
+   It is built when the invoice is sent and listed on the invoice screen, so
+   anybody can see what went.
+2. **The email behind a seam** (`src/server/email/`). Resend when there is a
+   key, a stand-in when there is not, and the stand-in is written onto the
+   invoice: every screen showing a sent invoice says in words when nothing
+   actually left. An invoice a carrier believes went out, and did not, is the
+   worst bug this phase could have.
+3. **Factoring**: the companies, and a submission per invoice with the advance,
+   the reserve and the fee worked out when it is sent and then stored. The
+   packet goes to the factor instead of the broker, which is the whole point —
+   the factor pays, and then chases. The reserve is the remainder, not a second
+   percentage of the face value: that was v1's bug and it made every
+   reconciliation a cent or two out.
+4. **invoice.overdue**, a daily job that raises one event per invoice per aging
+   bucket, and a rule that offers a reminder. Suggest, never auto: a reminder
+   is a letter to somebody the carrier has to keep working with, and a broker
+   who posted a cheque yesterday does not want chasing by a computer.
+5. **Settings → Invoicing and factoring** (screens.md, row 27): the prefix and
+   the next number, default terms, tax, and which documents block an invoice.
+   The owner's screen, not the whole office's — a wrong digit here is wrong on
+   every invoice at once. Numbering only ever moves forward; setting it back
+   would hand out a number some invoice already has.
+6. **Tax, as the carrier sets it.** Off by default, because most US freight has
+   none. When it is on, the figure is worked out by `resolveTaxes` in
+   src/domain/invoice.ts on both paths — the office's and the worker's — so
+   the tax-inclusive case is backed out one way and only one way.
+7. **A lumper the driver paid becomes a billable line** (build plan, step 8).
+   The receipt arrives from the phone, the card names the dock and the driver,
+   and accepting it puts a charge on the load with `bill_customer` and
+   `pay_driver` both set. It carries no figure: reading an amount off a
+   photograph of a thermal till roll is exactly the number that must not be
+   wrong on an invoice, so the office types it from the receipt on screen.
+
+### What this phase found
+
+- **A draft invoice did not follow its own load.** Phase 5a copied the charges
+  once, at drafting. But 5a's own detention card adds a charge with no amount
+  for somebody to fill in, and a lumper arrives after the POD did — so the
+  invoice showed figures the load had since moved past. A charge saved or
+  removed on a load that is sitting on a **draft** invoice now rebuilds that
+  invoice's lines and re-totals it. A sent invoice is never touched: that one
+  is corrected by voiding it or billing the difference, on purpose.
+- **A carrier default nobody could ever use.** `customers.payment_terms_days`
+  arrived in phase 2 as "not null default 30", so every customer carried an
+  explicit thirty whether anyone had agreed to it or not — and a carrier who
+  set their default to fifteen would still bill all of them on thirty. The
+  column is optional now: empty means "whatever my default is", and a figure
+  means this broker negotiated their own. Existing rows were emptied only
+  where they already matched that carrier's default, so no invoice changed.
+- **The settings index offered an owner-only screen to everyone.** The page
+  itself asked for the owner role, so a dispatcher got a refusal where they
+  had been shown a button. The row is owner-only now, like Users and roles.
+- **Blocking on a POD was ours to assume and is theirs to decide.** 5a
+  hard-coded it. Plenty of carriers also want the BOL on file, and plenty of
+  loads never have a separate one, so `invoice_requires` holds the list and
+  the wording follows it ("Missing POD and BOL"). Everything missing is still
+  listed either way, so somebody can chase it.
+
+### What has actually been proven on localhost
+
+The whole chain, unchanged from 5a and now carried through to the customer: a
+POD photographed at a dock, a load that finishes itself, an invoice that
+drafts from the rate con's charges — and then a packet of three documents
+addressed to the broker's accounts payable, with the screen saying plainly
+that the stand-in sender did not post it.
+
+Against real rows: a carrier default of fifteen days setting the due date for
+a customer with no terms of their own; 8.25% added on top of a rate and the
+same 8.25% backed out of one that already contained it (108,250 cents in,
+100,000 and 8,250 out); invoice numbering refusing to go backwards; a lumper
+charge appearing on a draft invoice at nothing and the total following to
+$1,925.00 when the office typed the figure; a removed charge coming back off;
+and a sent invoice staying exactly as the customer has it.
+
+### What 5b does not do
+
+- **Nothing is emailed yet.** There is no Resend account, by the owner's
+  decision to keep everything on localhost until the platform is finished. The
+  seam is built, tested and honest about which side it is on.
+- **Reminders are drafted, not sent.** The overdue card carries what is owed
+  and how late; sending is a click that does not exist yet.
+- **Factoring submissions are recorded, not transmitted.** No factor has an
+  API worth integrating; the packet goes to their submission email, which is
+  how every carrier this size already does it.
+- **Tax is one rate for the carrier.** `src/domain/invoice.ts` takes a list of
+  rules with their own conditions, and nothing stores those yet. A carrier who
+  needs per-state tax will say so.
+
 ## Phase 5a — Invoices and payments
 
 **Status: built and proven on localhost.** A delivered load drafts its own

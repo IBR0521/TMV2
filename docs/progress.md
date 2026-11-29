@@ -39,7 +39,15 @@ cannot go out without — is now theirs to set rather than ours to assume.
    none. When it is on, the figure is worked out by `resolveTaxes` in
    src/domain/invoice.ts on both paths — the office's and the worker's — so
    the tax-inclusive case is backed out one way and only one way.
-7. **A lumper the driver paid becomes a billable line** (build plan, step 8).
+7. **The broker scorecard** (build plan, step 7; screens.md rows 20 and 21):
+   what a customer actually takes to pay, against the terms they themselves
+   agreed to, with what they are sitting on right now. Worked out from the
+   invoices every time and never stored — a column saying "pays slowly" is
+   somebody else's opinion from a year ago. Three paid invoices before it will
+   say anything, and a week over terms before it will call anybody slow:
+   freight is paid by post and in batch runs, and a flag that fires on
+   everybody is worth nothing.
+8. **A lumper the driver paid becomes a billable line** (build plan, step 8).
    The receipt arrives from the phone, the card names the dock and the driver,
    and accepting it puts a charge on the load with `bill_customer` and
    `pay_driver` both set. It carries no figure: reading an amount off a
@@ -78,6 +86,12 @@ POD photographed at a dock, a load that finishes itself, an invoice that
 drafts from the rate con's charges — and then a packet of three documents
 addressed to the broker's accounts payable, with the screen saying plainly
 that the stand-in sender did not post it.
+
+Factoring against real rows too: 90% of $3,000 advanced, a 3% fee, the reserve
+as the remainder, the packet addressed to the factor rather than the broker,
+and a second submission of the same invoice refused — factored twice is a
+carrier paid twice for one load. And a broker who takes fifty days on net 30
+is flagged as slow from their own payment history.
 
 Against real rows: a carrier default of fifteen days setting the due date for
 a customer with no terms of their own; 8.25% added on top of a rate and the

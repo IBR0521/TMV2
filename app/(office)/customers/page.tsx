@@ -12,10 +12,12 @@ import {
   TextLink,
 } from '@/ui';
 import { customerTypeLabel, paymentTermsLabel } from '@/domain/customers';
+import { paySpeedLabel, type PayRecord } from '@/domain/pay-speed';
 import { requireSection } from '@/server/guard';
 import { listCustomers, type CustomerRow } from '@/server/services/customers';
 import { listFacilities } from '@/server/services/facilities';
 import { getInvoicingSettings } from '@/server/services/invoicing-settings';
+import { payRecordsFor } from '@/server/services/billing';
 
 export const metadata = { title: 'Customers' };
 
@@ -26,7 +28,10 @@ export const metadata = { title: 'Customers' };
  * invoices and loads, so it arrives with phases 3 and 5. Nothing here stands
  * in for it.
  */
-const columnsFor = (carrierDefault: number): Column<CustomerRow>[] => [
+const columnsFor = (
+  carrierDefault: number,
+  pay: ReadonlyMap<string, PayRecord>,
+): Column<CustomerRow>[] => [
   {
     key: 'name',
     header: 'Customer',
@@ -63,15 +68,46 @@ const columnsFor = (carrierDefault: number): Column<CustomerRow>[] => [
     align: 'right',
     render: (customer) => paymentTermsLabel(customer.paymentTermsDays, carrierDefault),
   },
+  {
+    // The scorecard the spec asks for on this row: what they actually do,
+    // against what they agreed.
+    key: 'pays',
+    header: 'Pays in',
+    align: 'right',
+    render: (customer) => {
+      const record = pay.get(customer.id);
+      if (record === undefined) return '—';
+
+      return record.verdict === 'slow' ? (
+        <StatusChip tone="warning">{paySpeedLabel(record)}</StatusChip>
+      ) : (
+        paySpeedLabel(record)
+      );
+    },
+  },
 ];
 
 export default async function CustomersPage() {
   const ctx = await requireSection('customers');
+  const today = new Date().toISOString().slice(0, 10);
   const [customers, facilities, settings] = await Promise.all([
     listCustomers(ctx),
     listFacilities(ctx),
     getInvoicingSettings(ctx),
   ]);
+
+  // How each one pays, judged against their own terms — the carrier's default
+  // where they have none.
+  const pay = await payRecordsFor(
+    ctx,
+    today,
+    new Map(
+      customers.map((customer) => [
+        customer.id,
+        customer.paymentTermsDays ?? settings.defaultTermsDays,
+      ]),
+    ),
+  );
   const empty = customers.length === 0;
 
   return (
@@ -109,7 +145,7 @@ export default async function CustomersPage() {
             }
           />
         ) : (
-          <DataTable columns={columnsFor(settings.defaultTermsDays)} rows={customers} rowKey={(customer) => customer.id} />
+          <DataTable columns={columnsFor(settings.defaultTermsDays, pay)} rows={customers} rowKey={(customer) => customer.id} />
         )}
       </Panel>
     </>

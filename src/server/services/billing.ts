@@ -8,6 +8,7 @@ import {
   type InvoiceStatus,
 } from '@/domain/invoice';
 import { chargeKindLabel, type ChargeKind } from '@/domain/load';
+import { payRecord, type PayRecord, type SettledInvoice } from '@/domain/pay-speed';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
@@ -381,6 +382,138 @@ export async function refreshDraftInvoiceFor(ctx: Ctx, loadId: string): Promise<
   await applyTaxes(ctx, invoiceId);
 
   return invoiceId;
+}
+
+/**
+ * How a customer actually pays (docs/build-plan.md, phase 5 step 7).
+ *
+ * Worked out from their invoices every time, never stored: a column saying
+ * "pays slowly" is somebody else's opinion from a year ago, and the only
+ * thing a dispatcher wants to know at booking time is what this broker has
+ * been doing lately.
+ *
+ * `termsDays` is what that customer agreed to, so a broker on net 45 is not
+ * judged against somebody else's net 15.
+ */
+export async function payRecordFor(
+  ctx: Ctx,
+  customerId: string,
+  today: string,
+  termsDays: number,
+): Promise<PayRecord> {
+  const { data, error } = await ctx.db
+    .from('invoices')
+    .select('id, issued_on, due_on, total_cents, status')
+    .eq('company_id', ctx.companyId)
+    .eq('customer_id', customerId)
+    .neq('status', 'void')
+    .order('issued_on', { ascending: false })
+    // A year of invoices: older than that is a different accounts payable
+    // department.
+    .limit(40);
+
+  if (error) fail(error, 'That customer’s invoices could not be read.');
+  if (data.length === 0) return payRecord([], today, termsDays);
+
+  const ids = data.map((row) => row.id);
+
+  const [paid, { data: allocations, error: allocationError }] = await Promise.all([
+    paidByInvoice(ctx, ids),
+    // When the money arrived, which is the whole point: the last payment that
+    // cleared an invoice is the day they paid it.
+    ctx.db
+      .from('payment_allocations')
+      .select('invoice_id, payments!inner(received_on, voided_at)')
+      .eq('company_id', ctx.companyId)
+      .in('invoice_id', ids)
+      .is('payments.voided_at', null),
+  ]);
+
+  if (allocationError) fail(allocationError, 'The payments could not be read.');
+
+  const lastPayment = new Map<string, string>();
+  for (const row of allocations) {
+    const when = row.payments.received_on;
+    const held = lastPayment.get(row.invoice_id);
+    if (held === undefined || when > held) lastPayment.set(row.invoice_id, when);
+  }
+
+  return payRecord(
+    data.map((row) => ({
+      issuedOn: row.issued_on,
+      paidOn: lastPayment.get(row.id) ?? null,
+      dueOn: row.due_on,
+      owedCents: balanceCents(row.total_cents, paid.get(row.id) ?? 0),
+    })),
+    today,
+    termsDays,
+  );
+}
+
+/**
+ * The same, for every customer at once, so the Customers list can show it
+ * without one query per row.
+ */
+export async function payRecordsFor(
+  ctx: Ctx,
+  today: string,
+  termsByCustomer: ReadonlyMap<string, number>,
+): Promise<Map<string, PayRecord>> {
+  const { data, error } = await ctx.db
+    .from('invoices')
+    .select('id, customer_id, issued_on, due_on, total_cents')
+    .eq('company_id', ctx.companyId)
+    .neq('status', 'void')
+    .not('customer_id', 'is', null)
+    .order('issued_on', { ascending: false })
+    .limit(2_000);
+
+  if (error) fail(error, 'The invoices could not be read.');
+
+  const records = new Map<string, PayRecord>();
+  if (data.length === 0) return records;
+
+  const ids = data.map((row) => row.id);
+
+  const [paid, { data: allocations, error: allocationError }] = await Promise.all([
+    paidByInvoice(ctx, ids),
+    ctx.db
+      .from('payment_allocations')
+      .select('invoice_id, payments!inner(received_on, voided_at)')
+      .eq('company_id', ctx.companyId)
+      .in('invoice_id', ids)
+      .is('payments.voided_at', null),
+  ]);
+
+  if (allocationError) fail(allocationError, 'The payments could not be read.');
+
+  const lastPayment = new Map<string, string>();
+  for (const row of allocations) {
+    const when = row.payments.received_on;
+    const held = lastPayment.get(row.invoice_id);
+    if (held === undefined || when > held) lastPayment.set(row.invoice_id, when);
+  }
+
+  const byCustomer = new Map<string, SettledInvoice[]>();
+  for (const row of data) {
+    const customerId = row.customer_id;
+    if (customerId === null) continue;
+
+    const held = byCustomer.get(customerId) ?? [];
+    held.push({
+      issuedOn: row.issued_on,
+      paidOn: lastPayment.get(row.id) ?? null,
+      dueOn: row.due_on,
+      owedCents: balanceCents(row.total_cents, paid.get(row.id) ?? 0),
+    });
+    byCustomer.set(customerId, held);
+  }
+
+  for (const [customerId, invoices] of byCustomer) {
+    records.set(customerId, payRecord(invoices, today, termsByCustomer.get(customerId) ?? 30));
+  }
+
+  return records;
 }
 
 export type SendResult = {

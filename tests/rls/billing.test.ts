@@ -5,6 +5,7 @@ import {
   getInvoice,
   invoiceLoad,
   listInvoices,
+  payRecordFor,
   sendInvoice,
   recordPayment,
   voidPayment,
@@ -643,5 +644,102 @@ describe('sending an invoice to a factor', () => {
     const invoiceId = await invoiceLoad(ctx, load!.id);
 
     await expect(submitToFactor(ctx, invoiceId, factorId, TODAY)).rejects.toThrow();
+  }, 120_000);
+});
+
+/**
+ * The broker scorecard (docs/build-plan.md, phase 5 step 7). The arithmetic
+ * has its own tests in tests/domain/pay-speed.test.ts; this is about the
+ * plumbing — that the day the money arrived is read off the payment that
+ * cleared the invoice, and that a voided cheque does not count as paying.
+ */
+describe('how fast a broker actually pays', () => {
+  it('reads it off the invoices, and flags one who sits on it', async () => {
+    const { data: slowBroker } = await admin
+      .from('customers')
+      .insert({
+        company_id: carrier.companyId,
+        name: 'Slow Pay Logistics',
+        type: 'broker',
+        payment_terms_days: 30,
+      })
+      .select('id')
+      .single();
+
+    // Three invoices issued in August, each paid about fifty days later.
+    const issued = ['2026-08-01', '2026-08-05', '2026-08-10'];
+    const received = ['2026-09-20', '2026-09-28', '2026-09-25'];
+
+    for (let index = 0; index < issued.length; index += 1) {
+      const { data: load } = await admin
+        .from('loads')
+        .insert({
+          company_id: carrier.companyId,
+          load_number: `SLOW-${Math.random().toString(36).slice(2, 8)}`,
+          status: 'delivered',
+          customer_id: slowBroker!.id,
+          driver_id: carrier.fleet.driverId,
+          truck_id: truckId,
+        })
+        .select('id')
+        .single();
+
+      await admin.from('load_charges').insert({
+        company_id: carrier.companyId,
+        load_id: load!.id,
+        kind: 'linehaul',
+        amount_cents: 100_000,
+        bill_customer: true,
+      });
+
+      const invoiceId = await invoiceLoad(ctx, load!.id);
+      await admin
+        .from('invoices')
+        .update({ issued_on: issued[index], due_on: '2026-08-31' })
+        .eq('company_id', carrier.companyId)
+        .eq('id', invoiceId);
+
+      await sendInvoice(ctx, invoiceId, issued[index]!);
+
+      await recordPayment(
+        ctx,
+        {
+          customerId: slowBroker!.id,
+          amountCents: 100_000,
+          receivedOn: received[index]!,
+          method: 'check',
+          reference: null,
+          notes: null,
+          allocations: [{ invoiceId, amountCents: 100_000 }],
+        },
+        received[index]!,
+      );
+    }
+
+    const record = await payRecordFor(ctx, slowBroker!.id, TODAY, 30);
+
+    expect(record.paidCount).toBe(3);
+    expect(record.averageDays).toBe(50);
+    expect(record.verdict).toBe('slow');
+    expect(record.words).toContain('20 over');
+  }, 120_000);
+
+  it('says nothing about a customer with no invoices', async () => {
+    const { data: newBroker } = await admin
+      .from('customers')
+      .insert({
+        company_id: carrier.companyId,
+        name: 'Brand New Brokers',
+        type: 'broker',
+        payment_terms_days: null,
+      })
+      .select('id')
+      .single();
+
+    const record = await payRecordFor(ctx, newBroker!.id, TODAY, 30);
+
+    expect(record.verdict).toBe('no history');
+    expect(record.averageDays).toBeNull();
+    expect(record.words).toBe('They have not paid an invoice yet.');
   }, 120_000);
 });

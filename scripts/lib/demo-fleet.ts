@@ -29,7 +29,8 @@ type CustomerSeed = {
   type: 'broker' | 'shipper';
   mc: string | null;
   email: string | null;
-  terms: number;
+  /** Null when this customer is on the carrier's own default. */
+  terms: number | null;
   contact?: { name: string; email: string; phone: string };
 };
 
@@ -110,7 +111,9 @@ export const ALPHA_FLEET: FleetSeed = {
       contact: { name: 'Robin Vega', email: 'robin@gulfcoast.test', phone: '7135550144' },
     },
     { name: 'Midwest Dry Goods', type: 'broker', mc: '220188', email: 'ap@midwestdry.test', terms: 45 },
-    { name: 'Prime Shippers', type: 'broker', mc: '440139', email: 'billing@primeship.test', terms: 30 },
+    // Nobody ever negotiated terms with this one, so the carrier's own
+    // default in Settings → Invoicing answers for them.
+    { name: 'Prime Shippers', type: 'broker', mc: '440139', email: 'billing@primeship.test', terms: null },
     { name: 'Delta River Foods', type: 'shipper', mc: null, email: null, terms: 21 },
   ],
   facilities: [

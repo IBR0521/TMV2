@@ -1,22 +1,19 @@
-import { DriverCaption, DriverCard, DriverScreen } from '@/ui';
+import { redirect } from 'next/navigation';
+import { isOfficeRole } from '@/domain/roles';
+import { getContext } from '@/server/context';
+import { asDriver, myLoads } from '@/server/services/driver';
+import { CaptureScreen } from './capture-screen';
 
-export const metadata = { title: 'Capture' };
+export const metadata = { title: 'Paperwork' };
 
-/**
- * D3, Capture. The camera, several pages joined into one PDF and the resumable
- * upload are phase 4b; the tab exists now because the tab bar links to it and
- * a driver who taps it should be told, not shown a missing page.
- */
-export default function CapturePage() {
-  return (
-    <DriverScreen title="Paperwork" tab="capture">
-      <DriverCard label="Not ready yet">
-        <div className="font-medium">Photos are not switched on yet</div>
-        <DriverCaption>
-          Send your BOL and POD to the office the way you do now. When this is ready you will be
-          able to photograph them here, with no signal, and they will go up on their own.
-        </DriverCaption>
-      </DriverCard>
-    </DriverScreen>
-  );
+/** D3, Capture (docs/spec/screens.md). */
+export default async function CapturePage() {
+  const ctx = await getContext();
+  if (ctx === null) redirect('/login');
+  if (isOfficeRole(ctx.role)) redirect('/today');
+  if (ctx.driverId === null) redirect('/login');
+
+  const loads = await myLoads(asDriver(ctx));
+
+  return <CaptureScreen initial={loads} companyId={ctx.companyId} />;
 }

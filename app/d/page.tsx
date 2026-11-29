@@ -24,5 +24,7 @@ export default async function DriverPage() {
 
   const loads = await myLoads(asDriver(ctx));
 
-  return <LoadsScreen initial={loads} now={new Date().toISOString()} />;
+  return (
+    <LoadsScreen initial={loads} now={new Date().toISOString()} companyId={ctx.companyId} />
+  );
 }

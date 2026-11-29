@@ -1,3 +1,4 @@
+import type { PhotoKind, PhotoVerdict } from '../../src/domain/photo';
 import type { RateConDraft } from '../../src/domain/rate-con';
 
 /**
@@ -39,10 +40,25 @@ export type Reading =
       costMicros: number;
     };
 
+/**
+ * A photograph of paperwork, looked at rather than read.
+ *
+ * A much smaller question than a rate con asks: is this the kind of document
+ * the driver said it was, can the writing be made out, and — for a POD — did
+ * anybody sign it. What to do about the answer is decided in
+ * src/domain/photo.ts, not here and not by the model.
+ */
+export type Look =
+  | { ok: true; verdict: PhotoVerdict; raw: unknown; model: string; costMicros: number }
+  | { ok: false; because: string; raw: unknown; model: string; costMicros: number };
+
 export type Reader = {
   /** Goes into documents.extracted_by. */
   readonly name: string;
+  /** A rate confirmation, as a draft load. */
   read(source: Source, model: string): Promise<Reading>;
+  /** A photograph the driver sent, as a verdict on it. */
+  look(source: Source, model: string, expected: PhotoKind): Promise<Look>;
 };
 
 /**

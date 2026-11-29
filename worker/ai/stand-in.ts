@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import type { PhotoVerdict } from '../../src/domain/photo';
 import type { RateConDraft } from '../../src/domain/rate-con';
-import type { Reader, Reading, Source } from './reader';
+import type { Look, Reader, Reading, Source } from './reader';
 
 /**
  * A reader for a laptop with no API key.
@@ -118,6 +119,39 @@ function draftFor(source: Source): RateConDraft {
   return DRAFTS[digest[0]! % DRAFTS.length]!;
 }
 
+/**
+ * A verdict on a photograph, for a laptop with no key.
+ *
+ * Good, unless the photograph says otherwise. A real camera roll is mostly
+ * usable photographs, and a stand-in that cried "retake" at random would make
+ * the screens impossible to work on. A test asks for the other answers by
+ * putting a marker in the file, exactly as the rate con fixtures do: a JPEG
+ * comment survives being embedded in a PDF untouched, because the bytes go in
+ * as they are.
+ */
+function verdictFor(source: Source): PhotoVerdict {
+  const marker = source.bytes
+    .toString('latin1')
+    .match(/TM-STANDIN:(unreadable|unsigned|wrongkind)/);
+
+  if (marker?.[1] === 'unreadable') {
+    return {
+      kind: 'pod',
+      readable: false,
+      signed: null,
+      problems: ['It is too blurred to make out.'],
+    };
+  }
+  if (marker?.[1] === 'unsigned') {
+    return { kind: 'pod', readable: true, signed: false, problems: [] };
+  }
+  if (marker?.[1] === 'wrongkind') {
+    return { kind: 'bol', readable: true, signed: null, problems: [] };
+  }
+
+  return { kind: 'pod', readable: true, signed: true, problems: [] };
+}
+
 export function standInReader(): Reader {
   return {
     name: 'stand-in',
@@ -134,6 +168,23 @@ export function standInReader(): Reader {
         model,
         // Nothing was spent. The quota is still taken, because the point of a
         // stand-in is that the path behaves the same.
+        costMicros: 0,
+      });
+    },
+
+    look: (source, model, expected): Promise<Look> => {
+      const verdict = verdictFor(source);
+
+      // Whatever the driver said it was, unless the file asked for a
+      // disagreement: a stand-in arguing with the driver by accident would
+      // put cards on Today that mean nothing.
+      const kind = verdict.kind === 'bol' ? 'bol' : expected;
+
+      return Promise.resolve({
+        ok: true,
+        verdict: { ...verdict, kind, signed: expected === 'pod' ? verdict.signed : null },
+        raw: { standIn: true, model, verdict },
+        model,
         costMicros: 0,
       });
     },

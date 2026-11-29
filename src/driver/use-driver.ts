@@ -9,7 +9,19 @@ import {
   type FactKind,
   type OutboxItem,
 } from '@/domain/driver';
-import { addToOutbox, readLoads, readOutbox, storageWorks, writeLoads } from './store';
+import type { Page } from '@/domain/pdf';
+import type { PhotoKind } from '@/domain/photo';
+import {
+  addToOutbox,
+  dropCapture,
+  readCaptures,
+  readLoads,
+  readOutbox,
+  storageWorks,
+  writeCapture,
+  writeLoads,
+  type Capture,
+} from './store';
 import { sync } from './sync';
 
 /**
@@ -38,6 +50,16 @@ export type Driver = {
   /** Send what is waiting and take back the latest. */
   push: () => Promise<void>;
   working: boolean;
+
+  /** The document being photographed, if one is. */
+  capture: Capture | null;
+  /** Start a new one, throwing away any half-finished draft. */
+  startCapture: (kind: PhotoKind, loadId: string, stopId: string | null) => Promise<void>;
+  addPage: (page: Page) => Promise<void>;
+  removePage: (at: number) => Promise<void>;
+  /** Finished: upload it and record it. */
+  sendCapture: () => Promise<void>;
+  discardCapture: () => Promise<void>;
 };
 
 /**
@@ -55,11 +77,12 @@ function subscribeToSignal(changed: () => void): () => void {
   };
 }
 
-export function useDriver(initial: DriverLoad[]): Driver {
+export function useDriver(initial: DriverLoad[], companyId: string): Driver {
   const [loads, setLoads] = useState<DriverLoad[]>(initial);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [working, setWorking] = useState(false);
   const [storeBroke, setStoreBroke] = useState(false);
+  const [capture, setCapture] = useState<Capture | null>(null);
 
   // Read after the page is live, not while rendering: on the server there is
   // no IndexedDB at all, and a warning that this phone will not keep anything
@@ -80,13 +103,13 @@ export function useDriver(initial: DriverLoad[]): Driver {
   const push = useCallback(async () => {
     setWorking(true);
     try {
-      const result = await sync();
+      const result = await sync(companyId);
       if (result.ok) setLoads(result.loads);
       setOutbox(await readOutbox());
     } finally {
       setWorking(false);
     }
-  }, []);
+  }, [companyId]);
 
   // What the phone already knows, then whatever the office has now.
   useEffect(() => {
@@ -99,6 +122,10 @@ export function useDriver(initial: DriverLoad[]): Driver {
       if (stored !== null) setLoads(stored);
       else void writeLoads(initial);
       setOutbox(pending);
+
+      // A capture the driver was part way through when the app was closed.
+      const drafts = await readCaptures();
+      setCapture(drafts.find((draft) => !draft.ready) ?? null);
 
       if (typeof navigator !== 'undefined' && navigator.onLine) await push();
     })();
@@ -148,6 +175,68 @@ export function useDriver(initial: DriverLoad[]): Driver {
     [push],
   );
 
+  /**
+   * Every change to a capture is written to the phone before it is shown.
+   * A driver who photographs four pages and then has the app killed by iOS
+   * should find four pages waiting, not start again.
+   */
+  const keep = useCallback(async (next: Capture | null) => {
+    setCapture(next);
+    if (next === null) return;
+    try {
+      await writeCapture(next);
+    } catch {
+      setStoreBroke(true);
+    }
+  }, []);
+
+  const startCapture = useCallback(
+    async (kind: PhotoKind, loadId: string, stopId: string | null) => {
+      if (capture !== null) await dropCapture(capture.id);
+
+      await keep({
+        id: crypto.randomUUID(),
+        loadId,
+        stopId,
+        kind,
+        pages: [],
+        startedAt: new Date().toISOString(),
+        ready: false,
+      });
+    },
+    [capture, keep],
+  );
+
+  const addPage = useCallback(
+    async (page: Page) => {
+      if (capture === null) return;
+      await keep({ ...capture, pages: [...capture.pages, page] });
+    },
+    [capture, keep],
+  );
+
+  const removePage = useCallback(
+    async (at: number) => {
+      if (capture === null) return;
+      await keep({ ...capture, pages: capture.pages.filter((_, index) => index !== at) });
+    },
+    [capture, keep],
+  );
+
+  const discardCapture = useCallback(async () => {
+    if (capture === null) return;
+    await dropCapture(capture.id);
+    setCapture(null);
+  }, [capture]);
+
+  const sendCapture = useCallback(async () => {
+    if (capture === null || capture.pages.length === 0) return;
+
+    await keep({ ...capture, ready: true });
+    setCapture(null);
+    await push();
+  }, [capture, keep, push]);
+
   // The taps that have not been sent, shown as though they had been.
   const shown = loads.map((load) =>
     outbox.reduce((carried, item) => withFact(carried, item), load),
@@ -161,5 +250,11 @@ export function useDriver(initial: DriverLoad[]): Driver {
     record,
     push,
     working,
+    capture,
+    startCapture,
+    addPage,
+    removePage,
+    sendCapture,
+    discardCapture,
   };
 }

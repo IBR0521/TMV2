@@ -35,8 +35,16 @@ import { useHydrated } from '@/client/use-hydrated';
  * One page also means the whole app is in the service worker's cache after one
  * visit, so it opens at a dock with no signal.
  */
-export function LoadsScreen({ initial, now }: { initial: DriverLoad[]; now: string }) {
-  const driver = useDriver(initial);
+export function LoadsScreen({
+  initial,
+  now,
+  companyId,
+}: {
+  initial: DriverLoad[];
+  now: string;
+  companyId: string;
+}) {
+  const driver = useDriver(initial, companyId);
   const ready = useHydrated();
 
   const load = currentLoad(driver.loads);

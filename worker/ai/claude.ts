@@ -2,8 +2,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { CHARGE_KINDS, parseMoneyToCents } from '../../src/domain/load';
+import { PHOTO_KINDS, type PhotoKind } from '../../src/domain/photo';
 import type { DraftCharge, DraftStop, RateConDraft } from '../../src/domain/rate-con';
-import { isPdf, type Reader, type Reading, type Source } from './reader';
+import { isPdf, type Look, type Reader, type Reading, type Source } from './reader';
 
 /**
  * Asking Claude what a rate confirmation says.
@@ -276,5 +277,115 @@ export function claudeReader(): Reader {
         return { ok: false, because: because(error), raw: null, model, costMicros: 0 };
       }
     },
+
+    look: async (source, model, expected: PhotoKind): Promise<Look> => {
+      try {
+        const response = await client.messages.parse({
+          model,
+          max_tokens: 4_000,
+          system: LOOKING,
+          messages: [
+            {
+              role: 'user',
+              content: [body(source)[0]!, { type: 'text', text: photoInstruction(expected) }],
+            },
+          ],
+          output_config: {
+            format: zodOutputFormat(Verdict),
+            // Judging a photograph is looking, not reasoning. The cheapest
+            // setting is the right one, and this runs on every page a driver
+            // sends.
+            effort: 'low',
+          },
+        });
+
+        const spent = costMicros(
+          model,
+          response.usage.input_tokens,
+          response.usage.output_tokens,
+        );
+
+        if (response.stop_reason === 'refusal') {
+          return {
+            ok: false,
+            because: 'The reader declined to look at that photograph.',
+            raw: response.stop_details,
+            model,
+            costMicros: spent,
+          };
+        }
+        if (response.parsed_output === null) {
+          return {
+            ok: false,
+            because: 'The reader did not answer in a shape we could use.',
+            raw: response.content,
+            model,
+            costMicros: spent,
+          };
+        }
+
+        return {
+          ok: true,
+          verdict: response.parsed_output,
+          raw: response.parsed_output,
+          model,
+          costMicros: spent,
+        };
+      } catch (error: unknown) {
+        return { ok: false, because: because(error), raw: null, model, costMicros: 0 };
+      }
+    },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Looking at a photograph
+// ---------------------------------------------------------------------------
+const Verdict = z.object({
+  kind: z
+    .enum([...PHOTO_KINDS, 'something_else'])
+    .describe(
+      'What this document is. "something_else" if it is not freight paperwork '
+      + 'at all, or if you cannot tell.',
+    ),
+  readable: z
+    .boolean()
+    .describe(
+      'Whether the writing on it can actually be made out — the names, the '
+      + 'numbers and any signature. A photo that is blurred, too dark, cut off '
+      + 'or at an angle that hides half the page is not readable. Judge the '
+      + 'writing, not the paper: a creased, stamped, grubby document that can '
+      + 'still be read is readable.',
+    ),
+  signed: z
+    .boolean()
+    .nullable()
+    .describe(
+      'For a proof of delivery only: whether anybody has signed or stamped it '
+      + 'as received. Null for anything else.',
+    ),
+  problems: z
+    .array(z.string())
+    .describe(
+      'What is wrong with the photograph, in one short sentence each, said to '
+      + 'the driver who took it: "The bottom of the page is cut off." Empty '
+      + 'when there is nothing wrong.',
+    ),
+});
+
+const LOOKING =
+  'You are checking a photograph a truck driver has just taken of freight '
+  + 'paperwork, before they drive away. The only thing that matters is whether '
+  + 'the office will be able to use it: a photograph that can be read is good '
+  + 'enough, however crumpled or badly lit the paper is. Say a photograph is '
+  + 'unreadable only when you genuinely cannot make out the writing on it, '
+  + 'because every time you do, somebody walks back across a yard.';
+
+export function photoInstruction(expected: string): string {
+  return (
+    `The driver says this is a ${expected}. Look at it and answer honestly: `
+    + 'what it is, whether the writing can be made out, whether a proof of '
+    + 'delivery has been signed, and what is wrong with the photograph if '
+    + 'anything is.'
+  );
 }

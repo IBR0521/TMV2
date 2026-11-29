@@ -1,5 +1,15 @@
-import { inOrder, type DriverLoad, type OutboxItem } from '@/domain/driver';
-import { countAttempt, dropFromOutbox, readOutbox, writeLoads } from './store';
+import { factFor, inOrder, type DriverLoad, type OutboxItem } from '@/domain/driver';
+import { pdfFromJpegs } from '@/domain/pdf';
+import {
+  addToOutbox,
+  countAttempt,
+  dropCapture,
+  dropFromOutbox,
+  readCaptures,
+  readOutbox,
+  writeLoads,
+} from './store';
+import { uploadPath, uploadPdf } from './upload';
 
 /**
  * Sending what happened, and taking back the latest.
@@ -18,7 +28,63 @@ export type SyncResult =
 
 const ENDPOINT = '/api/driver/sync';
 
-export async function sync(): Promise<SyncResult> {
+/**
+ * The photographs go first, and the facts about them follow.
+ *
+ * A fact saying "here is the POD, at this path" must never reach the office
+ * before the file does, or the worker goes looking for something that is not
+ * there. So each capture is built into a PDF, uploaded, and only then turned
+ * into a fact in the outbox. A capture that will not upload stays a capture
+ * and is tried again next time; nothing is lost and nothing is claimed.
+ */
+async function sendCaptures(companyId: string): Promise<void> {
+  for (const capture of await readCaptures()) {
+    if (!capture.ready) continue;
+
+    if (capture.pages.length === 0) {
+      await dropCapture(capture.id);
+      continue;
+    }
+
+    const pdf = pdfFromJpegs(capture.pages);
+    if (pdf === null) {
+      // Nothing we can do with these pages, and keeping them for ever would
+      // leave a badge counting something that will never go.
+      await dropCapture(capture.id);
+      continue;
+    }
+
+    const path = uploadPath(companyId, capture.id);
+    if (!(await uploadPdf(path, pdf))) continue;
+
+    await addToOutbox(
+      factFor({
+        id: capture.id,
+        kind: 'document_captured',
+        loadId: capture.loadId,
+        stopId: capture.stopId,
+        at: capture.startedAt,
+        payload: {
+          path,
+          documentKind: capture.kind,
+          pages: capture.pages.length,
+          sizeBytes: pdf.byteLength,
+        },
+      }),
+    );
+
+    await dropCapture(capture.id);
+  }
+}
+
+export async function sync(companyId: string): Promise<SyncResult> {
+  // Anything photographed goes up before the facts that point at it.
+  try {
+    await sendCaptures(companyId);
+  } catch {
+    // No signal, most likely. The captures are still on the phone.
+  }
+
   const outbox = inOrder(await readOutbox());
 
   try {

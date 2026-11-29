@@ -1,4 +1,6 @@
 import type { DriverLoad, OutboxItem } from '@/domain/driver';
+import type { PhotoKind } from '@/domain/photo';
+import type { Page } from '@/domain/pdf';
 
 /**
  * The phone's own copy, in IndexedDB.
@@ -13,9 +15,10 @@ import type { DriverLoad, OutboxItem } from '@/domain/driver';
  * signal be gone, and the battery die, without losing what somebody did.
  */
 const DB_NAME = 'truckmates-driver';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const LOADS = 'loads';
 const OUTBOX = 'outbox';
+const CAPTURES = 'captures';
 
 /** The key the snapshot of loads is kept under; there is only ever one. */
 const SNAPSHOT = 'snapshot';
@@ -28,6 +31,12 @@ function open(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(LOADS)) db.createObjectStore(LOADS);
       if (!db.objectStoreNames.contains(OUTBOX)) db.createObjectStore(OUTBOX, { keyPath: 'id' });
+      // Phase 4b. Photographs wait here — bytes and all — until they are
+      // uploaded, which is what lets a driver photograph a POD in a yard with
+      // no signal and walk away.
+      if (!db.objectStoreNames.contains(CAPTURES)) {
+        db.createObjectStore(CAPTURES, { keyPath: 'id' });
+      }
     };
 
     request.onsuccess = () => resolve(request.result);
@@ -122,6 +131,63 @@ export async function countAttempt(ids: readonly string[]): Promise<void> {
       const item = await done<OutboxItem | undefined>(store.get(id));
       if (item !== undefined) await done(store.put({ ...item, attempts: item.attempts + 1 }));
     }
+  } finally {
+    db.close();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Photographs waiting to go
+// ---------------------------------------------------------------------------
+/**
+ * A document the driver has photographed, with its pages, until it is up.
+ *
+ * The pages are kept as bytes rather than as a built PDF: the driver can still
+ * drop a page or add another one while it waits, and the PDF is made at the
+ * moment of upload from whatever pages are there then.
+ */
+export type Capture = {
+  id: string;
+  loadId: string;
+  stopId: string | null;
+  kind: PhotoKind;
+  pages: Page[];
+  /** The phone's clock, when the first page was taken. */
+  startedAt: string;
+  /**
+   * False while the driver is still adding pages. Nothing is uploaded until
+   * they say it is finished — half a bill of lading is worse than none,
+   * because it looks like a whole one.
+   */
+  ready: boolean;
+};
+
+export async function readCaptures(): Promise<Capture[]> {
+  if (!storageWorks()) return [];
+  const db = await open();
+  try {
+    return await done<Capture[]>(db.transaction(CAPTURES, 'readonly').objectStore(CAPTURES).getAll());
+  } finally {
+    db.close();
+  }
+}
+
+export async function writeCapture(capture: Capture): Promise<void> {
+  if (!storageWorks()) return;
+  const db = await open();
+  try {
+    await done(db.transaction(CAPTURES, 'readwrite').objectStore(CAPTURES).put(capture));
+  } finally {
+    db.close();
+  }
+}
+
+/** Taken out once the file is in storage and the fact is in the outbox. */
+export async function dropCapture(id: string): Promise<void> {
+  if (!storageWorks()) return;
+  const db = await open();
+  try {
+    await done(db.transaction(CAPTURES, 'readwrite').objectStore(CAPTURES).delete(id));
   } finally {
     db.close();
   }

@@ -58,12 +58,17 @@ export function InsetNote({ children }: { children: ReactNode }) {
   return <div className="mt-3.5 p-3 rounded-lg bg-surface-raised text-14 leading-[1.45] text-text-secondary">{children}</div>;
 }
 
-/** Checklist rows (BOL, POD, lumper receipt) inside a DriverCard with padded={false}. */
-export function ChecklistRow({ label, status }: { label: string; status: string }) {
+/**
+ * Checklist rows (BOL, POD, lumper receipt) inside a DriverCard with padded={false}.
+ * `action` is for a row that can be acted on — a page of a capture that was taken badly
+ * and needs dropping. Without it the row renders exactly as it always has.
+ */
+export function ChecklistRow({ label, status, action }: { label: ReactNode; status?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex justify-between items-center px-4 py-3.5 border-b border-border last:border-b-0">
-      <span>{label}</span>
-      <span className="text-13 text-text-muted">{status}</span>
+    <div className="flex justify-between items-center gap-3 px-4 py-3.5 border-b border-border last:border-b-0">
+      <span className="min-w-0">{label}</span>
+      {status === undefined ? null : <span className="text-13 text-text-muted">{status}</span>}
+      {action}
     </div>
   );
 }

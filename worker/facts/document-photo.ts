@@ -16,6 +16,8 @@ export type DocumentPhoto = {
   loadStatus: string | null;
   loadNumber: string | null;
   driverName: string | null;
+  /** Phase 4c: who to tell, when the photograph has to be taken again. */
+  driverId: string | null;
 };
 
 export async function documentPhotoFor(
@@ -47,6 +49,7 @@ export async function documentPhotoFor(
     loadStatus: null,
     loadNumber: null,
     driverName: null,
+    driverId: null,
   };
 
   // A rate con is read, not looked at; phase 3b's pipeline has it.
@@ -55,7 +58,14 @@ export async function documentPhotoFor(
   const look = await lookAtDocument(companyId, documentId);
 
   const empty = {
-    photo: { look, isLastStop: false, loadStatus: null, loadNumber: null, driverName: null },
+    photo: {
+      look,
+      isLastStop: false,
+      loadStatus: null,
+      loadNumber: null,
+      driverName: null,
+      driverId: null,
+    },
   };
   if (look.loadId === null) return empty;
 
@@ -97,6 +107,7 @@ export async function documentPhotoFor(
       loadStatus: load.status,
       loadNumber: load.load_number,
       driverName: driver?.name ?? null,
+      driverId: load.driver_id,
     },
   };
 }

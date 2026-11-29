@@ -1,13 +1,22 @@
 import type { Task } from 'graphile-worker';
 import { defaultModeFor, isAutomationMode, type AutomationMode } from '../../src/domain/automation';
 import { serviceDb } from '../db';
+import { alertForLoad, alertForStop } from '../facts/driver-alert';
 import { documentPhotoFor } from '../facts/document-photo';
 import { documentReadingFor } from '../facts/document-reading';
 import { driverCandidatesFor } from '../facts/driver-candidates';
 import { stopDwellFor } from '../facts/stop-dwell';
 import { rulesListeningFor } from '../rules';
 import { AUTO_HANDLERS } from '../actions';
-import type { AutoAction, Rule, RuleFacts, SuggestAction, WorkerEvent } from '../rules/types';
+import { notifyDriver } from '../push';
+import type {
+  AutoAction,
+  NotifyAction,
+  Rule,
+  RuleFacts,
+  SuggestAction,
+  WorkerEvent,
+} from '../rules/types';
 
 /**
  * One event, every rule that listens for it.
@@ -114,6 +123,24 @@ async function applyAuto(event: WorkerEvent, action: AutoAction): Promise<void> 
 }
 
 /**
+ * Telling the driver. A failure is logged and not raised: a phone that could
+ * not be reached must not fail the job and make every other rule for this
+ * event run again.
+ */
+async function applyNotify(event: WorkerEvent, action: NotifyAction): Promise<void> {
+  const sent = await notifyDriver(event.companyId, action.driverId, {
+    title: action.title,
+    body: action.body,
+    href: action.href,
+    tag: action.tag,
+  });
+
+  if (sent.gone > 0) {
+    console.log(`worker: ${sent.gone} device(s) retired while sending "${action.tag}"`);
+  }
+}
+
+/**
  * What a rule asked for. The rule stays a pure function; the fetching is here,
  * where the database belongs.
  */
@@ -130,6 +157,14 @@ async function factsFor(rule: Rule, event: WorkerEvent): Promise<RuleFacts> {
 
   if (rule.needs === 'document_photo') {
     return documentPhotoFor(event.companyId, event.subjectId);
+  }
+
+  if (rule.needs === 'driver_alert_load') {
+    return alertForLoad(event.companyId, event.subjectId);
+  }
+
+  if (rule.needs === 'driver_alert_stop') {
+    return alertForStop(event.companyId, event.subjectId);
   }
 
   return { dwell: await stopDwellFor(event.companyId, event.subjectId) };
@@ -203,6 +238,13 @@ export const processEvent: Task = async (rawPayload, helpers) => {
       // rather than silence.
       if (action.kind === 'suggest') {
         await applySuggestion(event, action);
+        continue;
+      }
+
+      // A notification is sent in any mode but "off", which was checked
+      // above: there is no half-measure between telling somebody and not.
+      if (action.kind === 'notify') {
+        await applyNotify(event, action);
         continue;
       }
 

@@ -162,22 +162,24 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
   }, [online, push]);
 
   /**
-   * While the app is open and in front of somebody, ask again now and then.
+   * Asking again when the app comes back in front, and occasionally while it
+   * is there.
    *
-   * The office can change a load, and the worker can decide a photograph is
-   * no good, at any moment — and until phase 4c there is no push to tell the
-   * phone about either. A driver standing at a dock with the app open should
-   * find out that their POD was no good while they are still standing there,
-   * not the next time they tap something.
+   * Phase 4b polled every half minute, because nothing else could tell a
+   * phone its POD was no good. Phase 4c has notifications, so this is a
+   * backstop and not the mechanism: it catches a phone whose driver never
+   * turned alerts on, or whose browser cannot do them at all.
    *
-   * Only in front: a phone in a pocket polls nothing and spends no battery.
+   * Coming back in front is the useful half — a driver who pockets the phone
+   * at a dock and takes it out again gets the latest immediately. Only in
+   * front: a phone in a pocket polls nothing and spends no battery.
    */
   useEffect(() => {
     const ask = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) void push();
     };
 
-    const every = window.setInterval(ask, 30_000);
+    const every = window.setInterval(ask, 5 * 60_000);
     document.addEventListener('visibilitychange', ask);
 
     return () => {

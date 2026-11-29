@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import {
   Button,
   ChecklistRow,
@@ -9,13 +9,16 @@ import {
   DriverKeyValue,
   DriverScreen,
   Field,
+  InsetNote,
   Input,
   Notice,
   Select,
 } from '@/ui';
 import { COMPLIANCE_KINDS, complianceKindLabel, type ComplianceKind } from '@/domain/fleet';
 import type { DriverLoad } from '@/domain/driver';
+import { alertState, standalone, turnOffAlerts, turnOnAlerts, type AlertState } from '@/driver/alerts';
 import { photoFrom } from '@/driver/camera';
+import { useInstallOffer } from '@/driver/install';
 import { useDriver } from '@/driver/use-driver';
 import { useHydrated } from '@/client/use-hydrated';
 import type { MyDocument } from '@/server/services/driver';
@@ -42,6 +45,7 @@ export function MeScreen({
   paperwork,
   loads,
   companyId,
+  driverId,
 }: {
   name: string;
   email: string;
@@ -49,6 +53,7 @@ export function MeScreen({
   paperwork: MyDocument[];
   loads: DriverLoad[];
   companyId: string;
+  driverId: string;
 }) {
   const driver = useDriver(loads, companyId);
   const ready = useHydrated();
@@ -56,7 +61,43 @@ export function MeScreen({
   const [kind, setKind] = useState<ComplianceKind>(RENEWABLE[0] ?? 'cdl');
   const [problem, setProblem] = useState<string | null>(null);
 
+  const { offer } = useInstallOffer();
+  const [alerts, setAlerts] = useState<AlertState | null>(null);
+  const [alertProblem, setAlertProblem] = useState<string | null>(null);
+
+  // Read after the page is live, like the storage check: the server cannot
+  // know how this app was opened, and a card telling somebody to install an
+  // app they already installed is worse than no card.
+  const installed = useSyncExternalStore(
+    () => () => {},
+    standalone,
+    () => true,
+  );
+
   const renewal = driver.capture?.subject === 'me' ? driver.capture : null;
+
+  const askTheBrowser = useCallback(() => {
+    void alertState().then(setAlerts);
+  }, []);
+
+  useEffect(askTheBrowser, [askTheBrowser]);
+
+  function turnOn() {
+    setAlertProblem(null);
+    startTransition(async () => {
+      const result = await turnOnAlerts(companyId, driverId);
+      if (!result.ok) setAlertProblem(result.because);
+      askTheBrowser();
+    });
+  }
+
+  function turnOff() {
+    setAlertProblem(null);
+    startTransition(async () => {
+      await turnOffAlerts();
+      askTheBrowser();
+    });
+  }
 
   function take(file: File | null) {
     if (file === null) return;
@@ -107,6 +148,67 @@ export function MeScreen({
           {problem}
         </Notice>
       )}
+
+      {installed ? null : (
+        <DriverCard label="Put it on your Home Screen">
+          <div className="font-medium">Keep TruckMates on your Home Screen</div>
+          <DriverCaption>
+            It opens without signal that way, and on an iPhone it is the only way alerts can
+            reach you at all.
+          </DriverCaption>
+          {offer === null ? (
+            <>
+              <DriverKeyValue first label="On an iPhone" value="Share, then Add to Home Screen" />
+              <DriverKeyValue label="On Android" value="Menu, then Install app" />
+            </>
+          ) : (
+            <Button size="field" className="mt-3.5" disabled={!ready} onClick={offer}>
+              Install it
+            </Button>
+          )}
+        </DriverCard>
+      )}
+
+      <DriverCard label="Alerts">
+        <div className="font-medium">
+          {alerts === 'on' ? 'Alerts are on' : 'A new load, a new time, a photo to take again'}
+        </div>
+
+        <DriverCaption>
+          {alerts === 'on'
+            ? 'This phone will buzz for a new load, a changed appointment and a photograph the office cannot use.'
+            : 'Turn them on and you will not have to keep opening the app to find out.'}
+        </DriverCaption>
+
+        {alertProblem === null ? null : <InsetNote>{alertProblem}</InsetNote>}
+
+        {alerts === 'refused' ? (
+          <InsetNote>
+            This phone is set to refuse notifications from TruckMates. Turn them back on in its
+            settings, then come back here.
+          </InsetNote>
+        ) : null}
+
+        {alerts === 'needs_install' ? (
+          <InsetNote>Add it to your Home Screen first; an iPhone allows alerts only then.</InsetNote>
+        ) : null}
+
+        {alerts === 'unsupported' ? (
+          <InsetNote>This phone cannot do alerts. Everything else still works.</InsetNote>
+        ) : null}
+
+        {alerts === 'off' ? (
+          <Button size="field" className="mt-3.5" disabled={busy || !ready} onClick={turnOn}>
+            Turn alerts on
+          </Button>
+        ) : null}
+
+        {alerts === 'on' ? (
+          <Button size="field" className="mt-3.5" disabled={busy || !ready} onClick={turnOff}>
+            Turn them off
+          </Button>
+        ) : null}
+      </DriverCard>
 
       <DriverCard label="Send a renewal">
         {renewal === null ? (

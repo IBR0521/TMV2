@@ -26,16 +26,32 @@ export const documentPhotoRule: Rule = {
     const who = photo.driverName ?? 'The driver';
 
     if (outcome.retake !== null) {
+      const card = {
+        kind: 'suggest' as const,
+        type: event.type,
+        title: `${who} has been asked to photograph ${number}'s paperwork again`,
+        detail: outcome.retake,
+        dedupeKey: `document.retake:${photo.look.documentId}`,
+        subjectType: 'load',
+        subjectId: photo.look.loadId,
+        actionName: 'acknowledge',
+      };
+
+      // And the driver, on the phone, because they are the only person who
+      // can fix it and only while they are still near the paper. Phase 4b
+      // could only wait for them to look at the app; this is the point of
+      // notifications existing at all.
+      if (photo.driverId === null) return [card];
+
       return [
+        card,
         {
-          kind: 'suggest',
-          type: event.type,
-          title: `${who} has been asked to photograph ${number}'s paperwork again`,
-          detail: outcome.retake,
-          dedupeKey: `document.retake:${photo.look.documentId}`,
-          subjectType: 'load',
-          subjectId: photo.look.loadId,
-          actionName: 'acknowledge',
+          kind: 'notify',
+          driverId: photo.driverId,
+          title: 'Take that photo again',
+          body: outcome.retake,
+          href: '/d/capture',
+          tag: `retake:${photo.look.documentId}`,
         },
       ];
     }

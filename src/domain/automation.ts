@@ -90,6 +90,24 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'load.dispatched.tell_driver',
+    event: 'load.dispatched',
+    label: 'New load alert',
+    description:
+      'Sends a notification to the driver\u2019s phone when you dispatch a load '
+      + 'to them, with where and when the first stop is.',
+    defaultMode: 'auto',
+  },
+  {
+    key: 'stop.rescheduled.tell_driver',
+    event: 'stop.rescheduled',
+    label: 'Changed appointment',
+    description:
+      'Tells the driver when an appointment moves on a load they are already '
+      + 'running. Loads nobody is driving yet are left alone.',
+    defaultMode: 'auto',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',

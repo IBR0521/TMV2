@@ -1,5 +1,72 @@
 # Progress
 
+## Phase 4c — Alerts and installing
+
+**Status: built and proven on localhost, as far as a laptop can.** The driver
+app now tells a driver about a new load, a changed appointment and a
+photograph that has to be taken again, and walks them through putting it on
+their Home Screen. This finishes phase 4.
+
+### What is there
+
+1. **Keys of our own.** `pnpm vapid` generates the carrier's VAPID keypair —
+   no account, no service, nothing to sign up for, which is why the spec chose
+   standard Web Push over Firebase. It refuses to overwrite an existing pair,
+   because changing them makes every driver turn alerts on again.
+2. **push_subscriptions**, one row per device, written by the driver and read
+   only by the worker. A device the push service says is gone is retired with
+   the reason rather than deleted, so a driver who stops getting alerts can be
+   told what happened.
+3. **A third kind of rule action: notify.** Not an auto action, because an auto
+   action stores what is needed to undo it and a notification that has arrived
+   on a phone cannot be unsent. It writes no audit entry either — nothing
+   about the carrier's records changed.
+4. **Three alerts**, each a rule a carrier can turn off: a load dispatched to
+   you, an appointment moved on a load you are already running, and a
+   photograph the office cannot use. Each says where and when in the body,
+   because a notification somebody has to open the app to understand is one
+   that interrupted them twice.
+5. **The install walkthrough** on Me: the browser's own offer where there is
+   one (Chromium), and the Share → Add to Home Screen steps where there is not
+   (every iPhone). It matters more than it looks: on iOS push does not work at
+   all until the app is on the Home Screen, so the walkthrough is a
+   prerequisite for the feature and not decoration.
+6. **The half-minute poll from 4b is now five minutes**, and is a backstop
+   rather than the mechanism: it catches a phone whose driver never turned
+   alerts on, or whose browser cannot do them.
+
+### Departures and false starts worth knowing about
+
+- **A seventeenth event.** docs/spec/spec.md says every automation starts from
+  one of sixteen, and none of them is "the broker moved the appointment" — but
+  the build plan asks for that notification, so `stop.rescheduled` exists. It
+  is named here rather than quietly making sixteen into seventeen.
+- **A second write surface for drivers**, after driver_facts. A push endpoint
+  is not a fact about a load, and squeezing device registration through a
+  table of facts would have made both harder to read.
+- **Three migrations to settle what a driver may do with it.** The intention
+  was that a driver could register a device and remove it while reading
+  nothing: a one-column grant, no select policy. Postgres refused the delete
+  outright without the grant, then silently matched no rows with it. The
+  purity was not worth the fight — a driver reads the devices in their own
+  pocket, and the line that matters is untouched: the office sees none of it.
+
+### What has actually been proven on localhost
+
+A test runs a push service of its own — a real HTTPS server with a certificate
+it makes — registers devices with genuine P-256 keypairs, and watches what
+arrives: the VAPID signature, the encrypted body, one notification per device,
+and a device retired with its reason when the service answers 410. Nothing is
+mocked; this is the same library and the same path a phone would be on.
+
+### What this laptop cannot check
+
+- **That a notification lands on an iPhone.** It needs a real phone with the
+  app on its Home Screen, and goes on the end-of-project list beside the
+  accounts.
+- **That the app installs and opens with no network on Android Chrome and
+  iPhone Safari**, which was already on that list from 4a.
+
 ## Phase 4b — Paperwork
 
 **Status: built and proven on localhost.** Photographs of freight paperwork,

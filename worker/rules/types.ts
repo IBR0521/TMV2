@@ -1,3 +1,4 @@
+import type { DriverAlert } from '../facts/driver-alert';
 import type { DocumentPhoto } from '../facts/document-photo';
 import type { DocumentReading } from '../ai/pipeline';
 import type { DriverCandidate } from '../../src/domain/dispatch';
@@ -62,7 +63,28 @@ export type SuggestAction = {
   actionParams?: Json;
 };
 
-export type RuleAction = SuggestAction | AutoAction;
+/**
+ * Telling a driver something.
+ *
+ * Not an auto action, because an auto action stores what is needed to undo
+ * it and a notification that has arrived on a phone cannot be unsent. It
+ * writes no audit entry either: nothing about the carrier's records changed.
+ *
+ * It still answers to the company's mode for its rule, so a carrier who does
+ * not want their drivers pinged for something can turn that one off.
+ */
+export type NotifyAction = {
+  kind: 'notify';
+  driverId: string;
+  title: string;
+  body: string;
+  /** Where tapping it lands, inside the driver app. */
+  href: string;
+  /** Replaces an earlier notification with the same tag. */
+  tag: string;
+};
+
+export type RuleAction = SuggestAction | AutoAction | NotifyAction;
 
 /**
  * Facts a rule cannot look up for itself.
@@ -79,13 +101,20 @@ export type RuleFacts = {
   dwell?: StopDwell;
   reading?: DocumentReading;
   photo?: DocumentPhoto;
+  alert?: DriverAlert;
 };
 
 export type Rule = {
   /** Matches a key in src/domain/automation.ts. */
   key: string;
   /** What the task should fetch before calling handle. */
-  needs?: 'driver_candidates' | 'stop_dwell' | 'document_reading' | 'document_photo';
+  needs?:
+    | 'driver_candidates'
+    | 'stop_dwell'
+    | 'document_reading'
+    | 'document_photo'
+    | 'driver_alert_load'
+    | 'driver_alert_stop';
   handle: (event: WorkerEvent, facts?: RuleFacts) => RuleAction[];
 };
 

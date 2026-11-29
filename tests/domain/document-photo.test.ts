@@ -46,6 +46,7 @@ function facts(
       loadStatus: 'in_transit',
       loadNumber: '1041',
       driverName: 'Dee Baker',
+      driverId: '00000000-0000-0000-0000-0000000000dr',
       ...over.photo,
     },
   };
@@ -70,6 +71,29 @@ describe('a photograph nobody can read', () => {
   it('is one card per document, not per attempt', () => {
     const [card] = cardsIn(documentPhotoRule.handle(event, unreadable));
     expect(card?.dedupeKey).toBe(`document.retake:${event.subjectId}`);
+  });
+
+  // Phase 4c. The driver is the only person who can fix it, and only while
+  // they are still near the paper — which is the point of notifications.
+  it('reaches the driver’s phone as well as Today', () => {
+    const [notice] = documentPhotoRule
+      .handle(event, unreadable)
+      .filter((action) => action.kind === 'notify');
+
+    expect(notice).toBeDefined();
+    if (notice?.kind !== 'notify') throw new Error('not a notification');
+
+    expect(notice.driverId).toBe('00000000-0000-0000-0000-0000000000dr');
+    expect(notice.title).toBe('Take that photo again');
+    expect(notice.body).toContain('too blurred');
+    expect(notice.href).toBe('/d/capture');
+  });
+
+  it('tells nobody on the phone when the load has no driver', () => {
+    const orphan = facts({ verdict: { readable: false, problems: ['It is too blurred.'] } });
+    orphan.photo!.driverId = null;
+
+    expect(documentPhotoRule.handle(event, orphan).every((a) => a.kind === 'suggest')).toBe(true);
   });
 
   it('never delivers the load', () => {

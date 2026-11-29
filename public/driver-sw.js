@@ -121,3 +121,63 @@ self.addEventListener('fetch', (event) => {
     })(),
   );
 });
+
+/**
+ * A notification arriving while the app is closed.
+ *
+ * The payload is what worker/push.ts sent: a title, a line of body, where to
+ * go, and a tag. The tag is what makes a broker moving an appointment three
+ * times leave one notification on the phone rather than three.
+ */
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let notice;
+  try {
+    notice = event.data.json();
+  } catch {
+    return;
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(notice.title ?? 'TruckMates', {
+      body: notice.body ?? '',
+      tag: notice.tag ?? 'truckmates',
+      // Replaces the earlier one silently rather than buzzing twice for the
+      // same thing.
+      renotify: false,
+      icon: '/icon.svg',
+      badge: '/icon.svg',
+      data: { href: notice.href ?? '/d' },
+    }),
+  );
+});
+
+/**
+ * Tapping it.
+ *
+ * An app already open is brought forward and sent to the right screen rather
+ * than opened a second time — a driver with two copies of their load list is
+ * a driver who will tap the wrong one.
+ */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const href = event.notification.data?.href ?? '/d';
+
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+      for (const client of open) {
+        if (new URL(client.url).pathname.startsWith('/d')) {
+          await client.focus();
+          if ('navigate' in client) await client.navigate(href);
+          return;
+        }
+      }
+
+      await self.clients.openWindow(href);
+    })(),
+  );
+});

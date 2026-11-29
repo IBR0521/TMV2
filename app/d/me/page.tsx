@@ -31,6 +31,7 @@ export default async function MePage() {
       paperwork={paperwork}
       loads={loads}
       companyId={ctx.companyId}
+      driverId={ctx.driverId}
     />
   );
 }

@@ -684,6 +684,12 @@ const AUDIT_WORDS: Record<string, string> = {
   'load.delivered': 'Delivered',
   'load.cancelled': 'Cancelled',
   'load.assigned': 'Driver and truck assigned',
+  // Phase 4a. These come from the driver app, through driver_facts: the audit
+  // entry names the driver, so the office sees who recorded it and when they
+  // say it happened — not when the phone finally got signal.
+  'stop.arrived': 'Driver arrived',
+  'stop.departed': 'Driver left',
+  'load.created_from_rate_con': 'Made from a rate con',
 };
 
 /**

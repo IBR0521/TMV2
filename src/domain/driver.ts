@@ -245,6 +245,11 @@ export function stuck(outbox: readonly OutboxItem[]): OutboxItem[] {
  */
 export function appointmentWords(stop: DriverStop, now: Date): string {
   if (stop.apptStart === null) return 'No appointment given';
+  // A value that is not a wall clock is a bug upstream, but a driver standing
+  // at a dock should see the rest of their stop rather than a broken screen.
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(stop.apptStart)) {
+    return 'No appointment given';
+  }
 
   const day = dayWord(stop.apptStart, now, stop.timezone);
   const from = clock(stop.apptStart);
@@ -282,5 +287,25 @@ function dayWord(wallClock: string, now: Date, timeZone: string): string {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
-  }).format(new Date(`${wallClock}:00Z`));
+  // Read as UTC on purpose: only the date is wanted, and the wall clock has
+  // no zone of its own.
+  }).format(new Date(`${wallClock.slice(0, 16)}:00Z`));
+}
+
+/**
+ * Where "Navigate" sends a driver.
+ *
+ * An address and nothing else, because TruckMates does not know the truck's
+ * height or weight and must not pretend to route around a low bridge. The
+ * driver's own navigation app is the one that knows.
+ *
+ * Apple Maps hands straight off to the app on an iPhone and opens a usable map
+ * in the browser everywhere else. Which map to use is the owner's call, and it
+ * is one line here when they make it.
+ */
+export function navigationHref(stop: DriverStop): string | null {
+  const where = [stop.facilityName, stop.address].filter((part) => part !== null).join(', ');
+  if (where.trim() === '') return null;
+
+  return `https://maps.apple.com/?daddr=${encodeURIComponent(where)}`;
 }

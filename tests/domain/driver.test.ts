@@ -254,3 +254,17 @@ describe('the appointment, in the dock’s own time', () => {
     expect(appointmentWords(stop({ apptEnd: null }), now)).toBe('Today 08:00');
   });
 });
+
+describe('an appointment that is not a wall clock', () => {
+  // The stops come out of the database as instants and the service converts
+  // them. If one ever arrives unconverted, the driver should still see their
+  // stop rather than a screen that will not render.
+  it('says there is none rather than throwing', () => {
+    const now = new Date('2026-11-29T21:00:00Z');
+
+    expect(appointmentWords(stop({ apptStart: '2026-12-01T14:00:00+00:00' }), now)).toBe(
+      'No appointment given',
+    );
+    expect(appointmentWords(stop({ apptStart: 'soon' }), now)).toBe('No appointment given');
+  });
+});

@@ -1,4 +1,5 @@
 import type { DriverLoad, DriverStop, FactKind } from '@/domain/driver';
+import { wallClockOf } from '@/domain/time';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
@@ -75,8 +76,12 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
           type: row.type,
           facilityName: dock?.name ?? null,
           address: dock?.address ?? null,
-          apptStart: row.appt_start,
-          apptEnd: row.appt_end,
+          // The appointment is stored as an instant and shown as a time at the
+          // dock: 08:00 in Memphis is 08:00 to the driver standing in Memphis,
+          // whatever zone their phone thinks it is in. The stop carries the
+          // dock's zone for exactly this (src/domain/time.ts).
+          apptStart: row.appt_start === null ? null : wallClockOf(row.appt_start, row.timezone),
+          apptEnd: row.appt_end === null ? null : wallClockOf(row.appt_end, row.timezone),
           timezone: row.timezone,
           reference: row.reference,
           notes: row.notes,

@@ -281,6 +281,16 @@ async function fillEveryTenantTable(
       load_id: load.data.id,
       location: 'Fixture, somewhere on the interstate',
     }),
+    // Phase 4a. The id is normally made by the phone, so the fixture makes one
+    // too rather than letting the database default it.
+    admin.from('driver_facts').insert({
+      id: randomUUID(),
+      company_id: companyId,
+      driver_id: driver.data.id,
+      load_id: load.data.id,
+      kind: 'arrived',
+      happened_at: '2026-11-20T14:00:00Z',
+    }),
   ]);
 
   for (const row of rows) {

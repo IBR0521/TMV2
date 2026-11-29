@@ -283,6 +283,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_facts": {
+                  Row: {
+                    "applied_at": string | null,"company_id": string,"created_at": string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id": string,"payload": NonNullable<Json>,"received_at": string,"refused": string | null,"stop_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applied_at"?: string | null,"company_id": string,"created_at"?: string,"driver_id": string,"happened_at": string,"id": string,"kind": Database["public"]['Enums']["driver_fact_kind"],"load_id": string,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
+                  }
+                  Update: {
+                    "applied_at"?: string | null,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"happened_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["driver_fact_kind"],"load_id"?: string,"payload"?: NonNullable<Json>,"received_at"?: string,"refused"?: string | null,"stop_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_facts_company_id_driver_id_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "driver_facts_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_facts_company_id_load_id_fkey"
+      columns: ["company_id","load_id"]
+isOneToOne: false
+      referencedRelation: "loads"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "driver_facts_company_id_stop_id_fkey"
+      columns: ["company_id","stop_id"]
+isOneToOne: false
+      referencedRelation: "load_stops"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"drivers": {
                   Row: {
                     "archived_at": string | null,"company_id": string,"created_at": string,"home_location": string | null,"id": string,"name": string,"phone": string | null,"status": Database["public"]['Enums']["driver_status"],"type": Database["public"]['Enums']["driver_type"],"updated_at": string
@@ -784,7 +822,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
+            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -900,7 +938,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
+            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
           }
         }
 } as const

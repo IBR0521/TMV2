@@ -34,11 +34,21 @@ async function rowCount(companyId: string, table: string): Promise<number> {
   return count ?? 0;
 }
 
+/**
+ * The same row every time it is asked for.
+ *
+ * Without the order this read is "some row": Postgres may return them in any
+ * order, and an UPDATE moves a row in the heap, so a probe that read one row
+ * before and a different one after would report a leak that never happened.
+ * The worker running in the background is enough to trigger it — it stamps
+ * files.sha256 while the sweep is going.
+ */
 async function oneRow(companyId: string, table: string): Promise<Record<string, unknown>> {
   const { data, error } = await admin
     .from(table as never)
     .select('*')
     .eq('company_id', companyId)
+    .order('id', { ascending: true })
     .limit(1)
     .single();
   if (error) throw new Error(`${table} fixture row: ${error.message}`);

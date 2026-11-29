@@ -79,6 +79,24 @@ export default async function InvoicePage({
         </Notice>
       )}
 
+      {detail.sentBy !== 'stand-in' ? null : (
+        <Notice tone="warning" label="Not sent">
+          Nothing left the building: no email account is set up yet, so this invoice was marked
+          sent without being sent. Open the packet and send it yourself for now.
+        </Notice>
+      )}
+
+      {detail.sentBy !== 'by hand' ? null : (
+        <Notice label="Send it yourself">
+          This customer takes invoices through their own portal, so nothing was emailed. The
+          packet is ready to open and upload.
+        </Notice>
+      )}
+
+      {detail.sentTo === null ? null : (
+        <Notice label="Sent">Emailed to {detail.sentTo}.</Notice>
+      )}
+
       {detail.voidReason === null ? null : (
         <Notice tone="warning" label="Void">
           {detail.voidReason}
@@ -120,11 +138,23 @@ export default async function InvoicePage({
               invoiceId={invoice.id}
               status={invoice.status}
               blockedReason={invoice.blockedReason}
+              hasPacket={detail.hasPacket}
             />
           </Panel>
         </MainColumn>
 
         <SideColumn>
+          <Panel label="Packet">
+            <PanelHeader title="Packet" count={detail.packetContents?.length ?? 0} />
+            {detail.packetContents === null ? (
+              <ListRow label="Not built" title="The packet is built when the invoice is sent" />
+            ) : (
+              detail.packetContents.map((part, index) => (
+                <ListRow key={part} label={`${index + 1}`} title={part} />
+              ))
+            )}
+          </Panel>
+
           <Panel label="Payments">
             <PanelHeader title="Payments" count={detail.payments.length} />
             {detail.payments.length === 0 ? (

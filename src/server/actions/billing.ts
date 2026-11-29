@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { parseMoneyToCents } from '@/domain/load';
 import { action } from '../action';
 import * as billing from '../services/billing';
+import { buildPacketFor, packetUrl } from '../services/packet';
 
 /**
  * Thin wrappers. No schema carries a company_id, and none of them decides
@@ -52,13 +53,32 @@ export const sendInvoice = action(
   z.object({ invoiceId: z.uuid() }),
   BOOKS,
   async (ctx, input) => {
-    await billing.markSent(ctx, input.invoiceId, today());
+    const sent = await billing.sendInvoice(ctx, input.invoiceId, today());
 
     revalidatePath('/billing');
     revalidatePath(`/billing/invoices/${input.invoiceId}`);
     revalidatePath('/today');
-    return { sent: true };
+    return sent;
   },
+);
+
+/** Build it again, for when a missing document has turned up since. */
+export const rebuildPacket = action(
+  z.object({ invoiceId: z.uuid() }),
+  BOOKS,
+  async (ctx, input) => {
+    const packet = await buildPacketFor(ctx, input.invoiceId);
+
+    revalidatePath(`/billing/invoices/${input.invoiceId}`);
+    return packet;
+  },
+);
+
+/** A link to the packet, for the office to look at or hand over. */
+export const openPacket = action(
+  z.object({ invoiceId: z.uuid() }),
+  BOOKS,
+  async (ctx, input) => ({ url: await packetUrl(ctx, input.invoiceId) }),
 );
 
 export const voidInvoice = action(

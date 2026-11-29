@@ -4,7 +4,7 @@ import {
   aging,
   invoiceLoad,
   listInvoices,
-  markSent,
+  sendInvoice,
   recordPayment,
   voidPayment,
 } from '@/server/services/billing';
@@ -83,7 +83,7 @@ async function deliveredLoad(amountCents: number, dueOn: string): Promise<string
     .eq('company_id', carrier.companyId);
   if (due.error) throw new Error(`due: ${due.error.message}`);
 
-  await markSent(ctx, invoiceId, TODAY);
+  await sendInvoice(ctx, invoiceId, TODAY);
   return invoiceId;
 }
 

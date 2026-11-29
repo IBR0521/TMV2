@@ -10,7 +10,9 @@ import type { ChargeKind } from '@/domain/load';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
+import { emailSender } from '../email';
 import * as audit from './audit';
+import { buildPacketFor, packetBytes } from './packet';
 
 /**
  * Invoices, and the money that comes back against them.
@@ -143,6 +145,12 @@ export type InvoiceDetail = {
   voidReason: string | null;
   lines: InvoiceLineRow[];
   payments: PaymentAgainst[];
+  /** What the packet is made of, in order, or null if it has not been built. */
+  packetContents: string[] | null;
+  hasPacket: boolean;
+  sentTo: string | null;
+  /** resend, stand-in, or by hand. */
+  sentBy: string | null;
 };
 
 export async function getInvoice(
@@ -157,7 +165,7 @@ export async function getInvoice(
   const [raw, lines, allocations] = await Promise.all([
     ctx.db
       .from('invoices')
-      .select('subtotal_cents, tax_cents, notes, void_reason')
+      .select('subtotal_cents, tax_cents, notes, void_reason, packet_contents, packet_file_id, sent_to, sent_by')
       .eq('company_id', ctx.companyId)
       .eq('id', invoiceId)
       .single(),
@@ -198,6 +206,12 @@ export async function getInvoice(
       reference: row.payments.reference,
       amountCents: row.amount_cents,
     })),
+    packetContents: Array.isArray(raw.data.packet_contents)
+      ? (raw.data.packet_contents as string[])
+      : null,
+    hasPacket: raw.data.packet_file_id !== null,
+    sentTo: raw.data.sent_to,
+    sentBy: raw.data.sent_by,
   };
 }
 
@@ -226,11 +240,30 @@ export async function invoiceLoad(ctx: Ctx, loadId: string): Promise<string> {
   return data;
 }
 
+export type SendResult = {
+  /** Where it went, or null when the carrier sends this customer by hand. */
+  sentTo: string | null;
+  /** What sent it: resend, stand-in, or by hand. */
+  by: string;
+  contents: string[];
+};
+
 /**
- * Sending it. Phase 5a marks it sent and starts the clock; 5b attaches the
- * packet and actually emails it.
+ * Sending an invoice: the packet, the email, and the clock.
+ *
+ * The packet is built here rather than reused, because this is the moment it
+ * matters — a POD that was retaken yesterday should be the one the broker
+ * gets, not the blurred one that was in the packet when the invoice drafted.
+ *
+ * The due date is set now and not at drafting. Terms run from when the
+ * customer was asked, which is today; an invoice that sat in draft for a week
+ * has not been late for a week.
+ *
+ * A customer on their own portal is not emailed. The packet is built and the
+ * invoice is marked sent, and the office downloads it and puts it wherever
+ * that broker insists it goes.
  */
-export async function markSent(ctx: Ctx, invoiceId: string, today: string): Promise<void> {
+export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): Promise<SendResult> {
   const detail = await getInvoice(ctx, invoiceId, today);
   if (detail === null) throw new ActionError('That invoice is no longer there.');
 
@@ -244,9 +277,66 @@ export async function markSent(ctx: Ctx, invoiceId: string, today: string): Prom
     throw new ActionError('An invoice with no lines cannot be sent.');
   }
 
+  const packet = await buildPacketFor(ctx, invoiceId);
+
+  const customer =
+    detail.invoice.customerId === null
+      ? null
+      : (
+          await ctx.db
+            .from('customers')
+            .select('name, billing_email, send_mode, payment_terms_days')
+            .eq('company_id', ctx.companyId)
+            .eq('id', detail.invoice.customerId)
+            .maybeSingle()
+        ).data;
+
+  const byHand = customer?.send_mode === 'own_portal' || !customer?.billing_email;
+
+  let sentTo: string | null = null;
+  let by = 'by hand';
+
+  if (!byHand) {
+    const bytes = await packetBytes(ctx, invoiceId);
+    if (bytes === null) throw new ActionError('The packet could not be read back.');
+
+    const sender = emailSender();
+    const sent = await sender.send({
+      to: customer.billing_email as string,
+      subject: `Invoice ${detail.invoice.invoiceNumber}`,
+      body: [
+        `Invoice ${detail.invoice.invoiceNumber} is attached.`,
+        detail.invoice.loadNumbers.length === 0
+          ? null
+          : `${detail.invoice.loadNumbers.length === 1 ? 'Load' : 'Loads'} ${detail.invoice.loadNumbers.join(', ')}.`,
+        `Due ${detail.invoice.dueOn}.`,
+      ]
+        .filter((part) => part !== null)
+        .join(' '),
+      attachments: [
+        { filename: `invoice-${detail.invoice.invoiceNumber}.pdf`, bytes },
+      ],
+    });
+
+    if (!sent.ok) throw new ActionError(sent.because);
+
+    sentTo = customer.billing_email;
+    by = sent.by;
+  }
+
+  const terms = customer?.payment_terms_days ?? 30;
+  const due = new Date(`${today}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + terms);
+
   const { error } = await ctx.db
     .from('invoices')
-    .update({ status: 'sent', sent_at: new Date().toISOString() })
+    .update({
+      status: 'sent',
+      sent_at: new Date().toISOString(),
+      sent_to: sentTo,
+      sent_by: by,
+      due_on: due.toISOString().slice(0, 10),
+    })
     .eq('company_id', ctx.companyId)
     .eq('id', invoiceId)
     .eq('status', 'draft');
@@ -258,8 +348,16 @@ export async function markSent(ctx: Ctx, invoiceId: string, today: string): Prom
     subjectType: 'invoice',
     subjectId: invoiceId,
     before: { status: 'draft' },
-    after: { status: 'sent', totalCents: detail.invoice.totalCents },
+    after: {
+      status: 'sent',
+      totalCents: detail.invoice.totalCents,
+      sentTo,
+      by,
+      packet: packet.contents,
+    },
   });
+
+  return { sentTo, by, contents: packet.contents };
 }
 
 /** Voided, never deleted (rule 2). */

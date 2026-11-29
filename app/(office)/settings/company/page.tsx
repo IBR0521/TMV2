@@ -25,6 +25,7 @@ export default async function CompanyPage() {
         <CompanyForm
           company={{
             name: company.name,
+            address: company.address,
             mcNumber: company.mcNumber,
             dotNumber: company.dotNumber,
             timezone: company.timezone,

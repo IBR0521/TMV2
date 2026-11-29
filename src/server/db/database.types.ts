@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "archived_at": string | null,"company_id": string,"created_at": string,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"mc_number": string | null,"name": string,"timezone": string,"updated_at": string
+                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"mc_number": string | null,"name": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name": string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name"?: string,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"mc_number"?: string | null,"name"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -531,14 +531,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "blocked_reason": string | null,"company_id": string,"created_at": string,"customer_id": string | null,"due_on": string,"id": string,"invoice_number": string,"issued_on": string,"notes": string | null,"sent_at": string | null,"status": Database["public"]['Enums']["invoice_status"],"subtotal_cents": number,"tax_cents": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null
+                    "blocked_reason": string | null,"company_id": string,"created_at": string,"customer_id": string | null,"due_on": string,"id": string,"invoice_number": string,"issued_on": string,"notes": string | null,"packet_built_at": string | null,"packet_contents": Json | null,"packet_file_id": string | null,"sent_at": string | null,"sent_by": string | null,"sent_to": string | null,"status": Database["public"]['Enums']["invoice_status"],"subtotal_cents": number,"tax_cents": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "blocked_reason"?: string | null,"company_id": string,"created_at"?: string,"customer_id"?: string | null,"due_on": string,"id"?: string,"invoice_number": string,"issued_on"?: string,"notes"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                    "blocked_reason"?: string | null,"company_id": string,"created_at"?: string,"customer_id"?: string | null,"due_on": string,"id"?: string,"invoice_number": string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
                   }
                   Update: {
-                    "blocked_reason"?: string | null,"company_id"?: string,"created_at"?: string,"customer_id"?: string | null,"due_on"?: string,"id"?: string,"invoice_number"?: string,"issued_on"?: string,"notes"?: string | null,"sent_at"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                    "blocked_reason"?: string | null,"company_id"?: string,"created_at"?: string,"customer_id"?: string | null,"due_on"?: string,"id"?: string,"invoice_number"?: string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -553,6 +553,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "companies"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invoices_company_id_packet_file_id_fkey"
+      columns: ["company_id","packet_file_id"]
+isOneToOne: false
+      referencedRelation: "files"
+      referencedColumns: ["company_id","id"]
     }
                   ]
                 },"load_charges": {
@@ -957,6 +963,9 @@ isOneToOne: false
                            },
 "tm_apply_tenant_rls":
 { Args: { "p_ops"?: string,"p_table": string }; Returns: undefined
+                           },
+"tm_charge_words":
+{ Args: { "p_kind": Database["public"]['Enums']["charge_kind"] }; Returns: string
                            },
 "tm_company_id_functions":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -27,6 +27,15 @@ const cents = (what: string) =>
 export const updateCompany = action(
   z.object({
     name: z.string().trim().min(2, 'Enter the carrier name.').max(120),
+    // One line, as the carrier writes it. It is printed at the top of every
+    // invoice, so it is theirs to word.
+    address: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .default('')
+      .transform((raw) => (raw === '' ? null : raw)),
     mcNumber: z
       .string()
       .trim()
@@ -51,6 +60,7 @@ export const updateCompany = action(
   async (ctx, input) => {
     await companies.updateCompany(ctx, {
       name: input.name,
+      address: input.address,
       mcNumber: input.mcNumber,
       dotNumber: input.dotNumber,
       timezone: input.timezone,

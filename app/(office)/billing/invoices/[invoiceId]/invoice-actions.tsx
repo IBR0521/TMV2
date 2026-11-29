@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, FormActions, FormGrid, Input, Notice } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
-import { sendInvoice, voidInvoice } from '@/server/actions/billing';
+import { openPacket, rebuildPacket, sendInvoice, voidInvoice } from '@/server/actions/billing';
 
 /**
  * Sending an invoice, and voiding one.
@@ -18,10 +18,12 @@ export function InvoiceActions({
   invoiceId,
   status,
   blockedReason,
+  hasPacket,
 }: {
   invoiceId: string;
   status: string;
   blockedReason: string | null;
+  hasPacket: boolean;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -35,6 +37,38 @@ export function InvoiceActions({
     setError(null);
     startTransition(async () => {
       const result = await sendInvoice({ invoiceId });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  async function open() {
+    setError(null);
+
+    // The tab is opened on the click itself, before the await: a browser only
+    // allows a pop-up while it can still see the gesture that asked for it.
+    const tab = window.open('', '_blank');
+    if (tab !== null) tab.opener = null;
+
+    const result = await openPacket({ invoiceId });
+
+    if (!result.ok) {
+      tab?.close();
+      setError(result.error);
+      return;
+    }
+
+    if (tab === null) window.location.assign(result.data.url);
+    else tab.location.replace(result.data.url);
+  }
+
+  function rebuild() {
+    setError(null);
+    startTransition(async () => {
+      const result = await rebuildPacket({ invoiceId });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -91,6 +125,18 @@ export function InvoiceActions({
 
       {voiding || status === 'void' ? null : (
         <FormActions>
+          {!hasPacket ? null : (
+            <Button variant="ghost" disabled={!ready} onClick={() => void open()}>
+              Open the packet
+            </Button>
+          )}
+
+          {status !== 'draft' ? null : (
+            <Button variant="ghost" disabled={pending || !ready} onClick={rebuild}>
+              Build it again
+            </Button>
+          )}
+
           {status === 'draft' ? (
             <Button variant="ghost" disabled={pending} onClick={() => setVoiding(true)}>
               Void

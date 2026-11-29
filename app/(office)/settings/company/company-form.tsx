@@ -19,6 +19,7 @@ export type CompanyDraft = {
   timezone: string;
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  address: string | null;
 };
 
 export function CompanyForm({ company }: { company: CompanyDraft }) {
@@ -27,6 +28,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
   const [pending, startTransition] = useTransition();
 
   const [name, setName] = useState(company.name);
+  const [address, setAddress] = useState(company.address ?? '');
   const [mcNumber, setMcNumber] = useState(company.mcNumber ?? '');
   const [dotNumber, setDotNumber] = useState(company.dotNumber ?? '');
   const [timezone, setTimezone] = useState(company.timezone);
@@ -45,6 +47,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
     startTransition(async () => {
       const result = await updateCompany({
         name,
+        address,
         mcNumber,
         dotNumber,
         timezone,
@@ -81,6 +84,19 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
               </option>
             ))}
           </Select>
+        </Field>
+
+        <Field
+          label="Address"
+          hint="Printed at the top of every invoice."
+          error={first('address')}
+        >
+          <Input
+            value={address}
+            aria-label="Address"
+            placeholder="1400 Poplar Avenue, Memphis, TN 38104"
+            onChange={(event) => setAddress(event.target.value)}
+          />
         </Field>
 
         <Field label="MC number" error={first('mcNumber')}>

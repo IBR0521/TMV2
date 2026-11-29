@@ -77,8 +77,13 @@ export async function draftInvoiceForLoad(
     {
       company_id: companyId,
       type: 'load.delivered',
+      // The spec words this card with the recipient on it (screens.md, Today):
+      // whether it goes to the broker or to a factor is the thing somebody
+      // decides by, and the invoice screen is where that choice is made.
       title: blocked === null
-        ? `Invoice ${invoice.invoice_number} is ready to send`
+        ? delivered.customerName === null
+          ? `Invoice ${invoice.invoice_number} is ready to send`
+          : `Invoice ${invoice.invoice_number} is ready for ${delivered.customerName}`
         : `Invoice ${invoice.invoice_number} is waiting on paperwork`,
       detail,
       subject_type: 'invoice',

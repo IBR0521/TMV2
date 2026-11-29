@@ -117,6 +117,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'invoice.overdue.remind',
+    event: 'invoice.overdue',
+    label: 'Overdue',
+    description:
+      'A card when an invoice goes past its due date, and again if it gets '
+      + 'worse. Chasing a broker is always yours to do.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',

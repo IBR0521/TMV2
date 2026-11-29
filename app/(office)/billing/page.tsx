@@ -40,6 +40,7 @@ export default async function BillingPage({
     <>
       <PageHeader title="Billing" subtitle="Invoices, payments and what is owed">
         <SearchField action="/search" />
+        <Button href="/billing/factoring">Factoring</Button>
         <Button href="/billing/payments">Payments</Button>
       </PageHeader>
 

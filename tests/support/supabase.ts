@@ -216,6 +216,18 @@ async function fillEveryTenantTable(
     .single();
   if (invoice.error) throw new Error(`invoice: ${invoice.error.message}`);
 
+  // Phase 5b. A factor, and this invoice sitting with it.
+  const factor = await admin
+    .from('factoring_companies')
+    .insert({
+      company_id: companyId,
+      name: 'Fixture Factoring',
+      submission_email: 'funding@fixture.test',
+    })
+    .select('id')
+    .single();
+  if (factor.error) throw new Error(`factor: ${factor.error.message}`);
+
   const payment = await admin
     .from('payments')
     .insert({
@@ -237,6 +249,14 @@ async function fillEveryTenantTable(
       kind: 'linehaul',
       description: 'Linehaul',
       amount_cents: 250_000,
+    }),
+    admin.from('factoring_submissions').insert({
+      company_id: companyId,
+      invoice_id: invoice.data.id,
+      factoring_company_id: factor.data.id,
+      advance_cents: 225_000,
+      reserve_cents: 25_000,
+      fee_cents: 7_500,
     }),
     admin.from('payment_allocations').insert({
       company_id: companyId,

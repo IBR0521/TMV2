@@ -20,6 +20,7 @@ import {
 import { chargeKindLabel } from '@/domain/load';
 import { requireSection } from '@/server/guard';
 import { getInvoice } from '@/server/services/billing';
+import { listFactors } from '@/server/services/factoring';
 import { InvoiceActions } from './invoice-actions';
 
 export const metadata = { title: 'Invoice' };
@@ -48,7 +49,10 @@ export default async function InvoicePage({
   const { invoiceId } = await params;
 
   const today = new Date().toISOString().slice(0, 10);
-  const detail = await getInvoice(ctx, invoiceId, today);
+  const [detail, factors] = await Promise.all([
+    getInvoice(ctx, invoiceId, today),
+    listFactors(ctx),
+  ]);
   if (detail === null) notFound();
 
   const { invoice } = detail;
@@ -139,6 +143,8 @@ export default async function InvoicePage({
               status={invoice.status}
               blockedReason={invoice.blockedReason}
               hasPacket={detail.hasPacket}
+              factors={factors.map((factor) => ({ id: factor.id, name: factor.name }))}
+              factored={detail.factored}
             />
           </Panel>
         </MainColumn>

@@ -4,6 +4,7 @@ import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
 import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
+import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
 import { geocodeFacilities } from './tasks/geocode-facilities';
 import { processEvent } from './tasks/process-event';
 import { sweepEvents } from './tasks/sweep-events';
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
       check_compliance_expiry: checkComplianceExpiry,
       geocode_facilities: geocodeFacilities,
       apply_driver_facts: applyDriverFacts,
+      check_overdue_invoices: checkOverdueInvoices,
     },
     // Scheduled tasks replace cron (CLAUDE.md, rule 4). The expiry check runs
     // at 11:00 UTC: before the working day starts anywhere in the US, so a
@@ -39,6 +41,8 @@ async function main(): Promise<void> {
     crontab: [
       '*/5 * * * * sweep_events',
       '0 11 * * * check_compliance_expiry',
+      // Just after it, for the same reason: on Today when the office opens.
+      '15 11 * * * check_overdue_invoices',
       // The trigger queues this the moment a facility is saved; the schedule
       // is for rows saved while the worker was down.
       '*/15 * * * * geocode_facilities',
@@ -68,6 +72,7 @@ async function main(): Promise<void> {
             'check_compliance_expiry',
             'geocode_facilities',
             'apply_driver_facts',
+            'check_overdue_invoices',
           ],
         }),
       );

@@ -151,6 +151,8 @@ export type InvoiceDetail = {
   sentTo: string | null;
   /** resend, stand-in, or by hand. */
   sentBy: string | null;
+  /** True once it has gone to a factoring company. */
+  factored: boolean;
 };
 
 export async function getInvoice(
@@ -165,7 +167,7 @@ export async function getInvoice(
   const [raw, lines, allocations] = await Promise.all([
     ctx.db
       .from('invoices')
-      .select('subtotal_cents, tax_cents, notes, void_reason, packet_contents, packet_file_id, sent_to, sent_by')
+      .select('subtotal_cents, tax_cents, notes, void_reason, packet_contents, packet_file_id, sent_to, sent_by, factoring_company_id')
       .eq('company_id', ctx.companyId)
       .eq('id', invoiceId)
       .single(),
@@ -212,6 +214,7 @@ export async function getInvoice(
     hasPacket: raw.data.packet_file_id !== null,
     sentTo: raw.data.sent_to,
     sentBy: raw.data.sent_by,
+    factored: raw.data.factoring_company_id !== null,
   };
 }
 

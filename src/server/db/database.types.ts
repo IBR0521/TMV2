@@ -387,6 +387,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"factoring_companies": {
+                  Row: {
+                    "advance_rate_bp": number,"archived_at": string | null,"company_id": string,"created_at": string,"fee_rate_bp": number,"id": string,"name": string,"notes": string | null,"submission_email": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "advance_rate_bp"?: number,"archived_at"?: string | null,"company_id": string,"created_at"?: string,"fee_rate_bp"?: number,"id"?: string,"name": string,"notes"?: string | null,"submission_email"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "advance_rate_bp"?: number,"archived_at"?: string | null,"company_id"?: string,"created_at"?: string,"fee_rate_bp"?: number,"id"?: string,"name"?: string,"notes"?: string | null,"submission_email"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "factoring_companies_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"factoring_submissions": {
+                  Row: {
+                    "advance_cents": number,"advanced_at": string | null,"company_id": string,"created_at": string,"factoring_company_id": string,"fee_cents": number,"id": string,"invoice_id": string,"note": string | null,"released_at": string | null,"reserve_cents": number,"status": Database["public"]['Enums']["factoring_status"],"submitted_at": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "advance_cents"?: number,"advanced_at"?: string | null,"company_id": string,"created_at"?: string,"factoring_company_id": string,"fee_cents"?: number,"id"?: string,"invoice_id": string,"note"?: string | null,"released_at"?: string | null,"reserve_cents"?: number,"status"?: Database["public"]['Enums']["factoring_status"],"submitted_at"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "advance_cents"?: number,"advanced_at"?: string | null,"company_id"?: string,"created_at"?: string,"factoring_company_id"?: string,"fee_cents"?: number,"id"?: string,"invoice_id"?: string,"note"?: string | null,"released_at"?: string | null,"reserve_cents"?: number,"status"?: Database["public"]['Enums']["factoring_status"],"submitted_at"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "factoring_submissions_company_id_factoring_company_id_fkey"
+      columns: ["company_id","factoring_company_id"]
+isOneToOne: false
+      referencedRelation: "factoring_companies"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "factoring_submissions_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "factoring_submissions_company_id_invoice_id_fkey"
+      columns: ["company_id","invoice_id"]
+isOneToOne: true
+      referencedRelation: "invoices"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"files": {
                   Row: {
                     "company_id": string,"created_at": string,"id": string,"mime": string,"sha256": string | null,"size_bytes": number,"storage_path": string,"uploaded_by": string | null
@@ -531,14 +583,14 @@ isOneToOne: false
                   ]
                 },"invoices": {
                   Row: {
-                    "blocked_reason": string | null,"company_id": string,"created_at": string,"customer_id": string | null,"due_on": string,"id": string,"invoice_number": string,"issued_on": string,"notes": string | null,"packet_built_at": string | null,"packet_contents": Json | null,"packet_file_id": string | null,"sent_at": string | null,"sent_by": string | null,"sent_to": string | null,"status": Database["public"]['Enums']["invoice_status"],"subtotal_cents": number,"tax_cents": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null
+                    "blocked_reason": string | null,"company_id": string,"created_at": string,"customer_id": string | null,"due_on": string,"factoring_company_id": string | null,"id": string,"invoice_number": string,"issued_on": string,"notes": string | null,"packet_built_at": string | null,"packet_contents": Json | null,"packet_file_id": string | null,"sent_at": string | null,"sent_by": string | null,"sent_to": string | null,"status": Database["public"]['Enums']["invoice_status"],"subtotal_cents": number,"tax_cents": number,"total_cents": number,"updated_at": string,"void_reason": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "blocked_reason"?: string | null,"company_id": string,"created_at"?: string,"customer_id"?: string | null,"due_on": string,"id"?: string,"invoice_number": string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                    "blocked_reason"?: string | null,"company_id": string,"created_at"?: string,"customer_id"?: string | null,"due_on": string,"factoring_company_id"?: string | null,"id"?: string,"invoice_number": string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
                   }
                   Update: {
-                    "blocked_reason"?: string | null,"company_id"?: string,"created_at"?: string,"customer_id"?: string | null,"due_on"?: string,"id"?: string,"invoice_number"?: string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                    "blocked_reason"?: string | null,"company_id"?: string,"created_at"?: string,"customer_id"?: string | null,"due_on"?: string,"factoring_company_id"?: string | null,"id"?: string,"invoice_number"?: string,"issued_on"?: string,"notes"?: string | null,"packet_built_at"?: string | null,"packet_contents"?: Json | null,"packet_file_id"?: string | null,"sent_at"?: string | null,"sent_by"?: string | null,"sent_to"?: string | null,"status"?: Database["public"]['Enums']["invoice_status"],"subtotal_cents"?: number,"tax_cents"?: number,"total_cents"?: number,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -546,6 +598,12 @@ isOneToOne: false
       columns: ["company_id","customer_id"]
 isOneToOne: false
       referencedRelation: "customers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "invoices_company_id_factoring_company_id_fkey"
+      columns: ["company_id","factoring_company_id"]
+isOneToOne: false
+      referencedRelation: "factoring_companies"
       referencedColumns: ["company_id","id"]
     },{
       foreignKeyName: "invoices_company_id_fkey"
@@ -988,7 +1046,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
+            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","factoring_status": "submitted"|"advanced"|"reserve_released"|"rejected"|"charged_back","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1104,7 +1162,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
+            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"factoring_status": ["submitted", "advanced", "reserve_released", "rejected", "charged_back"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
           }
         }
 } as const

@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, FormActions, FormGrid, Input, Notice } from '@/ui';
+import { Button, Field, FormActions, FormGrid, Input, Notice, Select } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { openPacket, rebuildPacket, sendInvoice, voidInvoice } from '@/server/actions/billing';
+import { submitToFactor } from '@/server/actions/factoring';
 
 /**
  * Sending an invoice, and voiding one.
@@ -19,11 +20,15 @@ export function InvoiceActions({
   status,
   blockedReason,
   hasPacket,
+  factors,
+  factored,
 }: {
   invoiceId: string;
   status: string;
   blockedReason: string | null;
   hasPacket: boolean;
+  factors: { id: string; name: string }[];
+  factored: boolean;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -32,6 +37,7 @@ export function InvoiceActions({
   const [error, setError] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
+  const [factorId, setFactorId] = useState(factors[0]?.id ?? '');
 
   function send() {
     setError(null);
@@ -69,6 +75,22 @@ export function InvoiceActions({
     setError(null);
     startTransition(async () => {
       const result = await rebuildPacket({ invoiceId });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  /**
+   * The packet goes to the factor rather than the broker, which is the point
+   * of factoring: they pay, and then they chase.
+   */
+  function factor() {
+    setError(null);
+    startTransition(async () => {
+      const result = await submitToFactor({ invoiceId, factorId });
       if (!result.ok) {
         setError(result.error);
         return;
@@ -121,6 +143,33 @@ export function InvoiceActions({
             </Button>
           </FormActions>
         </>
+      )}
+
+      {voiding || status === 'void' || factored || factors.length === 0 ? null : (
+        <FormGrid columns={2}>
+          <Field label="Send it to a factor" hint="They pay most of it now and chase the broker.">
+            <Select
+              value={factorId}
+              aria-label="Send it to a factor"
+              onChange={(event) => setFactorId(event.target.value)}
+            >
+              {factors.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label=" ">
+            <Button
+              disabled={pending || !ready || factorId === '' || blockedReason !== null}
+              onClick={factor}
+            >
+              {pending ? 'Sending' : 'Send to the factor'}
+            </Button>
+          </Field>
+        </FormGrid>
       )}
 
       {voiding || status === 'void' ? null : (

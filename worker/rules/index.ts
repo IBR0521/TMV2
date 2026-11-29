@@ -1,6 +1,7 @@
 import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
 import { documentPhotoRule, podDeliveredRule } from './document-photo';
+import { invoiceOverdueRule } from './invoice-overdue';
 import { loadDeliveredRule } from './load-delivered';
 import { loadDispatchedAlertRule, stopRescheduledAlertRule } from './driver-alerts';
 import { documentUploadedRule } from './document-uploaded';
@@ -26,6 +27,7 @@ const RULES: readonly Rule[] = [
   loadDispatchedAlertRule,
   stopRescheduledAlertRule,
   loadDeliveredRule,
+  invoiceOverdueRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

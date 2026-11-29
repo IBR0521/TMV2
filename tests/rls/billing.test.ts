@@ -10,6 +10,7 @@ import {
   voidPayment,
 } from '@/server/services/billing';
 import { removeCharge, saveCharge } from '@/server/services/loads';
+import { listFactors, saveFactor, submitToFactor } from '@/server/services/factoring';
 import { adminDb, createCarrier, type Carrier, type Db } from '../support/supabase';
 
 /**
@@ -532,5 +533,115 @@ describe('a charge that lands after the invoice was drafted', () => {
     });
 
     expect(await totalOf(invoiceId)).toBe(150_000);
+  }, 120_000);
+});
+
+/**
+ * Factoring, against real rows (docs/build-plan.md, phase 5 step 1).
+ *
+ * The packet goes to the factor instead of the broker and the invoice is
+ * marked sent, because from the carrier's side it has been: the money is
+ * coming from the factor now. The three figures are worked out once, when it
+ * is submitted, and then stored — a rate that changes next year must not
+ * quietly rewrite what a carrier was paid last year.
+ */
+describe('sending an invoice to a factor', () => {
+  it('splits it, addresses it to them, and refuses to do it twice', async () => {
+    const factorId = await saveFactor(ctx, {
+      name: 'Gulf Coast Funding',
+      submissionEmail: 'docs@gulfcoast.test',
+      advanceRateBp: 9_000,
+      feeRateBp: 300,
+      notes: null,
+    });
+
+    const { data: load } = await admin
+      .from('loads')
+      .insert({
+        company_id: carrier.companyId,
+        load_number: `FACT-${Math.random().toString(36).slice(2, 8)}`,
+        status: 'delivered',
+        customer_id: customerId,
+        driver_id: carrier.fleet.driverId,
+        truck_id: truckId,
+      })
+      .select('id')
+      .single();
+
+    await admin.from('load_charges').insert({
+      company_id: carrier.companyId,
+      load_id: load!.id,
+      kind: 'linehaul',
+      amount_cents: 300_000,
+      bill_customer: true,
+    });
+
+    const invoiceId = await invoiceLoad(ctx, load!.id);
+    const submission = await submitToFactor(ctx, invoiceId, factorId, TODAY);
+
+    // 90% advance on $3,000, a 3% fee, and the reserve is the remainder —
+    // never a second percentage, or the books never match the statement.
+    expect(submission.advanceCents).toBe(270_000);
+    expect(submission.reserveCents).toBe(30_000);
+    expect(submission.feeCents).toBe(9_000);
+    expect(submission.advanceCents + submission.reserveCents).toBe(300_000);
+
+    const { data: invoice } = await admin
+      .from('invoices')
+      .select('status, sent_to, factoring_company_id')
+      .eq('company_id', carrier.companyId)
+      .eq('id', invoiceId)
+      .single();
+
+    expect(invoice!.status).toBe('sent');
+    expect(invoice!.sent_to).toBe('docs@gulfcoast.test');
+    expect(invoice!.factoring_company_id).toBe(factorId);
+
+    // Factored twice is a carrier paid twice for one load.
+    await expect(submitToFactor(ctx, invoiceId, factorId, TODAY)).rejects.toThrow(
+      /already gone to a factor/,
+    );
+  }, 120_000);
+
+  it('will not send one on rates that leave the carrier owing money back', async () => {
+    // Typed as the carrier read them off a contract, and saved: it is their
+    // record, not ours to refuse. A 5% fee out of a 2% hold-back means the
+    // carrier pays to be paid, which is a deal nobody signs on purpose — so
+    // the screen says so, and nothing goes out until somebody looks again.
+    const factorId = await saveFactor(ctx, {
+      name: 'Bad Deal Capital',
+      submissionEmail: null,
+      advanceRateBp: 9_800,
+      feeRateBp: 500,
+      notes: null,
+    });
+
+    const factors = await listFactors(ctx);
+    expect(factors.find((row) => row.id === factorId)?.problem).not.toBeNull();
+
+    const { data: load } = await admin
+      .from('loads')
+      .insert({
+        company_id: carrier.companyId,
+        load_number: `BAD-${Math.random().toString(36).slice(2, 8)}`,
+        status: 'delivered',
+        customer_id: customerId,
+        driver_id: carrier.fleet.driverId,
+        truck_id: truckId,
+      })
+      .select('id')
+      .single();
+
+    await admin.from('load_charges').insert({
+      company_id: carrier.companyId,
+      load_id: load!.id,
+      kind: 'linehaul',
+      amount_cents: 120_000,
+      bill_customer: true,
+    });
+
+    const invoiceId = await invoiceLoad(ctx, load!.id);
+
+    await expect(submitToFactor(ctx, invoiceId, factorId, TODAY)).rejects.toThrow();
   }, 120_000);
 });

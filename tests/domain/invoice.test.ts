@@ -239,6 +239,56 @@ describe('what is owed', () => {
     expect(balanceCents(282_450, 100_000)).toBe(182_450);
     expect(balanceCents(282_450, 282_450)).toBe(0);
   });
+
+  /**
+   * One whole invoice, the way a broker reads it: the rate, the fuel, the
+   * hours the dock kept the truck, and the lumper the driver paid in cash at
+   * that dock. The lumper is the one a carrier most often eats, because it
+   * happens away from the office — so it is worth a worked example of its
+   * own (docs/build-plan.md, phase 5 "done when").
+   */
+  it('carries a lumper the driver paid, at what the receipt said', () => {
+    const linehaul = 252_000;
+    const fuel = fuelSurchargeCents(
+      { method: 'percentage', percent: 7.5 },
+      { linehaulCents: linehaul, miles: 612 },
+    );
+    const detention = detentionCents({ overMinutes: 150 });
+    const lumper = 12_500;
+
+    expect(fuel).toBe(18_900);
+    expect(detention).toBe(18_750);
+
+    const lines = [
+      { kind: 'linehaul' as const, description: 'Linehaul', amountCents: linehaul },
+      { kind: 'fuel_surcharge' as const, description: 'Fuel surcharge', amountCents: fuel },
+      {
+        kind: 'detention' as const,
+        description: detentionDescription({ overMinutes: 150 }),
+        amountCents: detention,
+      },
+      {
+        kind: 'lumper' as const,
+        description: 'Lumper at Kroger DC 42 paid by Dee Baker',
+        amountCents: lumper,
+      },
+    ];
+
+    // $3,021.50 — and the lumper is on it at exactly what was paid, because
+    // a reimbursement marked up is a chargeback waiting to happen.
+    expect(linesTotalCents(lines)).toBe(302_150);
+
+    // It goes through the tax resolver like any other figure: a tax-inclusive
+    // carrier bills the same total and reports the tax out of it.
+    const taxed = resolveTaxes({
+      amountCents: linesTotalCents(lines),
+      rules: [],
+      defaults: { enabled: true, rate: 8.25, name: 'GST', inclusive: true },
+    });
+
+    expect(taxed.totalCents).toBe(302_150);
+    expect(taxed.subtotalCents + taxed.taxCents).toBe(302_150);
+  });
 });
 
 describe('where an invoice stands once money arrives', () => {

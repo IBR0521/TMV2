@@ -281,6 +281,16 @@ async function fillEveryTenantTable(
       load_id: load.data.id,
       location: 'Fixture, somewhere on the interstate',
     }),
+    // Phase 4c. A device a driver has turned alerts on for. The endpoint is
+    // unique everywhere, so it carries the company id to keep two carriers'
+    // fixtures apart.
+    admin.from('push_subscriptions').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      endpoint: `https://push.example.test/${companyId}`,
+      p256dh: 'fixture-p256dh',
+      auth: 'fixture-auth',
+    }),
     // Phase 4a. The id is normally made by the phone, so the fixture makes one
     // too rather than letting the database default it.
     admin.from('driver_facts').insert({

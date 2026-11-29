@@ -1,0 +1,11 @@
+-- Phase 4c — letting a driver name the device they are taking off.
+--
+-- Turning alerts off is `delete where endpoint = mine`, and Postgres requires
+-- select privilege on a column before a statement may filter on it — so the
+-- delete was refused for want of a read nobody had granted.
+--
+-- The grant is one column wide and comes with no select policy, which between
+-- them say the thing exactly: a driver may name their own device in order to
+-- remove it, and may still read nothing. A select returns no rows for anybody
+-- with a session.
+grant select (endpoint) on table public.push_subscriptions to authenticated;

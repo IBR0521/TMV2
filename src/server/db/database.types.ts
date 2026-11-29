@@ -677,6 +677,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"company_id": string,"created_at": string,"driver_id": string,"endpoint": string,"gone_at": string | null,"gone_reason": string | null,"id": string,"last_sent_at": string | null,"p256dh": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"company_id": string,"created_at"?: string,"driver_id": string,"endpoint": string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh": string
+                  }
+                  Update: {
+                    "auth"?: string,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"endpoint"?: string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_company_id_driver_id_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "push_subscriptions_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"subscriptions": {
                   Row: {
                     "ai_quota": number,"company_id": string,"created_at": string,"current_period_end": string | null,"id": string,"plan": string,"provider": string,"status": Database["public"]['Enums']["subscription_status"],"trial_ends_at": string | null,"truck_limit": number,"updated_at": string

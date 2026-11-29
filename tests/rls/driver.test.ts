@@ -339,3 +339,82 @@ describe('driver facts', () => {
     expect(written.error).not.toBeNull();
   });
 });
+
+/**
+ * Phase 4c. The second and last thing a driver may write, and the narrowest:
+ * a device of their own to be notified on, which they can take off again, and
+ * nothing they can read — not even their own list.
+ */
+describe('a device to be alerted on', () => {
+  const device = (over: Record<string, unknown> = {}) => ({
+    company_id: carrier.companyId,
+    driver_id: carrier.fleet.driverId,
+    endpoint: `https://push.example.test/${randomUUID()}`,
+    p256dh: 'a-key',
+    auth: 'a-secret',
+    ...over,
+  });
+
+  it('is registered by the driver who carries it', async () => {
+    const result = await carrier.people.driver.db.from('push_subscriptions').insert(device());
+
+    expect(result.error).toBeNull();
+  });
+
+  it('cannot be registered for a colleague', async () => {
+    const result = await carrier.people.driver.db
+      .from('push_subscriptions')
+      .insert(device({ driver_id: carrier.fleet.colleagueDriverId }));
+
+    expect(result.error).not.toBeNull();
+  });
+
+  it('can be taken off again', async () => {
+    const mine = device();
+    await carrier.people.driver.db.from('push_subscriptions').insert(mine);
+    const removed = await carrier.people.driver.db
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', mine.endpoint);
+    expect(removed.error).toBeNull();
+
+    const { count } = await admin
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('endpoint', mine.endpoint);
+
+    expect(count).toBe(0);
+  });
+
+  it('cannot be taken off a colleague', async () => {
+    const theirs = device({ driver_id: carrier.fleet.colleagueDriverId });
+    await admin.from('push_subscriptions').insert(theirs);
+
+    await carrier.people.driver.db
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', theirs.endpoint);
+
+    const { count } = await admin
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('endpoint', theirs.endpoint);
+
+    expect(count).toBe(1);
+  });
+
+  // A driver sees the devices in their own pocket. The office sees none of
+  // it: which phones somebody carries is not a carrier record.
+  it('is read by its own driver and by nobody in the office', async () => {
+    const asDriver = await carrier.people.driver.db
+      .from('push_subscriptions')
+      .select('driver_id');
+    const asOwner = await carrier.people.owner.db.from('push_subscriptions').select('driver_id');
+
+    expect(asDriver.error).toBeNull();
+    expect(asDriver.data?.length).toBeGreaterThan(0);
+    expect(asDriver.data?.every((row) => row.driver_id === carrier.fleet.driverId)).toBe(true);
+
+    expect(asOwner.data ?? []).toEqual([]);
+  });
+});

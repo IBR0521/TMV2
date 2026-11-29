@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_RULES, defaultModeFor, rulesForEvent, suggestionLabelFor } from '@/domain/automation';
 import { RULES, ruleByKey, rulesListeningFor } from '../../worker/rules';
-import type { WorkerEvent } from '../../worker/rules/types';
+import { cardsIn, type WorkerEvent } from '../../worker/rules/types';
 
 /**
  * A rule is event in, actions out, so it can be tested with a plain object and
@@ -46,7 +46,7 @@ describe('the rule catalogue', () => {
 
 describe('the test.ping rule', () => {
   it('turns a ping into one suggestion keyed to that ping', () => {
-    const actions = rulesListeningFor('test.ping')[0]!.handle(event);
+    const actions = cardsIn(rulesListeningFor('test.ping')[0]!.handle(event));
 
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
@@ -59,7 +59,7 @@ describe('the test.ping rule', () => {
   });
 
   it('copes with a ping that carries no note', () => {
-    const actions = rulesListeningFor('test.ping')[0]!.handle({ ...event, payload: {} });
+    const actions = cardsIn(rulesListeningFor('test.ping')[0]!.handle({ ...event, payload: {} }));
     expect(actions[0]?.title).toBe('A test event arrived');
   });
 });

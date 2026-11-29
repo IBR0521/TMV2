@@ -54,6 +54,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'suggest',
   },
   {
+    key: 'stop.departed.in_transit',
+    event: 'stop.departed',
+    label: 'In transit',
+    description:
+      'When the truck leaves the first pickup, marks the load in transit. '
+      + 'Set it to suggest if you would rather move loads along yourself.',
+    defaultMode: 'auto',
+  },
+  {
     key: 'document.uploaded.review',
     event: 'document.uploaded',
     label: 'Rate cons',
@@ -89,8 +98,20 @@ export function defaultModeFor(key: string): AutomationMode {
  * The small grey label above a Today row. Falls back to the raw event type, so
  * a rule added without a label is visible rather than invisible.
  */
+/**
+ * Cards that are not a rule's doing but a problem the worker ran into, and so
+ * have no mode to set and nothing to switch off.
+ */
+const WORKER_LABELS: Record<string, string> = {
+  'driver.fact.refused': 'Driver app',
+};
+
 export function suggestionLabelFor(type: string): string {
-  return AUTOMATION_RULES.find((rule) => rule.event === type || rule.key === type)?.label ?? type;
+  return (
+    AUTOMATION_RULES.find((rule) => rule.event === type || rule.key === type)?.label
+    ?? WORKER_LABELS[type]
+    ?? type
+  );
 }
 
 /**

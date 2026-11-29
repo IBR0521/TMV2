@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import {
+  appointmentWords,
+  currentLoad,
+  factFor,
+  inOrder,
+  nextStop,
+  stopAction,
+  stopCaption,
+  stuck,
+  syncBadge,
+  upcoming,
+  withFact,
+  type DriverLoad,
+  type DriverStop,
+} from '@/domain/driver';
+
+/**
+ * These run on a phone in a yard with no signal, so every one of them is
+ * tested the way the phone will use them: from what is already on the device,
+ * with the time handed in.
+ */
+function stop(over: Partial<DriverStop> = {}): DriverStop {
+  return {
+    id: 'stop-1',
+    seq: 1,
+    type: 'pickup',
+    facilityName: 'Memphis Rail Yard',
+    address: '2345 Channel Avenue, Memphis, TN 38113',
+    apptStart: '2026-11-29T08:00',
+    apptEnd: '2026-11-29T10:00',
+    timezone: 'America/Chicago',
+    reference: 'PO 44182',
+    notes: null,
+    arrivedAt: null,
+    departedAt: null,
+    ...over,
+  };
+}
+
+function load(over: Partial<DriverLoad> = {}): DriverLoad {
+  return {
+    id: 'load-1',
+    loadNumber: '1041',
+    status: 'dispatched',
+    stops: [
+      stop(),
+      stop({
+        id: 'stop-2',
+        seq: 2,
+        type: 'delivery',
+        facilityName: 'Atlanta Crossdock',
+        apptStart: '2026-11-30T13:00',
+        apptEnd: '2026-11-30T15:00',
+        timezone: 'America/New_York',
+        reference: null,
+      }),
+    ],
+    ...over,
+  };
+}
+
+describe('which load the driver is on', () => {
+  it('is the one being driven, not the one merely dispatched', () => {
+    const driving = load({ id: 'driving', status: 'in_transit' });
+    const waiting = load({ id: 'waiting', status: 'dispatched' });
+
+    expect(currentLoad([waiting, driving])?.id).toBe('driving');
+  });
+
+  it('is the earliest appointment among equals', () => {
+    const later = load({ id: 'later' });
+    const sooner = load({
+      id: 'sooner',
+      stops: [stop({ apptStart: '2026-11-29T06:00' })],
+    });
+
+    expect(currentLoad([later, sooner])?.id).toBe('sooner');
+  });
+
+  // A load nobody has given a time for should not push aside one due in an hour.
+  it('puts a load with no appointment last', () => {
+    const timed = load({ id: 'timed' });
+    const untimed = load({ id: 'untimed', stops: [stop({ apptStart: null, apptEnd: null })] });
+
+    expect(currentLoad([untimed, timed])?.id).toBe('timed');
+  });
+
+  it('ignores delivered loads, and says so when there are none left', () => {
+    expect(currentLoad([load({ status: 'delivered' })])).toBeNull();
+    expect(currentLoad([])).toBeNull();
+  });
+
+  it('lists the rest underneath', () => {
+    const first = load({ id: 'first', status: 'in_transit' });
+    const second = load({ id: 'second' });
+    const done = load({ id: 'done', status: 'delivered' });
+
+    expect(upcoming([first, second, done]).map((entry) => entry.id)).toEqual(['second']);
+  });
+});
+
+describe('which stop', () => {
+  it('is the first one not left yet', () => {
+    expect(nextStop(load())?.id).toBe('stop-1');
+
+    const left = load({
+      stops: [stop({ arrivedAt: '2026-11-29T08:10', departedAt: '2026-11-29T09:30' }), stop({ id: 'stop-2', seq: 2 })],
+    });
+    expect(nextStop(left)?.id).toBe('stop-2');
+  });
+
+  it('is nothing once the last one has been left', () => {
+    const done = load({
+      stops: [stop({ arrivedAt: '2026-11-29T08:10', departedAt: '2026-11-29T09:30' })],
+    });
+
+    expect(nextStop(done)).toBeNull();
+  });
+
+  it('goes in seq order whatever order the rows arrive in', () => {
+    const shuffled = load({ stops: [stop({ id: 'stop-2', seq: 2 }), stop({ id: 'stop-1', seq: 1 })] });
+    expect(nextStop(shuffled)?.id).toBe('stop-1');
+  });
+
+  it('says where in the run it is', () => {
+    const at = load();
+    expect(stopCaption(at, nextStop(at))).toBe('Stop 1 of 2 · Pickup');
+    expect(stopCaption(at, at.stops[1]!)).toBe('Stop 2 of 2 · Delivery');
+    expect(stopCaption(at, null)).toBe('Every stop done');
+  });
+});
+
+describe('the one big button', () => {
+  it('asks to arrive, then to leave, in the driver’s own words', () => {
+    expect(stopAction(stop())).toEqual({ kind: 'arrive', label: "I've arrived" });
+    expect(stopAction(stop({ arrivedAt: '2026-11-29T08:10' }))).toEqual({
+      kind: 'depart',
+      label: 'Loaded and leaving',
+    });
+    expect(
+      stopAction(stop({ type: 'delivery', arrivedAt: '2026-11-29T08:10' })).label,
+    ).toBe('Unloaded and leaving');
+  });
+
+  it('offers nothing once the stop is done', () => {
+    expect(
+      stopAction(stop({ arrivedAt: '2026-11-29T08:10', departedAt: '2026-11-29T09:30' })).kind,
+    ).toBe('none');
+    expect(stopAction(null).kind).toBe('none');
+  });
+});
+
+describe('a tap with no signal', () => {
+  const tap = factFor({
+    id: 'fact-1',
+    kind: 'arrived',
+    loadId: 'load-1',
+    stopId: 'stop-1',
+    at: '2026-11-29T08:12',
+  });
+
+  // Without this the screen does nothing until the signal returns, which is
+  // exactly when a driver taps it again.
+  it('shows on the screen before it has been sent', () => {
+    const after = withFact(load(), tap);
+
+    expect(after.stops[0]?.arrivedAt).toBe('2026-11-29T08:12');
+    expect(stopAction(nextStop(after)).kind).toBe('depart');
+  });
+
+  it('does not move a stamp that is already there', () => {
+    const already = load({ stops: [stop({ arrivedAt: '2026-11-29T07:00' }), stop({ id: 'stop-2', seq: 2 })] });
+
+    expect(withFact(already, tap).stops[0]?.arrivedAt).toBe('2026-11-29T07:00');
+  });
+
+  it('touches nothing on another load', () => {
+    const other = load({ id: 'load-2' });
+    expect(withFact(other, tap)).toEqual(other);
+  });
+
+  it('changes nothing else about the load, because nothing else is the driver’s', () => {
+    const before = load();
+    const after = withFact(before, tap);
+
+    expect(after.status).toBe(before.status);
+    expect(after.loadNumber).toBe(before.loadNumber);
+    expect(after.stops[1]).toEqual(before.stops[1]);
+  });
+
+  it('is sent oldest first', () => {
+    const second = factFor({
+      id: 'fact-2',
+      kind: 'departed',
+      loadId: 'load-1',
+      stopId: 'stop-1',
+      at: '2026-11-29T09:30',
+    });
+
+    expect(inOrder([second, tap]).map((item) => item.id)).toEqual(['fact-1', 'fact-2']);
+  });
+});
+
+describe('the sync badge', () => {
+  it('says nothing when there is nothing to say', () => {
+    expect(syncBadge({ online: true, outbox: [] })).toEqual({ offline: false, waiting: 0 });
+  });
+
+  it('counts what is waiting, offline or not', () => {
+    const item = factFor({
+      id: 'fact-1',
+      kind: 'arrived',
+      loadId: 'load-1',
+      stopId: 'stop-1',
+      at: '2026-11-29T08:12',
+    });
+
+    expect(syncBadge({ online: false, outbox: [item] })).toEqual({ offline: true, waiting: 1 });
+    expect(syncBadge({ online: true, outbox: [item] }).offline).toBe(false);
+  });
+
+  it('knows an item that will never go', () => {
+    const tried = { ...factFor({ id: 'f', kind: 'arrived', loadId: 'l', stopId: 's', at: 'x' }), attempts: 10 };
+
+    expect(stuck([tried])).toHaveLength(1);
+    expect(stuck([{ ...tried, attempts: 9 }])).toHaveLength(0);
+  });
+});
+
+describe('the appointment, in the dock’s own time', () => {
+  // 29 November 2026, 21:00 UTC — which is already the 29th in Memphis and in
+  // Atlanta, and the phone's own zone does not come into it.
+  const now = new Date('2026-11-29T21:00:00Z');
+
+  it('says today and tomorrow', () => {
+    expect(appointmentWords(stop(), now)).toBe('Today 08:00–10:00');
+    expect(
+      appointmentWords(stop({ apptStart: '2026-11-30T13:00', apptEnd: '2026-11-30T15:00' }), now),
+    ).toBe('Tomorrow 13:00–15:00');
+  });
+
+  it('names the day when it is further off', () => {
+    expect(
+      appointmentWords(stop({ apptStart: '2026-12-03T07:00', apptEnd: null }), now),
+    ).toContain('Dec 3');
+  });
+
+  it('says so when there is no appointment', () => {
+    expect(appointmentWords(stop({ apptStart: null }), now)).toBe('No appointment given');
+  });
+
+  it('gives one time when the document gave one', () => {
+    expect(appointmentWords(stop({ apptEnd: null }), now)).toBe('Today 08:00');
+  });
+});

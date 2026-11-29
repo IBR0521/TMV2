@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rulesForEvent, suggestionLabelFor } from '@/domain/automation';
 import { rulesListeningFor } from '../../worker/rules';
 import { complianceExpiringRule } from '../../worker/rules/compliance-expiring';
-import type { WorkerEvent } from '../../worker/rules/types';
+import { cardsIn, type WorkerEvent } from '../../worker/rules/types';
 import { candidatesFor } from '../../worker/tasks/check-compliance-expiry';
 
 /**
@@ -93,7 +93,7 @@ describe('the daily expiry check', () => {
 
 describe('the card it produces', () => {
   it('names the driver, the document and how long is left', () => {
-    const [action] = complianceExpiringRule.handle(
+    const [action] = cardsIn(complianceExpiringRule.handle(
       event({
         documentId: 'doc-1',
         kind: 'cdl',
@@ -103,7 +103,7 @@ describe('the card it produces', () => {
         subjectKind: 'driver',
         subjectName: 'Luis Ortega',
       }),
-    );
+    ));
 
     expect(action?.title).toBe('Luis Ortega: CDL — 5 days left');
     expect(action?.detail).toContain('Expires 2026-12-01');
@@ -112,7 +112,7 @@ describe('the card it produces', () => {
   });
 
   it('says a unit is a unit, and points at the unit page', () => {
-    const [action] = complianceExpiringRule.handle(
+    const [action] = cardsIn(complianceExpiringRule.handle(
       event({
         documentId: 'doc-2',
         kind: 'registration',
@@ -122,7 +122,7 @@ describe('the card it produces', () => {
         subjectKind: 'truck',
         subjectName: 'Unit 117',
       }),
-    );
+    ));
 
     expect(action?.title).toBe('Unit 117: Registration — 12 days left');
     expect(action?.detail).toContain('the unit page');
@@ -130,7 +130,7 @@ describe('the card it produces', () => {
   });
 
   it('says so plainly when the document has already expired', () => {
-    const [action] = complianceExpiringRule.handle(
+    const [action] = cardsIn(complianceExpiringRule.handle(
       event({
         documentId: 'doc-3',
         kind: 'medical',
@@ -140,7 +140,7 @@ describe('the card it produces', () => {
         subjectKind: 'driver',
         subjectName: 'Dee Baker',
       }),
-    );
+    ));
 
     expect(action?.title).toBe('Dee Baker: Medical card — expired 3 days ago');
     expect(action?.detail).toContain('Expired 2026-11-23');
@@ -148,13 +148,13 @@ describe('the card it produces', () => {
   });
 
   it('produces one card, not several', () => {
-    expect(complianceExpiringRule.handle(event({ documentId: 'doc-1' }))).toHaveLength(1);
+    expect(cardsIn(complianceExpiringRule.handle(event({ documentId: 'doc-1' })))).toHaveLength(1);
   });
 
   // A card nobody can act on would be worse than no card: accepting it is how
   // the office says "dealt with".
   it('can be accepted', () => {
-    const [action] = complianceExpiringRule.handle(event({ documentId: 'doc-1' }));
+    const [action] = cardsIn(complianceExpiringRule.handle(event({ documentId: 'doc-1' })));
     expect(action?.actionName).toBe('acknowledge');
   });
 });

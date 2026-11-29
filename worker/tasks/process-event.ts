@@ -5,7 +5,8 @@ import { documentReadingFor } from '../facts/document-reading';
 import { driverCandidatesFor } from '../facts/driver-candidates';
 import { stopDwellFor } from '../facts/stop-dwell';
 import { rulesListeningFor } from '../rules';
-import type { Rule, RuleAction, RuleFacts, WorkerEvent } from '../rules/types';
+import { AUTO_HANDLERS } from '../actions';
+import type { AutoAction, Rule, RuleFacts, SuggestAction, WorkerEvent } from '../rules/types';
 
 /**
  * One event, every rule that listens for it.
@@ -30,7 +31,7 @@ async function modeFor(companyId: string, ruleKey: string): Promise<AutomationMo
   return data.mode;
 }
 
-async function applySuggestion(event: WorkerEvent, action: RuleAction): Promise<void> {
+async function applySuggestion(event: WorkerEvent, action: SuggestAction): Promise<void> {
   const { error } = await serviceDb()
     .from('suggestions')
     .upsert(
@@ -54,6 +55,61 @@ async function applySuggestion(event: WorkerEvent, action: RuleAction): Promise<
     );
 
   if (error) throw new Error(`suggestions upsert: ${error.message}`);
+}
+
+/** The same thing offered rather than done, for a carrier on "suggest". */
+function cardFrom(event: WorkerEvent, action: AutoAction): SuggestAction {
+  const card = action.asCard!;
+  return {
+    kind: 'suggest',
+    type: event.type,
+    title: card.title,
+    detail: card.detail,
+    dedupeKey: card.dedupeKey,
+    subjectType: action.subjectType,
+    subjectId: action.subjectId,
+    actionName: card.actionName,
+    actionParams: card.actionParams ?? action.actionParams,
+  };
+}
+
+/**
+ * Doing it, and writing down that we did.
+ *
+ * CLAUDE.md rule 4: an auto action writes audit_log with actor "automation"
+ * and stores what is needed to undo it. Nothing is written when nothing
+ * happened — a handler that refuses because the office got there first has
+ * changed no records, and an audit entry saying otherwise would be a lie in
+ * the one place that is supposed to be reliable.
+ */
+async function applyAuto(event: WorkerEvent, action: AutoAction): Promise<void> {
+  const handler = AUTO_HANDLERS[action.actionName];
+  if (handler === undefined) {
+    throw new Error(`no auto handler named ${action.actionName}`);
+  }
+
+  const outcome = await handler(
+    event.companyId,
+    (action.actionParams ?? {}) as Record<string, unknown>,
+  );
+
+  if (!outcome.done) return;
+
+  const { error } = await serviceDb()
+    .from('audit_log')
+    .insert({
+      company_id: event.companyId,
+      actor_type: 'automation',
+      actor_id: null,
+      action: action.audit,
+      subject_type: action.subjectType ?? event.subjectType,
+      subject_id: action.subjectId ?? event.subjectId,
+      before: { event: event.type },
+      after: outcome.detail ?? null,
+      undo: action.undo,
+    });
+
+  if (error) throw new Error(`audit_log: ${error.message}`);
 }
 
 /**
@@ -111,10 +167,20 @@ export const processEvent: Task = async (rawPayload, helpers) => {
     if (mode === 'off') continue;
 
     for (const action of rule.handle(event, await factsFor(rule, event))) {
-      if (mode === 'suggest' && action.kind === 'suggest') {
+      // A rule with nothing automatic to offer — detention, where the figure
+      // depends on a contract TruckMates does not hold — can only ever be a
+      // card, so a carrier who set that rule to "auto" still gets the card
+      // rather than silence.
+      if (action.kind === 'suggest') {
         await applySuggestion(event, action);
+        continue;
       }
-      // Auto actions arrive in phase 3, with audit_log and an undo payload.
+
+      if (mode === 'auto') {
+        await applyAuto(event, action);
+      } else if (action.asCard !== undefined) {
+        await applySuggestion(event, cardFrom(event, action));
+      }
     }
   }
 

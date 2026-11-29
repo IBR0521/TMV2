@@ -18,10 +18,35 @@ export type WorkerEvent = {
 };
 
 /**
- * What a rule asks for. Phase 1 only needs a card on Today; the "auto" variant
- * joins this union in phase 3, when there are real actions to take.
+ * What a rule wants done.
+ *
+ * A rule says what should happen; the company's mode for that rule says how.
+ * An auto action carries the card it becomes when a carrier has set the rule
+ * to "suggest" instead, so one rule function serves both modes and there is
+ * only ever one place that decides what the right thing to do is.
  */
-export type RuleAction = {
+export type AutoAction = {
+  kind: 'auto';
+  /** The handler in worker/actions. */
+  actionName: string;
+  actionParams: Json;
+  /** What goes in audit_log.action. */
+  audit: string;
+  subjectType?: string;
+  subjectId?: string | null;
+  /** What is needed to put it back (CLAUDE.md rule 4). */
+  undo: Json;
+  /** The same thing offered rather than done, for a carrier on "suggest". */
+  asCard?: {
+    title: string;
+    detail?: string;
+    dedupeKey: string;
+    actionName: string;
+    actionParams?: Json;
+  };
+};
+
+export type SuggestAction = {
   kind: 'suggest';
   /** Suggestion type, usually the event type. */
   type: string;
@@ -35,6 +60,8 @@ export type RuleAction = {
   actionName?: string;
   actionParams?: Json;
 };
+
+export type RuleAction = SuggestAction | AutoAction;
 
 /**
  * Facts a rule cannot look up for itself.
@@ -59,3 +86,14 @@ export type Rule = {
   needs?: 'driver_candidates' | 'stop_dwell' | 'document_reading';
   handle: (event: WorkerEvent, facts?: RuleFacts) => RuleAction[];
 };
+
+/**
+ * The cards among a rule's actions.
+ *
+ * A rule may ask for a card, for something to be done, or both, so reading
+ * "the first action" is no longer the same as reading "the card". This narrows
+ * it in one place instead of at every call site.
+ */
+export function cardsIn(actions: readonly RuleAction[]): SuggestAction[] {
+  return actions.filter((action): action is SuggestAction => action.kind === 'suggest');
+}

@@ -14,6 +14,10 @@ export type StopDwell = {
   loadNumber: string | null;
   facilityName: string | null;
   freeMinutes: number;
+  /** Where the load had got to when the departure arrived. */
+  loadStatus: string | null;
+  /** True when this is the earliest pickup on the load: the trip starting. */
+  isFirstPickup: boolean;
 };
 
 export async function stopDwellFor(companyId: string, stopId: string): Promise<StopDwell> {
@@ -21,14 +25,22 @@ export async function stopDwellFor(companyId: string, stopId: string): Promise<S
 
   const { data: stop, error } = await db
     .from('load_stops')
-    .select('load_id, facility_id, arrived_at, departed_at')
+    .select('load_id, facility_id, arrived_at, departed_at, seq, type')
     .eq('company_id', companyId)
     .eq('id', stopId)
     .maybeSingle();
 
   if (error) throw new Error(`stop: ${error.message}`);
   if (stop === null) {
-    return { dwell: null, loadId: null, loadNumber: null, facilityName: null, freeMinutes: 0 };
+    return {
+      dwell: null,
+      loadId: null,
+      loadNumber: null,
+      facilityName: null,
+      freeMinutes: 0,
+      loadStatus: null,
+      isFirstPickup: false,
+    };
   }
 
   const [facility, load] = await Promise.all([
@@ -42,7 +54,7 @@ export async function stopDwellFor(companyId: string, stopId: string): Promise<S
           .maybeSingle(),
     db
       .from('loads')
-      .select('load_number')
+      .select('load_number, status')
       .eq('company_id', companyId)
       .eq('id', stop.load_id)
       .maybeSingle(),
@@ -50,6 +62,21 @@ export async function stopDwellFor(companyId: string, stopId: string): Promise<S
 
   if (facility.error) throw new Error(`facility: ${facility.error.message}`);
   if (load.error) throw new Error(`load: ${load.error.message}`);
+
+  // The trip starts when the truck leaves the first place it loads at. A load
+  // with two pickups is not in transit after the second one — it already was.
+  const { data: pickups, error: pickupsError } = await db
+    .from('load_stops')
+    .select('seq')
+    .eq('company_id', companyId)
+    .eq('load_id', stop.load_id)
+    .eq('type', 'pickup')
+    .order('seq', { ascending: true })
+    .limit(1);
+
+  if (pickupsError) throw new Error(`pickups: ${pickupsError.message}`);
+
+  const firstPickupSeq = pickups?.[0]?.seq ?? null;
 
   // A stop with no facility has no free time on record. Charging from the
   // first minute would be a guess about somebody else's dock, so it is
@@ -66,5 +93,7 @@ export async function stopDwellFor(companyId: string, stopId: string): Promise<S
     loadNumber: load.data?.load_number ?? null,
     facilityName: facility.data?.name ?? null,
     freeMinutes,
+    loadStatus: load.data?.status ?? null,
+    isFirstPickup: stop.type === 'pickup' && firstPickupSeq !== null && stop.seq === firstPickupSeq,
   };
 }

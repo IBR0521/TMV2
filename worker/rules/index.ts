@@ -2,6 +2,7 @@ import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
 import { documentUploadedRule } from './document-uploaded';
 import { loadBookedRule } from './load-booked';
+import { stopDepartedInTransitRule } from './stop-departed-in-transit';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
 import type { Rule } from './types';
@@ -15,6 +16,7 @@ const RULES: readonly Rule[] = [
   complianceExpiringRule,
   loadBookedRule,
   stopDepartedRule,
+  stopDepartedInTransitRule,
   documentUploadedRule,
 ];
 

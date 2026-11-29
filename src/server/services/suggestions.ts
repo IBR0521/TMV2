@@ -2,7 +2,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
-import { assign, saveCharge } from './loads';
+import { assign, moveLoad, saveCharge } from './loads';
 
 /**
  * The Today inbox. The worker writes these rows; the office resolves them.
@@ -48,6 +48,18 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
     }
 
     await assign(ctx, loadId, driverId, truckId, null);
+  },
+
+  /**
+   * The in-transit card, for a carrier who set that rule to suggest rather
+   * than auto. It runs the same service the automatic move runs, through the
+   * clicking user's ctx, so the state machine and RLS both still apply.
+   */
+  move_load_in_transit: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) throw new ActionError('That suggestion is missing the load.');
+
+    await moveLoad(ctx, loadId, 'in_transit');
   },
 
   /**

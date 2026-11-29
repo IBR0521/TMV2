@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { config as loadEnv } from 'dotenv';
 import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
+import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
 import { geocodeFacilities } from './tasks/geocode-facilities';
 import { processEvent } from './tasks/process-event';
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
       sweep_events: sweepEvents,
       check_compliance_expiry: checkComplianceExpiry,
       geocode_facilities: geocodeFacilities,
+      apply_driver_facts: applyDriverFacts,
     },
     // Scheduled tasks replace cron (CLAUDE.md, rule 4). The expiry check runs
     // at 11:00 UTC: before the working day starts anywhere in the US, so a
@@ -40,6 +42,9 @@ async function main(): Promise<void> {
       // The trigger queues this the moment a facility is saved; the schedule
       // is for rows saved while the worker was down.
       '*/15 * * * * geocode_facilities',
+      // Facts a phone sent while the worker was down. The insert queues this
+      // too, so in normal running it has nothing to do.
+      '*/5 * * * * apply_driver_facts',
     ].join('\n'),
   });
 
@@ -62,6 +67,7 @@ async function main(): Promise<void> {
             'sweep_events',
             'check_compliance_expiry',
             'geocode_facilities',
+            'apply_driver_facts',
           ],
         }),
       );

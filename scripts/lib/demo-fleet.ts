@@ -53,6 +53,24 @@ type PaperSeed = {
   note?: string;
 };
 
+export type PaySeed = {
+  driver: string;
+  basis: 'per_mile' | 'percent' | 'flat' | 'hourly';
+  /** Cents a mile, a load or an hour. */
+  rateCents?: number;
+  /** Basis points, for a percentage driver. */
+  percentBp?: number;
+  minimumCents?: number;
+  deductions?: Array<{
+    kind: 'insurance' | 'lease' | 'escrow' | 'other';
+    description: string;
+    amountCents: number;
+    frequency?: 'weekly' | 'monthly';
+  }>;
+  /** Money handed over mid-week, waiting to come off a settlement. */
+  advanceCents?: number;
+};
+
 export type FleetSeed = {
   drivers: DriverSeed[];
   trucks: TruckSeed[];
@@ -62,6 +80,7 @@ export type FleetSeed = {
   paperwork: PaperSeed[];
   /** Email of the demo driver login to tie to a driver row, by name. */
   driverLogin?: { email: string; driverName: string };
+  pay?: PaySeed[];
 };
 
 function date(inDays: number): string {
@@ -173,6 +192,41 @@ export const ALPHA_FLEET: FleetSeed = {
     { subject: 'trailer', of: 'R220', kind: 'inspection', inDays: 150 },
   ],
   driverLogin: { email: 'driver@alpha.test', driverName: 'Dee Baker' },
+  // Phase 6: how each one is paid. One of every basis, because the whole
+  // point of the Settlements screen is that four drivers on four deals come
+  // out right on the same Monday.
+  pay: [
+    {
+      driver: 'Luis Ortega',
+      basis: 'per_mile',
+      rateCents: 62,
+      deductions: [
+        { kind: 'insurance', description: 'Occupational accident', amountCents: 4_500 },
+      ],
+    },
+    {
+      driver: 'Dee Baker',
+      basis: 'per_mile',
+      rateCents: 58,
+      minimumCents: 90_000,
+      deductions: [
+        { kind: 'insurance', description: 'Occupational accident', amountCents: 4_500 },
+      ],
+      advanceCents: 30_000,
+    },
+    {
+      driver: 'Ray Kim',
+      basis: 'percent',
+      percentBp: 2_800,
+      deductions: [
+        { kind: 'lease', description: 'Truck lease', amountCents: 160_000, frequency: 'monthly' },
+        { kind: 'escrow', description: 'Maintenance escrow', amountCents: 10_000 },
+      ],
+    },
+    { driver: 'Ana Reyes', basis: 'flat', rateCents: 35_000 },
+    { driver: 'Marcus Hill', basis: 'hourly', rateCents: 2_400 },
+    { driver: 'Tom Walsh', basis: 'per_mile', rateCents: 60 },
+  ],
 };
 
 /** Beta stays small: it exists so isolation is obvious, not to be looked at. */
@@ -364,6 +418,52 @@ export async function seedFleet(
         .eq('company_id', companyId)
         .eq('user_id', profile.data.id);
       if (linked.error) throw new Error(`driver login: ${linked.error.message}`);
+    }
+  }
+
+  // Phase 6: how each driver is paid, what comes off, and one advance
+  // waiting to be taken back.
+  for (const pay of seed.pay ?? []) {
+    const driverId = driverIdByName.get(pay.driver);
+    if (driverId === undefined) continue;
+
+    const profile = await c.admin.from('pay_profiles').insert({
+      company_id: companyId,
+      driver_id: driverId,
+      basis: pay.basis,
+      rate_cents: pay.rateCents ?? 0,
+      percent_bp: pay.percentBp ?? 0,
+      minimum_cents: pay.minimumCents ?? null,
+      // Long enough ago to cover every demo load.
+      effective_from: '2026-01-01',
+    });
+    if (profile.error) throw new Error(`pay profile for ${pay.driver}: ${profile.error.message}`);
+
+    for (const deduction of pay.deductions ?? []) {
+      const written = await c.admin.from('recurring_deductions').insert({
+        company_id: companyId,
+        driver_id: driverId,
+        kind: deduction.kind,
+        description: deduction.description,
+        amount_cents: deduction.amountCents,
+        frequency: deduction.frequency ?? 'weekly',
+        starts_on: '2026-01-01',
+      });
+      if (written.error) throw new Error(`deduction for ${pay.driver}: ${written.error.message}`);
+    }
+
+    if (pay.advanceCents !== undefined) {
+      const paidOn = new Date();
+      paidOn.setUTCDate(paidOn.getUTCDate() - 9);
+
+      const advance = await c.admin.from('driver_advances').insert({
+        company_id: companyId,
+        driver_id: driverId,
+        paid_on: paidOn.toISOString().slice(0, 10),
+        amount_cents: pay.advanceCents,
+        note: 'Fuel, asked for on the road',
+      });
+      if (advance.error) throw new Error(`advance for ${pay.driver}: ${advance.error.message}`);
     }
   }
 

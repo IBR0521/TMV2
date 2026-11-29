@@ -35,18 +35,20 @@ describe('the rule catalogue', () => {
     expect(rulesListeningFor('test.ping')).toHaveLength(1);
     expect(rulesListeningFor('load.booked')).toHaveLength(1);
     expect(rulesListeningFor('invoice.overdue')).toHaveLength(1);
-    // An event nothing listens for yet returns nothing, rather than guessing:
-    // week.closed is phase 6.
-    expect(rulesListeningFor('week.closed')).toHaveLength(0);
+    expect(rulesListeningFor('week.closed')).toHaveLength(1);
+    // An event nothing listens for yet returns nothing rather than guessing:
+    // quarter.closed is phase 7.
+    expect(rulesListeningFor('quarter.closed')).toHaveLength(0);
   });
 
   it('labels a card with words, not an event type', () => {
     expect(suggestionLabelFor('test.ping')).toBe('Test event');
     expect(suggestionLabelFor('load.delivered')).toBe('Invoicing');
+    expect(suggestionLabelFor('week.closed')).toBe('Weekly pay');
 
     // An event no rule listens for yet shows as itself rather than as
-    // nothing: week.closed is phase 6.
-    expect(suggestionLabelFor('week.closed')).toBe('week.closed');
+    // nothing: quarter.closed is phase 7.
+    expect(suggestionLabelFor('quarter.closed')).toBe('quarter.closed');
   });
 });
 

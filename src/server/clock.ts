@@ -23,3 +23,24 @@ export function todayInZone(timezone: string): string {
     return new Date().toISOString().slice(0, 10);
   }
 }
+
+/**
+ * The calendar day an instant falls on, in a given zone.
+ *
+ * A load delivered at 8pm in Los Angeles on Sunday belongs to that week, not
+ * to Monday's, however UTC writes it down. Settlement periods are dates in
+ * the carrier's own zone, so every timestamp compared against one goes
+ * through here first.
+ */
+export function localDateOf(instant: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(instant));
+  } catch {
+    return instant.slice(0, 10);
+  }
+}

@@ -4,6 +4,7 @@ import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
 import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
+import { closeTheWeek } from './tasks/close-the-week';
 import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
 import { geocodeFacilities } from './tasks/geocode-facilities';
 import { processEvent } from './tasks/process-event';
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
       geocode_facilities: geocodeFacilities,
       apply_driver_facts: applyDriverFacts,
       check_overdue_invoices: checkOverdueInvoices,
+      close_the_week: closeTheWeek,
     },
     // Scheduled tasks replace cron (CLAUDE.md, rule 4). The expiry check runs
     // at 11:00 UTC: before the working day starts anywhere in the US, so a
@@ -49,6 +51,10 @@ async function main(): Promise<void> {
       // Facts a phone sent while the worker was down. The insert queues this
       // too, so in normal running it has nothing to do.
       '*/5 * * * * apply_driver_facts',
+      // Every hour, because every carrier closes their week on their own
+      // clock: the job works out whose week has just ended and builds only
+      // those. It builds nothing twice.
+      '20 * * * * close_the_week',
     ].join('\n'),
   });
 

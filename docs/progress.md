@@ -1,5 +1,114 @@
 # Progress
 
+## Phase 6a — Settlements: the money is right
+
+**Status: built and proven on localhost.** A week closes and every driver's
+pay drafts itself from the loads they delivered, their own pay deal, what
+comes off and what they were handed mid-week. The office looks at the ones
+that need a decision and approves the rest. An approved settlement cannot be
+changed by anybody, including the app.
+
+The owner approved splitting phase 6 into 6a (the money is right) and 6b (the
+driver sees it) on 30 November 2026.
+
+### What is there
+
+1. **Five tables**: pay_profiles (versioned by effective dates, with a trigger
+   that refuses two covering the same day), recurring_deductions,
+   driver_advances, settlements and settlement_lines.
+2. **src/domain/pay.ts**, carried over from v1's settlement-pay-rules.ts: per
+   mile, percentage, flat per load and hourly; company drivers and
+   owner-operators; the minimum pay guarantee; a negative owner-operator
+   balance carried forward. Thirty-five hand-calculated figures in the tests,
+   worked out on paper before they were typed.
+3. **A load is paid by the profile in force on the day it was delivered.** A
+   carrier who gives a raise on Thursday has not promised to repay Monday's
+   load at the new rate — and the settlement says out loud when a week was
+   worked out two different ways.
+4. **The weekly job** runs every hour and builds only the carriers whose week
+   has just closed on their own clock, so one in Los Angeles and one in New
+   York each get their Monday without the job knowing anything about either.
+   It builds nothing twice: the database has a unique key on (company, driver,
+   period), and a load already paid on another settlement is never paid again.
+5. **The Monday card**: "3 settlements are ready for Nov 16 – Nov 22. $1,795.94
+   in all. 1 needs a look. Nothing is paid until you approve it." It leads to
+   the screen rather than doing anything — approving eight people's pay is not
+   a click on Today.
+6. **Settlements and the Settlement page** (screens.md rows 10 and 11), with
+   the ones that need a look sorted to the top, "Approve all" taking only the
+   ones nobody has to read, and a statement that reads down in signed lines so
+   anybody can add the column up and get the net.
+7. **Approval locks it at the database.** Not in a service — a service can be
+   bypassed by the next person who writes a query. A trigger refuses to change
+   an approved settlement, refuses to add, change or remove a line on one, and
+   refuses to delete one at all; the test does it with the office's own client
+   and watches it fail.
+8. **Who may approve is the carrier's setting**: the owner always, accounting
+   only if they say so. A dispatcher never.
+
+### What v1's pay rules actually said, and the two fixes
+
+- **Four bases, and v1's "hybrid" is gone.** Per mile plus a percentage at the
+  same time is a deal nobody at this fleet size runs, and a driver who cannot
+  say in one sentence how they are paid will not trust the statement.
+- **A percentage driver was being paid twice for a lumper.** v1 took its
+  percentage of the whole load value with the lumper in it, then reimbursed
+  the lumper as well. Here a charge the driver is paid back for is left out of
+  the percentage, and there is a test named after it.
+- **Floating-point dollars again**, rounded at every step. Integer cents here.
+- **The minimum pay guarantee was worth keeping**: a thin week is topped up to
+  what the driver was promised, as its own line, so nobody has to work out why
+  the figure is not the miles.
+
+### Three decisions, stated rather than asked
+
+The plan put three questions to the owner and the answer was "approved", so
+these are the defaults and each is one line to change:
+
+- **Hourly drivers' hours are typed on the settlement.** There is no timeclock
+  in TruckMates and stop times are not one.
+- **A percentage is of everything billed**, less anything reimbursed to the
+  driver. `companies.pay_percent_base` switches it to the linehaul alone.
+- **Per-mile pay covers loaded and empty miles.** The deadhead to a pickup is
+  the carrier's choice, not the driver's.
+
+### What this phase found
+
+- **The seed never stamped delivered_at.** Every demo load said "delivered"
+  with no day attached, because the demo inserts rows straight into the
+  database and the state machine that stamps those columns never ran. Pay is
+  worked out by the day a load was delivered, so this would have paid nobody.
+  The seed stamps it now, and the demo carries a real closed week: three
+  drivers on three different deals, one of them with a POD that never arrived.
+
+### What has actually been proven on localhost
+
+A week built from the demo data, every figure checked by hand first:
+
+- Luis Ortega, 62¢ a mile: 612 loaded and 85 empty miles = **$432.14**, less
+  $45 of insurance → **$387.14**.
+- Ray Kim, 28% of what was billed: 28% of $2,960 = **$828.80**, plus the $125
+  lumper he paid at the dock handed straight back, less $100 of escrow →
+  **$853.80**. His monthly truck lease did not come off, because the week does
+  not contain the first of the month.
+- Dee Baker, whose load has no POD: it is held out and the settlement says so.
+  Her $900 guarantee tops the week up, less $45 insurance and the $300 she was
+  advanced on the road → **$555.00**. Clicking "Pay it anyway" paid the load at
+  454 miles × 58¢ = $263.32, shrank the top-up to $636.68, left the net exactly
+  where it was and cleared the exception.
+- "Approve all" offered two of the three, not all three.
+- An approved settlement then refused a direct update, a new line, a changed
+  line, a deleted line and a delete — through the office's own database client.
+
+### What 6a does not do
+
+- **No pay statement PDF, and the driver cannot see any of this yet.** My pay
+  still says settlements are not here. That, the push notification and
+  "Question this" are 6b.
+- **No CSV export for the bank**, and no pay profile editor on the Driver page.
+  Both are 6b; profiles are seeded and set up in the database until then.
+- **No per diem.** v1 had it; the phase brief does not ask for it.
+
 ## Phase 5b — Sending, the packet and factoring
 
 **Status: built and proven on localhost.** An invoice leaves the building as a

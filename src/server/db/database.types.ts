@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"default_payment_terms_days": number,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"invoice_requires": (string)[],"mc_number": string | null,"name": string,"tax_enabled": boolean,"tax_inclusive": boolean,"tax_name": string,"tax_rate_bp": number,"timezone": string,"updated_at": string
+                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"default_payment_terms_days": number,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"invoice_requires": (string)[],"mc_number": string | null,"name": string,"pay_percent_base": string,"settlement_approvers": string,"tax_enabled": boolean,"tax_inclusive": boolean,"tax_name": string,"tax_rate_bp": number,"timezone": string,"updated_at": string,"week_closes_at_hour": number,"week_ends_on": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name": string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name": string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number
                   }
                   Update: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string
+                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name"?: string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number
                   }
                   Relationships: [
                     
@@ -281,6 +281,38 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "users"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"driver_advances": {
+                  Row: {
+                    "amount_cents": number,"company_id": string,"created_at": string,"created_by": string | null,"driver_id": string,"id": string,"note": string | null,"paid_on": string,"settlement_id": string | null,"updated_at": string,"void_reason": string | null,"voided_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"company_id": string,"created_at"?: string,"created_by"?: string | null,"driver_id": string,"id"?: string,"note"?: string | null,"paid_on"?: string,"settlement_id"?: string | null,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                  }
+                  Update: {
+                    "amount_cents"?: number,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"driver_id"?: string,"id"?: string,"note"?: string | null,"paid_on"?: string,"settlement_id"?: string | null,"updated_at"?: string,"void_reason"?: string | null,"voided_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_advances_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_advances_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_advances_driver_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
     }
                   ]
                 },"driver_facts": {
@@ -805,6 +837,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"pay_profiles": {
+                  Row: {
+                    "basis": Database["public"]['Enums']["pay_basis"],"company_id": string,"created_at": string,"driver_id": string,"effective_from": string,"effective_to": string | null,"id": string,"minimum_cents": number | null,"notes": string | null,"percent_bp": number,"rate_cents": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basis": Database["public"]['Enums']["pay_basis"],"company_id": string,"created_at"?: string,"driver_id": string,"effective_from": string,"effective_to"?: string | null,"id"?: string,"minimum_cents"?: number | null,"notes"?: string | null,"percent_bp"?: number,"rate_cents"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "basis"?: Database["public"]['Enums']["pay_basis"],"company_id"?: string,"created_at"?: string,"driver_id"?: string,"effective_from"?: string,"effective_to"?: string | null,"id"?: string,"minimum_cents"?: number | null,"notes"?: string | null,"percent_bp"?: number,"rate_cents"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pay_profiles_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pay_profiles_driver_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"payment_allocations": {
                   Row: {
                     "amount_cents": number,"company_id": string,"created_at": string,"id": string,"invoice_id": string,"payment_id": string
@@ -886,6 +944,108 @@ isOneToOne: false
       columns: ["company_id"]
 isOneToOne: false
       referencedRelation: "companies"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recurring_deductions": {
+                  Row: {
+                    "amount_cents": number,"company_id": string,"created_at": string,"description": string | null,"driver_id": string,"ends_on": string | null,"frequency": Database["public"]['Enums']["deduction_frequency"],"id": string,"kind": string,"starts_on": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"company_id": string,"created_at"?: string,"description"?: string | null,"driver_id": string,"ends_on"?: string | null,"frequency"?: Database["public"]['Enums']["deduction_frequency"],"id"?: string,"kind": string,"starts_on"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"company_id"?: string,"created_at"?: string,"description"?: string | null,"driver_id"?: string,"ends_on"?: string | null,"frequency"?: Database["public"]['Enums']["deduction_frequency"],"id"?: string,"kind"?: string,"starts_on"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recurring_deductions_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recurring_deductions_driver_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"settlement_lines": {
+                  Row: {
+                    "amount_cents": number,"company_id": string,"created_at": string,"created_by": string | null,"description": string,"id": string,"kind": Database["public"]['Enums']["settlement_line_kind"],"load_id": string | null,"seq": number,"settlement_id": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_cents": number,"company_id": string,"created_at"?: string,"created_by"?: string | null,"description": string,"id"?: string,"kind": Database["public"]['Enums']["settlement_line_kind"],"load_id"?: string | null,"seq"?: number,"settlement_id": string,"source"?: string
+                  }
+                  Update: {
+                    "amount_cents"?: number,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"description"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["settlement_line_kind"],"load_id"?: string | null,"seq"?: number,"settlement_id"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "settlement_lines_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlement_lines_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlement_lines_load_fkey"
+      columns: ["company_id","load_id"]
+isOneToOne: false
+      referencedRelation: "loads"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "settlement_lines_settlement_fkey"
+      columns: ["company_id","settlement_id"]
+isOneToOne: false
+      referencedRelation: "settlements"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"settlements": {
+                  Row: {
+                    "approved_at": string | null,"approved_by": string | null,"carried_in_cents": number,"carried_out_cents": number,"company_id": string,"created_at": string,"deductions_cents": number,"driver_id": string,"exceptions": NonNullable<Json>,"gross_cents": number,"hours_worked": number,"id": string,"net_cents": number,"paid_at": string | null,"paid_by": string | null,"paid_reference": string | null,"period_end": string,"period_start": string,"settlement_number": string,"statement_path": string | null,"status": Database["public"]['Enums']["settlement_status"],"updated_at": string,"void_reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"carried_in_cents"?: number,"carried_out_cents"?: number,"company_id": string,"created_at"?: string,"deductions_cents"?: number,"driver_id": string,"exceptions"?: NonNullable<Json>,"gross_cents"?: number,"hours_worked"?: number,"id"?: string,"net_cents"?: number,"paid_at"?: string | null,"paid_by"?: string | null,"paid_reference"?: string | null,"period_end": string,"period_start": string,"settlement_number": string,"statement_path"?: string | null,"status"?: Database["public"]['Enums']["settlement_status"],"updated_at"?: string,"void_reason"?: string | null
+                  }
+                  Update: {
+                    "approved_at"?: string | null,"approved_by"?: string | null,"carried_in_cents"?: number,"carried_out_cents"?: number,"company_id"?: string,"created_at"?: string,"deductions_cents"?: number,"driver_id"?: string,"exceptions"?: NonNullable<Json>,"gross_cents"?: number,"hours_worked"?: number,"id"?: string,"net_cents"?: number,"paid_at"?: string | null,"paid_by"?: string | null,"paid_reference"?: string | null,"period_end"?: string,"period_start"?: string,"settlement_number"?: string,"statement_path"?: string | null,"status"?: Database["public"]['Enums']["settlement_status"],"updated_at"?: string,"void_reason"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "settlements_approved_by_fkey"
+      columns: ["approved_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlements_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlements_driver_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "settlements_paid_by_fkey"
+      columns: ["paid_by"]
+isOneToOne: false
+      referencedRelation: "users"
       referencedColumns: ["id"]
     }
                   ]
@@ -1016,6 +1176,9 @@ isOneToOne: false
 "create_invoice_for_load":
 { Args: { "p_load_id": string }; Returns: string
                            },
+"request_week_build":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "tm_accept_invitation":
 { Args: { "p_token": string }; Returns: string
                            },
@@ -1033,6 +1196,9 @@ isOneToOne: false
 "tm_create_company_with_owner":
 { Args: { "p_dot_number": string,"p_mc_number": string,"p_name": string,"p_timezone": string }; Returns: string
                            },
+"tm_next_settlement_number":
+{ Args: { "p_company_id": string }; Returns: string
+                           },
 "tm_record_ai_cost":
 { Args: { "p_company_id": string,"p_cost_micros": number,"p_month": string }; Returns: undefined
                            },
@@ -1046,7 +1212,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","factoring_status": "submitted"|"advanced"|"reserve_released"|"rejected"|"charged_back","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
+            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","deduction_frequency": "weekly"|"monthly","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","factoring_status": "submitted"|"advanced"|"reserve_released"|"rejected"|"charged_back","geocode_status": "pending"|"found"|"not_found"|"manual","import_kind": "trucks"|"drivers"|"customers","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","pay_basis": "per_mile"|"percent"|"flat"|"hourly","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","settlement_line_kind": "earning"|"deduction"|"reimbursement"|"advance"|"adjustment","settlement_status": "draft"|"approved"|"paid"|"void","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1162,7 +1328,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"factoring_status": ["submitted", "advanced", "reserve_released", "rejected", "charged_back"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
+            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"deduction_frequency": ["weekly", "monthly"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"factoring_status": ["submitted", "advanced", "reserve_released", "rejected", "charged_back"],"geocode_status": ["pending", "found", "not_found", "manual"],"import_kind": ["trucks", "drivers", "customers"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"pay_basis": ["per_mile", "percent", "flat", "hourly"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"settlement_line_kind": ["earning", "deduction", "reimbursement", "advance", "adjustment"],"settlement_status": ["draft", "approved", "paid", "void"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
           }
         }
 } as const

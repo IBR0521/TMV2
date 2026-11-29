@@ -241,7 +241,55 @@ async function fillEveryTenantTable(
     .single();
   if (payment.error) throw new Error(`payment: ${payment.error.message}`);
 
+  // Phase 6a. A pay profile, a deduction, an advance, and one settlement with
+  // a line on it: the sweep needs a row in every table.
+  const settlement = await admin
+    .from('settlements')
+    .insert({
+      company_id: companyId,
+      settlement_number: 'FIXTURE-S1',
+      driver_id: driver.data.id,
+      period_start: '2026-11-23',
+      period_end: '2026-11-29',
+      gross_cents: 120_000,
+      deductions_cents: 20_000,
+      net_cents: 100_000,
+    })
+    .select('id')
+    .single();
+  if (settlement.error) throw new Error(`settlement: ${settlement.error.message}`);
+
   const rows = await Promise.all([
+    admin.from('pay_profiles').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      basis: 'per_mile',
+      rate_cents: 60,
+      effective_from: '2026-01-01',
+    }),
+    admin.from('recurring_deductions').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      kind: 'insurance',
+      description: 'Occupational accident',
+      amount_cents: 4_500,
+      starts_on: '2026-01-01',
+    }),
+    admin.from('driver_advances').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      paid_on: '2026-11-25',
+      amount_cents: 30_000,
+      note: 'Fixture advance',
+    }),
+    admin.from('settlement_lines').insert({
+      company_id: companyId,
+      settlement_id: settlement.data.id,
+      kind: 'earning',
+      load_id: load.data.id,
+      description: 'Fixture week',
+      amount_cents: 120_000,
+    }),
     admin.from('invoice_lines').insert({
       company_id: companyId,
       invoice_id: invoice.data.id,

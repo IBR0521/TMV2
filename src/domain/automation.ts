@@ -126,6 +126,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'week.closed.approve',
+    event: 'week.closed',
+    label: 'Weekly pay',
+    description:
+      'When the week closes, drafts a settlement for every driver and puts '
+      + 'them on Today to be approved. Nothing is paid until you say so.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'invoice.overdue.remind',
     event: 'invoice.overdue',
     label: 'Overdue',
@@ -211,6 +220,17 @@ export function suggestionLink(
     if (invoiceId === null || !UUID.test(invoiceId)) return null;
 
     return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+  }
+
+  // A week's pay is read before it is approved, and approving eight people's
+  // settlements is not something to do by clicking Accept on a card.
+  if (actionName === 'open_settlements') {
+    const periodStart = typeof params.periodStart === 'string' ? params.periodStart : null;
+
+    return {
+      href: periodStart === null ? '/pay' : `/pay?period=${periodStart}`,
+      label: 'Open them',
+    };
   }
 
   return null;

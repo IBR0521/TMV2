@@ -1,5 +1,6 @@
 import type { Json } from '../../src/server/db/database.types';
 import { LOAD_STATUSES, type LoadStatus } from '../../src/domain/load';
+import { draftInvoiceForLoad } from './draft-invoice';
 import { moveLoadAuto } from './move-load';
 
 /**
@@ -15,6 +16,25 @@ export type AutoOutcome = { done: boolean; because?: string; detail?: Json };
 export type AutoHandler = (companyId: string, params: Record<string, unknown>) => Promise<AutoOutcome>;
 
 export const AUTO_HANDLERS: Record<string, AutoHandler> = {
+  /** Draft the invoice for a delivered load, and say so on Today. */
+  draft_invoice: async (companyId, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) return { done: false, because: 'the action was missing the load' };
+
+    const drafted = await draftInvoiceForLoad(companyId, loadId);
+
+    if ('refused' in drafted) return { done: false, because: drafted.refused };
+
+    return {
+      done: true,
+      detail: {
+        invoiceId: drafted.invoiceId,
+        invoiceNumber: drafted.invoiceNumber,
+        blocked: drafted.blocked,
+      },
+    };
+  },
+
   /** Move a load along its own state machine. */
   move_load: async (companyId, params) => {
     const loadId = typeof params.loadId === 'string' ? params.loadId : null;

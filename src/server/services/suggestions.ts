@@ -2,6 +2,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { invoiceLoad } from './billing';
 import { assign, moveLoad, saveCharge } from './loads';
 
 /**
@@ -72,6 +73,17 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
     if (loadId === null) throw new ActionError('That suggestion is missing the load.');
 
     await moveLoad(ctx, loadId, 'delivered');
+  },
+
+  /**
+   * The invoicing card, for a carrier who drafts invoices themselves rather
+   * than letting the rule do it. Same service, their ctx.
+   */
+  draft_invoice_for_load: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) throw new ActionError('That suggestion is missing the load.');
+
+    await invoiceLoad(ctx, loadId);
   },
 
   /**

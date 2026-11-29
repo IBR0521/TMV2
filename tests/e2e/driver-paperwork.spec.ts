@@ -86,6 +86,23 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   await officePage.goto('/loads');
   await expect(officePage.getByText('Delivered').first()).toBeVisible({ timeout: 30_000 });
 
+  // Phase 5a: a delivered load drafts its own invoice from the charges that
+  // came off the rate con, and one click sends it. The whole chain, from a
+  // photograph at a dock to a bill, with nobody typing a figure.
+  await expect(async () => {
+    await officePage.goto('/billing?view=draft');
+    await expect(officePage.getByRole('region', { name: 'Invoices' })).toContainText('$2,712.00', {
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 90_000 });
+
+  await officePage.getByRole('link', { name: /^\d+$/ }).first().click();
+  await expect(officePage.getByText('Linehaul', { exact: true })).toBeVisible();
+  await expect(officePage.getByText('Fuel surcharge', { exact: true })).toBeVisible();
+
+  await officePage.getByRole('button', { name: 'Send it' }).click();
+  await expect(officePage.getByText('Sent').first()).toBeVisible({ timeout: 30_000 });
+
   await office.close();
   await phone.close();
 });
@@ -103,8 +120,15 @@ test('a photograph nobody can read is sent back to the driver', async ({ browser
 
   // The driver is told, on the screen they are already looking at, because
   // they are the only person who can fix it and only while they are here.
-  await phonePage.getByRole('link', { name: 'Loads' }).click();
-  await expect(phonePage.getByText(/too blurred/)).toBeVisible({ timeout: 60_000 });
+  //
+  // On a real phone a notification brings this over in seconds (phase 4c).
+  // A Chromium context in a test has no push service, so opening the app
+  // again stands in for being told — which is also what a driver with alerts
+  // switched off would do.
+  await expect(async () => {
+    await phonePage.goto('/d');
+    await expect(phonePage.getByText(/too blurred/)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 90_000 });
   await expect(phonePage.getByText('Take it again', { exact: true })).toBeVisible();
 
   // And the office, who cannot see any of that, is told a load is waiting.

@@ -1,6 +1,7 @@
 import type { Task } from 'graphile-worker';
 import { defaultModeFor, isAutomationMode, type AutomationMode } from '../../src/domain/automation';
 import { serviceDb } from '../db';
+import { deliveredLoadFor } from '../facts/delivered-load';
 import { alertForLoad, alertForStop } from '../facts/driver-alert';
 import { documentPhotoFor } from '../facts/document-photo';
 import { documentReadingFor } from '../facts/document-reading';
@@ -165,6 +166,10 @@ async function factsFor(rule: Rule, event: WorkerEvent): Promise<RuleFacts> {
 
   if (rule.needs === 'driver_alert_stop') {
     return alertForStop(event.companyId, event.subjectId);
+  }
+
+  if (rule.needs === 'delivered_load') {
+    return deliveredLoadFor(event.companyId, event.subjectId);
   }
 
   return { dwell: await stopDwellFor(event.companyId, event.subjectId) };

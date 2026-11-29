@@ -1,3 +1,4 @@
+import type { DeliveredLoad } from '../facts/delivered-load';
 import type { DriverAlert } from '../facts/driver-alert';
 import type { DocumentPhoto } from '../facts/document-photo';
 import type { DocumentReading } from '../ai/pipeline';
@@ -102,6 +103,7 @@ export type RuleFacts = {
   reading?: DocumentReading;
   photo?: DocumentPhoto;
   alert?: DriverAlert;
+  delivered?: DeliveredLoad;
 };
 
 export type Rule = {
@@ -114,7 +116,8 @@ export type Rule = {
     | 'document_reading'
     | 'document_photo'
     | 'driver_alert_load'
-    | 'driver_alert_stop';
+    | 'driver_alert_stop'
+    | 'delivered_load';
   handle: (event: WorkerEvent, facts?: RuleFacts) => RuleAction[];
 };
 

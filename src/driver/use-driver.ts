@@ -112,16 +112,44 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
     () => true,
   );
 
+  /**
+   * One failed send must not leave a driver waiting for the next poll.
+   *
+   * Signal coming back is a moment, not a state: a phone can fire the online
+   * event while the radio is still settling, and that first send fails. So a
+   * failure schedules another try soon rather than falling through to the
+   * five-minute backstop, and only one retry is ever pending.
+   */
+  const retry = useRef<number | null>(null);
+
   const push = useCallback(async () => {
     setWorking(true);
     try {
       const result = await sync(companyId);
       if (result.ok) setLoads(result.loads);
-      setOutbox(await readOutbox());
+
+      const waiting = await readOutbox();
+      setOutbox(waiting);
+
+      const stillToSend = waiting.some((item) => item.sentAt === undefined);
+
+      if (!result.ok && stillToSend && retry.current === null) {
+        retry.current = window.setTimeout(() => {
+          retry.current = null;
+          if (navigator.onLine) void push();
+        }, 5_000);
+      }
     } finally {
       setWorking(false);
     }
   }, [companyId]);
+
+  useEffect(
+    () => () => {
+      if (retry.current !== null) window.clearTimeout(retry.current);
+    },
+    [],
+  );
 
   // What the phone already knows, then whatever the office has now.
   useEffect(() => {

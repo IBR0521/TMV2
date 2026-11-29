@@ -1,5 +1,92 @@
 # Progress
 
+## Phase 5a — Invoices and payments
+
+**Status: built and proven on localhost.** A delivered load drafts its own
+invoice, and a broker's cheque is recorded once and split across what it
+covers. The owner approved splitting phase 5 into 5a (the money) and 5b
+(sending, the packet and factoring) on 29 November 2026, and sent v1 over so
+the arithmetic could be carried across rather than invented.
+
+### What is there
+
+1. **src/domain/invoice.ts**, from v1's formulas. Tax, detention, the fuel
+   surcharge, aging and what is owed — in integer cents, where v1 used
+   floating-point dollars rounded at every step.
+2. **Four tables**: invoices, invoice_lines, payments, payment_allocations.
+   Nothing is deleted; a financial record is voided (rule 2), so the grants
+   carry no delete on invoices or payments — only on allocations, which are
+   not a record of anything but a split somebody is working out.
+3. **create_invoice_for_load**, SECURITY INVOKER, taking only a load id. The
+   caller's own RLS decides which load it may touch and there is no company_id
+   to pass wrongly. It takes the number, makes the invoice and copies the
+   lines in one transaction, so a failure halfway leaves neither a gap in the
+   numbering nor an invoice with no lines.
+4. **The load.delivered rule** drafts it automatically — drafting is
+   arithmetic, and a draft nobody sends has cost nobody anything — and never
+   sends it, because that is a bill going to a customer.
+5. **Invoices with AR aging as a view in the address**, so "the overdue ones"
+   is a link somebody can send. Overdue, aging and part-paid are all worked out
+   against today and the payments, never stored.
+6. **Payments**: tick the invoices a cheque covers and the split fills itself
+   in, oldest first, as much as each is owed, until the cheque runs out —
+   every figure editable, because a broker who short-pays one and overpays
+   another is a Tuesday.
+
+### What v1's two files actually said
+
+- **Detention is straight hours by the hourly rate, default $75.** No minimum
+  and no rounding up to the next hour. Worth knowing: neither was ever agreed
+  with a broker, and inventing one produces invoices that get short-paid.
+- **Two fixes in the tax resolver**, both about the figure already containing
+  tax. The pre-tax subtotal has to be backed out before any per-line tax is
+  worked out, and the tax reported is the difference between the total and
+  that subtotal rather than the sum of the lines. Without the second one the
+  three numbers on an invoice disagree by a cent often enough to matter.
+- **The fuel surcharge came free in the same file**: percentage of linehaul,
+  flat fee or cents a mile, with a figure printed on the rate con beating any
+  setting of ours.
+
+### What this phase found
+
+- **initcap() writes "Fuel Surcharge" and "Truck Ordered, Not Used".** An
+  invoice is the most customer-facing text the app produces, and TruckMates
+  writes in sentences. The words are spelled out in SQL now, mirroring
+  CHARGE_LABELS in src/domain/load.ts — they are stored on the line, because
+  an invoice says what it said when it was sent.
+- **A five-minute poll is not a retry.** Making 4b's half-minute poll a
+  backstop in 4c left one failed send waiting five minutes for the next one,
+  which the offline test caught. A phone can fire the online event while its
+  radio is still settling, so a failure now schedules another try in five
+  seconds. The whole end-to-end suite went from three minutes to one.
+
+### What has actually been proven on localhost
+
+The chain runs from a photograph at a dock to a bill: the driver captures a
+POD, the office accepts it, the load goes delivered, its invoice drafts itself
+from the charges that came off the rate con, and one click sends it. Nobody
+types a figure anywhere in that.
+
+Against real rows: a $8,400 cheque split across four invoices with each one
+showing the right balance; a short payment leaving an invoice part paid; a
+bounced cheque voided and the invoice going back to what it was; a split that
+is more than the cheque refused; more than an invoice is owed refused; the
+same load refused a second invoice; and AR aging totals matching a five-row
+fixture, counting what is left rather than what was billed.
+
+### What 5a does not do
+
+- **No packet, no email, no factoring.** Sending marks the invoice sent and
+  starts the clock; attaching the invoice, rate con, BOL and POD as one PDF
+  and emailing it through Resend is 5b.
+- **No tax rules to set up.** The arithmetic is there and tested; where a
+  carrier enters their rates is Settings → Invoicing, in 5b. Until then every
+  invoice is its lines, and tax is nothing.
+- **Only a missing POD blocks an invoice.** A rate con or BOL missing from
+  the packet is said out loud so somebody can chase it, but plenty of loads
+  never have a separate BOL and blocking those would mean never invoicing
+  them. Which documents a carrier insists on belongs in Settings, in 5b.
+
 ## Phase 4c — Alerts and installing
 
 **Status: built and proven on localhost, as far as a laptop can.** The driver

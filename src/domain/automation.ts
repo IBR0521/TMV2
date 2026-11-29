@@ -108,6 +108,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'load.delivered.invoice',
+    event: 'load.delivered',
+    label: 'Invoicing',
+    description:
+      'When a load is delivered, drafts the invoice from its billable '
+      + 'charges. Sending it is always yours to do.',
+    defaultMode: 'auto',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',
@@ -167,13 +176,24 @@ export function suggestionLink(
   actionName: string | null,
   params: Record<string, unknown>,
 ): SuggestionLink | null {
-  if (actionName !== 'review_rate_con' && actionName !== 'open_document') return null;
+  if (actionName === 'review_rate_con' || actionName === 'open_document') {
+    const documentId = typeof params.documentId === 'string' ? params.documentId : null;
+    if (documentId === null || !UUID.test(documentId)) return null;
 
-  const documentId = typeof params.documentId === 'string' ? params.documentId : null;
-  if (documentId === null || !UUID.test(documentId)) return null;
+    return {
+      href: `/loads/new?document=${documentId}`,
+      label: actionName === 'review_rate_con' ? 'Check it' : 'Open it',
+    };
+  }
 
-  return {
-    href: `/loads/new?document=${documentId}`,
-    label: actionName === 'review_rate_con' ? 'Check it' : 'Open it',
-  };
+  // An invoice is read before it is sent, every time, so this card leads to
+  // it rather than doing anything.
+  if (actionName === 'open_invoice') {
+    const invoiceId = typeof params.invoiceId === 'string' ? params.invoiceId : null;
+    if (invoiceId === null || !UUID.test(invoiceId)) return null;
+
+    return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+  }
+
+  return null;
 }

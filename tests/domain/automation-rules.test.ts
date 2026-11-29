@@ -40,7 +40,11 @@ describe('the rule catalogue', () => {
 
   it('labels a card with words, not an event type', () => {
     expect(suggestionLabelFor('test.ping')).toBe('Test event');
-    expect(suggestionLabelFor('load.delivered')).toBe('load.delivered');
+    expect(suggestionLabelFor('load.delivered')).toBe('Invoicing');
+
+    // An event no rule listens for yet shows as itself rather than as
+    // nothing: week.closed is phase 6.
+    expect(suggestionLabelFor('week.closed')).toBe('week.closed');
   });
 });
 

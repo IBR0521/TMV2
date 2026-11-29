@@ -199,7 +199,51 @@ async function fillEveryTenantTable(
     .single();
   if (fixtureFile.error) throw new Error(`document file: ${fixtureFile.error.message}`);
 
+  // Phase 5a. An invoice with a line, and a payment split against it: the
+  // sweep needs a row in every table, and these four only make sense together.
+  const invoice = await admin
+    .from('invoices')
+    .insert({
+      company_id: companyId,
+      invoice_number: 'FIXTURE-1',
+      customer_id: customer.data.id,
+      due_on: '2027-01-31',
+      subtotal_cents: 250_000,
+      tax_cents: 0,
+      total_cents: 250_000,
+    })
+    .select('id')
+    .single();
+  if (invoice.error) throw new Error(`invoice: ${invoice.error.message}`);
+
+  const payment = await admin
+    .from('payments')
+    .insert({
+      company_id: companyId,
+      customer_id: customer.data.id,
+      amount_cents: 100_000,
+      received_on: '2026-12-01',
+      reference: 'FIXTURE-CHECK',
+    })
+    .select('id')
+    .single();
+  if (payment.error) throw new Error(`payment: ${payment.error.message}`);
+
   const rows = await Promise.all([
+    admin.from('invoice_lines').insert({
+      company_id: companyId,
+      invoice_id: invoice.data.id,
+      load_id: load.data.id,
+      kind: 'linehaul',
+      description: 'Linehaul',
+      amount_cents: 250_000,
+    }),
+    admin.from('payment_allocations').insert({
+      company_id: companyId,
+      payment_id: payment.data.id,
+      invoice_id: invoice.data.id,
+      amount_cents: 100_000,
+    }),
     admin.from('suggestions').insert({
       company_id: companyId,
       type: 'test.ping',

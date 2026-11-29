@@ -1,5 +1,109 @@
 # Progress
 
+## Phase 4a — The driver app, offline
+
+**Status: built and proven on localhost.** The owner approved splitting phase 4
+into 4a (the offline spine) and 4b (photos, paperwork and push) on 29 November
+2026. This is 4a. Nothing here needs an account or a key.
+
+### What is there
+
+1. **driver_facts**, the driver app's entire write surface. A driver inserts,
+   the office reads, the worker applies. Three things the spec asks for follow
+   from the shape rather than from code remembering them: a phone with no
+   signal for six hours cannot overwrite a dispatcher's change, because it is
+   not updating anything; the conflict rule is true at the storage layer; and
+   the id is made by the phone, so a replayed outbox is a primary key conflict
+   rather than a duplicate somebody has to find.
+2. **api/driver/sync**, one request: the whole outbox up in the order the taps
+   happened, the office's version of the loads back down. A fact already on
+   record is ignored rather than refused, so a phone that loses the connection
+   after the insert can retry the batch quietly.
+3. **The worker applies each fact.** First fact wins. A load reassigned while
+   the phone was offline is the case the spec singles out: the facts are kept,
+   not applied, and the dispatcher gets a card. The audit entry names the
+   driver, not the automation — the worker only carried it.
+4. **Auto actions**, which `process-event.ts` had a comment promising since
+   phase 1. A rule says what should happen and the company's mode says how: an
+   auto action carries the card it becomes when a carrier sets that rule to
+   suggest. Audit with actor "automation" and an undo payload, written only
+   when something actually changed.
+5. **The first automatic action**: leaving the first pickup moves the load to
+   in transit. It is a fact, not a judgement, which is why it is allowed to be
+   automatic. Detention stays a card beside it, because the figure depends on
+   a contract TruckMates does not hold.
+6. **The phone's own copy**, in IndexedDB, written by hand rather than with a
+   library — two object stores and six operations, in the one place where a
+   broken build means a driver standing at a dock with nothing on their screen.
+7. **A service worker** that caches the shell and nothing else, scoped to /d so
+   the office app is never served stale.
+8. **D1 and D2 as one screen**, which is what the approved mockup shows. A
+   separate stop page would leave a driver in a standalone app on an iPhone —
+   no browser chrome, so no back button — with no way back to their list.
+9. **An invitation that names a driver**, which is how a login is linked to a
+   driver row at all (see below).
+
+### What this phase found
+
+- **A driver could never have used the app.** An accepted invitation made a
+  membership with no `driver_id`, so `auth_driver_ids()` returned nothing. The
+  seed script links them with the service-role key, which is why the demo
+  carrier worked and nobody noticed. Invitations now carry the driver row, and
+  the office sends one from the driver's own page in Fleet.
+- **Drivers could not read the docks on their own loads**, which is most of
+  what a driver needs at a dock. One narrow policy: a facility is readable if
+  one of this driver's own loads stops there.
+- **With exactly one driver and one truck**, the dispatch panel looked stuck in
+  testing. It was not — the panel pre-selects the only option — but the test
+  that found it wasted four minutes on a Playwright call waiting for a second
+  option that will never exist. Worth knowing when writing tests against these
+  screens.
+- **The RLS isolation sweep had a latent flake.** `oneRow()` read "some row"
+  with no ORDER BY, and an UPDATE moves a row in the heap, so an update probe
+  could read different rows before and after and report a leak that never
+  happened. The worker stamping `files.sha256` in the background was enough to
+  trigger it.
+- **A bug of my own, found by the end-to-end test:** the stops are stored as
+  instants and the driver screen wanted a wall clock at the dock. The first
+  version passed one straight through and brought the screen down. The service
+  converts it now, and the domain refuses a value that is not a wall clock
+  rather than throwing.
+
+### What has actually been proven on localhost
+
+One test does the whole spine: the office adds a driver and a truck, drops a
+rate con, saves the load and dispatches it; the driver is invited, accepts in a
+second browser, and lands in the app; the network is cut; two taps are recorded
+and shown immediately with the badge counting them; signal returns and the app
+sends them itself; the worker applies both and the load moves itself to in
+transit; and the office, untouched, shows the driver's own times on its
+history. Green against the dev server and a production build, three runs each.
+
+### What 4a does not do
+
+- **Photos, push and the install walkthrough are 4b.** Capture, My pay and Me
+  are honest placeholders — the tab bar links to them, and a driver who taps
+  one should be told rather than shown a missing page.
+- **No position reporting.** The brief lists arrived, departed and document
+  captured. A comment left in phase 3a said the driver app would report its
+  position; that was getting ahead of the spec. Check calls stay office-entered
+  unless the owner wants tracking, which is a conversation about battery and
+  about what drivers will accept.
+- **Two "done when" lines cannot be checked on this laptop**: that the app
+  installs and opens with no network on Android Chrome and on iPhone Safari.
+  Both need a real phone, and web push on iPhone only works once the app is on
+  the Home Screen. They go on the end-of-project list beside the accounts.
+- **Signing out does not clear the shell cache**, because signing out of
+  TruckMates is not possible yet at all — still the owner's call on where it
+  belongs. 4b should clear the caches when it lands.
+- **The "Navigate" button** opens Apple Maps, which hands off natively on an
+  iPhone and opens a usable map elsewhere. Which map a carrier's drivers
+  actually use is the owner's call; it is one line in `src/domain/driver.ts`.
+- **The dispatch board shows appointment times in the server's zone**, not the
+  dock's — the same class of bug fixed for load stops in 3a, spotted while
+  reading a test snapshot here. It is phase 3a's screen and is not fixed in
+  this phase.
+
 ## Phase 3b — Reading rate confirmations
 
 **Status: built and proven on localhost, with no API key involved.** The owner's

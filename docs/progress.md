@@ -1,5 +1,130 @@
 # Progress
 
+## Phase 8a — Launch, minus the money
+
+**Status: built and proven on localhost.** Maintenance, reports, the
+QuickBooks exports, the public site, the trial running out, and the Monday
+letter. Everything in phase 8 that does not need a Paddle account, which is
+8b. The owner asked on 30 November 2026 for a demo carrier to be seeded
+alongside it, "so I can see the full image of how the platform fully works".
+
+### What is there
+
+1. **A demo carrier.** Redline Carriers: 8 drivers, 8 trucks, 5 trailers, 10
+   facilities, 8 customers and 72 loads over ten weeks, with the invoices,
+   payments, settlements, fuel, costs, work orders and Today cards those loads
+   would really have produced. `scripts/lib/demo-carrier.ts`, seeded from a
+   fixed number sequence so it is identical every run. Sign in as
+   `owner@redline.test`.
+2. **Reports** (screens.md row 23): profit by load, truck, driver and lane,
+   with revenue and profit a mile on each, and a CSV of whichever table is on
+   screen. A group's profit a mile is the group's profit over the group's
+   miles, never the average of the per-load figures — the two differ whenever
+   the loads are different lengths, which is always.
+3. **Maintenance** (row 16), the twentieth and last event in the catalogue:
+   schedules by miles, by the calendar, or by whichever arrives first; work
+   orders; and a daily `maintenance.due` rule that offers to open one.
+   Finishing a work order rolls its schedule forward, moves the truck's
+   odometer up to the reading the shop took, and posts the cost to expenses as
+   a repair, so what a truck costs to run includes the shop. The unit page now
+   shows all four things row 15 asks for.
+4. **QuickBooks exports** (row 29): an IIF for QuickBooks Desktop and three
+   CSVs for everyone else, from Settings → Import and export. Invoices that
+   were sent, payments that were received, costs that were paid; drafts and
+   voids stay out. Each kind of charge lands in its own income account.
+5. **The public site**: landing, pricing, terms and privacy, built from the
+   kit. The root is the landing page now; a signed-in visitor still goes
+   straight to the app. The price is published and worked out for real fleet
+   sizes from `src/domain/pricing.ts`, which the site, the trial banner and
+   Settings → Plan all read.
+6. **The trial, the grace and read-only**: a banner a week before the trial
+   ends, orange in the last three days, and read-only after it. A failed
+   payment gets a week of grace first. Settings → Plan is a real screen.
+7. **The Monday letter**: last week in numbers and the three things waiting,
+   plain text, by email to every owner, from the same Reports call the screen
+   makes. `pnpm digest:preview "<carrier>"` prints it without sending it.
+
+### Three decisions, stated rather than asked
+
+- **Read-only stops the office, not the drivers.** A carrier whose trial runs
+  out on a Wednesday still has trucks on the road, and a driver who cannot
+  mark a stop or send a POD is being punished for somebody else's billing. The
+  office can make no new work while it is read-only, so what the drivers have
+  drains and then there is nothing left to do. The e2e suite caught this: the
+  first cut blocked the driver app too.
+- **Exports never stop.** Ten actions are marked `readsOnly` and still run
+  when an account is read-only — the exports above all. "Your data stays
+  readable and exportable" is a promise in the terms, and
+  `tests/actions/wrapped.test.ts` holds the whole list by name so marking a
+  write `readsOnly` has to be done twice and on purpose.
+- **No QuickBooks API, now or later.** Two sets of books that disagree are
+  worse than one set and a file. docs/spec/spec.md said CSV/IIF and this keeps
+  to it.
+
+### What this phase found
+
+- **A composite foreign key cannot be set null as a pair.** `on delete set
+  null` over `(company_id, expense_id)` nulls *both* columns, and `company_id`
+  is not null, so voiding a work order failed with 23502 and left its cost in
+  the books. Named the column instead, which Postgres 15 and later allow. The
+  RLS test found it; nothing shipped. Every composite FK in TruckMates that is
+  not a cascade should be written this way.
+- **A select built by concatenating strings loses its literal type**, and with
+  it every column the generated types would have checked. Two of them in this
+  phase came back as `GenericStringError` until the strings were written on
+  one line.
+- **A delivered load needs a driver and a truck**, which a check constraint
+  says and a test fixture found out the hard way.
+- **The demo fleet's last delivery was three weeks back**, which left the
+  Monday letter with nothing to say. Its ten weeks now end a few days ago.
+
+### What has actually been proven on localhost
+
+- Redline Carriers, from an empty database: 72 loads, 66 invoices, 55
+  settlements, 67 tanks of fuel, 5 work orders and a Today inbox with eight
+  cards on it.
+- A service coming round: unit 122 overdue by 1,400 miles and unit 112 due in
+  five days, on screen and as cards on Today — raised by the real daily job
+  through the real rule. Accepting one opens a planned work order; finishing
+  it rolled the schedule forward, moved the odometer to 525,400 and put $860
+  against the truck, once.
+- The IIF file for a window balances to the penny, and an unbalanced
+  transaction is refused rather than written.
+- A trial set to yesterday: the banner across every screen, "Send test event"
+  refused in the banner's own words with nothing written, and the QuickBooks
+  export still downloading.
+- The Monday letter for Redline: 4 delivered, 2,744 miles, $7,671 revenue,
+  $3,268 profit, $1.19 a mile, and the three cards worth opening the app for.
+
+### What 8a does not do
+
+- **No Paddle.** Nothing can be paid for yet; Settings → Plan says so and the
+  button is disabled. That is 8b, with the webhook, the checkout and the plan
+  changes.
+- **The terms and the privacy notice are drafts.** They carry a visible Draft
+  notice and bracketed placeholders in `app/(site)/legal.ts` for the legal
+  entity, its address and the two contact addresses. They need a lawyer who
+  practises where the company is registered, before launch. An invented
+  company address on a legal document is worse than a visible gap.
+- **No predictive maintenance**, no parts inventory, no shop scheduling: a
+  schedule, a work order and what it cost.
+- **The digest is email only.** No weekly PDF, no attachments.
+
+### Waiting on the owner
+
+1. **The legal entity.** `app/(site)/legal.ts` holds four placeholders — the
+   registered name, the address, and the support and privacy email addresses.
+   The terms and the privacy notice show a Draft notice until all four are
+   filled in, and both need a lawyer before launch.
+2. **The marketing hero is 24px**, the largest size in the token scale. It
+   reads as deliberate restraint beside the app, but a bigger display size for
+   the public site would be a kit change and so the owner's call.
+3. **Still open from earlier phases**: the unused `fmcsa_carriers` table, the
+   basemap choice, dispatch showing appointment times in the server's zone
+   rather than the dock's, "Navigate" opening Apple Maps, the PageHeader wrap
+   at laptop width (which needs new visual baselines), and 7b — Valhalla on
+   Hetzner.
+
 ## Phase 7a — Costs, fuel and IFTA
 
 **Status: built and proven on localhost.** What a carrier spends, where the

@@ -166,6 +166,16 @@ describe('a read-only account', () => {
     expect(accessFor).not.toHaveBeenCalled();
   });
 
+  it('lets a driver carry on, because the trucks are still on the road', async () => {
+    accessFor.mockResolvedValue(READ_ONLY);
+    requireContext.mockResolvedValue({ ...ctx, role: 'driver' });
+
+    const write = action(z.object({}), ['driver'], async () => 'sent');
+
+    expect(await write({})).toEqual({ ok: true, data: 'sent' });
+    expect(accessFor).not.toHaveBeenCalled();
+  });
+
   it('checks the role before the plan: a dispatcher is told the right thing', async () => {
     accessFor.mockResolvedValue(READ_ONLY);
 

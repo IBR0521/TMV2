@@ -120,6 +120,11 @@ export default async function PlanPage() {
             )
           }
         />
+        <SplitRow
+          title="The driver app"
+          subtitle="Stops, photographs and paperwork from the road"
+          value={<StatusChip tone="idle">Always</StatusChip>}
+        />
       </Panel>
 
       <Panel label="The price">

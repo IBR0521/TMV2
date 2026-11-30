@@ -132,7 +132,13 @@ export function action<S extends z.ZodType, T>(
 
       // Read-only, because the trial ended or a payment failed. Checked here
       // rather than in each service, so a write added later cannot forget it.
-      if (!readsOnly) {
+      //
+      // The office stops; the driver app does not. A carrier whose trial runs
+      // out on a Wednesday still has trucks on the road, and a driver who
+      // cannot mark a stop or send a POD is being punished for somebody
+      // else's billing. The office can make no new work while it is read-only,
+      // so what the drivers have drains and then there is nothing left to do.
+      if (!readsOnly && ctx.role !== 'driver') {
         const access = await accessFor(ctx);
         if (!access.canWrite) {
           return { ok: false, error: `${access.banner?.words ?? 'This account is read-only.'}` };

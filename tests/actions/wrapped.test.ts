@@ -14,6 +14,27 @@ const ACTIONS_DIR = join(process.cwd(), 'src/server/actions');
 
 const files = readdirSync(ACTIONS_DIR).filter((f) => f.endsWith('.ts') && !f.startsWith('_'));
 
+/**
+ * The actions that still run when the account is read-only, by name.
+ *
+ * Kept here and not only in the action files, so marking a write as
+ * readsOnly — which would let a trial that ended keep booking loads — has to
+ * be done twice and on purpose. "Your data stays readable and exportable" is
+ * a promise in the terms; this is the whole list that keeps it.
+ */
+const READS_ONLY = new Set([
+  'exportForQuickbooks',
+  'exportReport',
+  'exportQuarter',
+  'exportPayRun',
+  'openStatement',
+  'openMyStatement',
+  'openDocument',
+  'openPacket',
+  'rememberedColumns',
+  'rateConState',
+]);
+
 describe('every exported server action', () => {
   it('has action files to check', () => {
     expect(files.length).toBeGreaterThan(0);
@@ -36,6 +57,13 @@ describe('every exported server action', () => {
         // The company is never an input: it comes from the session.
         expect(meta?.schemaKeys ?? []).not.toContain('company_id');
         expect(meta?.schemaKeys ?? []).not.toContain('companyId');
+
+        // An action that bypasses read-only has to be on the list above.
+        if (meta?.readsOnly === true) {
+          expect(READS_ONLY.has(name), `${file}: ${name} is marked readsOnly but is not on the list in this test`).toBe(true);
+        } else {
+          expect(READS_ONLY.has(name), `${file}: ${name} is on the readsOnly list but is not marked readsOnly`).toBe(false);
+        }
 
         // Either a list of roles, or the two onboarding actions that run before
         // the account belongs to a company.

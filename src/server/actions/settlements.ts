@@ -185,6 +185,8 @@ export const exportPayRun = action(
   z.object({ periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
   OFFICE,
   async (ctx, input) => ({ csv: await settlements.payRunCsv(ctx, input.periodStart) }),
+  // Reads only: a statement and a pay run are records, not changes.
+  { readsOnly: true },
 );
 
 // ---------------------------------------------------------------------------
@@ -333,4 +335,6 @@ export const openStatement = action(
   z.object({ settlementId: z.uuid() }),
   OFFICE,
   async (ctx, input) => ({ url: await statementUrl(ctx, input.settlementId) }),
+  // Reads only: a statement and a pay run are records, not changes.
+  { readsOnly: true },
 );

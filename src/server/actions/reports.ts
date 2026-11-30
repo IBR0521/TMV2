@@ -39,4 +39,6 @@ export const exportReport = action(
 
     return { csv: reportCsv(rows, heading) };
   },
+  // Reads only: an export must keep working when the account is read-only.
+  { readsOnly: true },
 );

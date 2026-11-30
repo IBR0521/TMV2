@@ -38,4 +38,6 @@ export const rememberedColumns = action(
   z.object({ kind: z.enum(IMPORT_KINDS) }),
   OFFICE,
   async (ctx, input) => ({ mapping: await imports.getMapping(ctx, input.kind) }),
+  // Reads only: it recalls a column mapping, nothing more.
+  { readsOnly: true },
 );

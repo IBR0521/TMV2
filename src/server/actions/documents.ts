@@ -69,6 +69,8 @@ export const openDocument = action(
   z.object({ fileId: z.uuid() }),
   OFFICE,
   async (ctx, input) => ({ url: await documents.viewUrl(ctx, input.fileId) }),
+  // Reads only: a carrier can always look at its own paperwork.
+  { readsOnly: true },
 );
 
 /**

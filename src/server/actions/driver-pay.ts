@@ -22,6 +22,8 @@ export const openMyStatement = action(
   z.object({ settlementId: z.uuid() }),
   DRIVER,
   async (ctx, input) => ({ url: await statementUrl(ctx, input.settlementId) }),
+  // Reads only: a driver can always read their own statement.
+  { readsOnly: true },
 );
 
 export const questionMyPay = action(

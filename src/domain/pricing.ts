@@ -20,9 +20,15 @@ export const YEARLY_CENTS = MONTHLY_CENTS * (12 - MONTHS_FREE_ON_ANNUAL);
 /** About 30 document reads a truck a month. */
 export const AI_READS_PER_TRUCK = 30;
 
-/** Dollars, with cents only when there are any: "$99", "$12.50". */
+/** Dollars, with cents only when there are any: "$99", "$12.50", "$1,350". */
 export function money(cents: number): string {
-  return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+  const dollars = cents / 100;
+  const written =
+    cents % 100 === 0
+      ? dollars.toLocaleString('en-US')
+      : dollars.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  return `$${written}`;
 }
 
 /** The whole price in one line, for a subtitle or a trial banner. */

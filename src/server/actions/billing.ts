@@ -79,6 +79,8 @@ export const openPacket = action(
   z.object({ invoiceId: z.uuid() }),
   BOOKS,
   async (ctx, input) => ({ url: await packetUrl(ctx, input.invoiceId) }),
+  // Reads only: a carrier can always look at its own paperwork.
+  { readsOnly: true },
 );
 
 export const voidInvoice = action(

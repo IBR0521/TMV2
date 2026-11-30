@@ -20,4 +20,6 @@ export const exportForQuickbooks = action(
   }),
   BOOKS,
   async (ctx, input) => exportBooks(ctx, input.kind, input.from, input.to),
+  // Reads only: an export must keep working when the account is read-only.
+  { readsOnly: true },
 );

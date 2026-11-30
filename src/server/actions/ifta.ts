@@ -46,4 +46,6 @@ export const exportQuarter = action(
 
     return { csv: ifta.iftaCsv(detail), label: detail.report.label };
   },
+  // Reads only: an export must keep working when the account is read-only.
+  { readsOnly: true },
 );

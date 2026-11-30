@@ -4,6 +4,7 @@ import { type Role, roleLabel } from '@/domain/roles';
 import { requireContext, requireSession } from './context';
 import type { Ctx, Session } from './context';
 import { ActionError, NoCompanyError, NotSignedInError } from './errors';
+import { accessFor } from './services/access';
 
 /**
  * The only way a server action reaches the outside world.
@@ -26,7 +27,20 @@ export type ActionResult<T> =
 export type ActionMeta = {
   roles: readonly Role[] | 'session';
   schemaKeys: readonly string[];
+  /** True for the few actions that still run when the account is read-only. */
+  readsOnly: boolean;
 };
+
+/**
+ * What an action does when the trial has ended or a payment has failed.
+ *
+ * The default is to refuse: an action exists to change something, and a
+ * read-only account may not. The exception is the handful that only read —
+ * exports above all. "Your data stays readable and exportable" is a promise
+ * in the terms, and an export that refuses because the card expired makes a
+ * liar of it.
+ */
+export type ActionOptions = { readsOnly?: boolean };
 
 const ACTION_BRAND = Symbol.for('truckmates.action');
 
@@ -94,9 +108,11 @@ export function action<S extends z.ZodType, T>(
   schema: S,
   allowedRoles: readonly Role[],
   handler: (ctx: Ctx, input: z.output<S>) => Promise<T>,
+  options: ActionOptions = {},
 ): WrappedAction<z.input<S>, T> {
   const keys = schemaKeys(schema);
   assertNoTenantKey(keys);
+  const readsOnly = options.readsOnly === true;
 
   const run = async (input: z.input<S>): Promise<ActionResult<T>> => {
     const parsed = schema.safeParse(input);
@@ -113,6 +129,16 @@ export function action<S extends z.ZodType, T>(
       if (!allowedRoles.includes(ctx.role)) {
         return { ok: false, error: `${roleLabel(ctx.role)} cannot do this.` };
       }
+
+      // Read-only, because the trial ended or a payment failed. Checked here
+      // rather than in each service, so a write added later cannot forget it.
+      if (!readsOnly) {
+        const access = await accessFor(ctx);
+        if (!access.canWrite) {
+          return { ok: false, error: `${access.banner?.words ?? 'This account is read-only.'}` };
+        }
+      }
+
       return { ok: true, data: await handler(ctx, parsed.data as z.output<S>) };
     } catch (error) {
       return present(error);
@@ -120,7 +146,7 @@ export function action<S extends z.ZodType, T>(
   };
 
   return Object.defineProperty(run, ACTION_BRAND, {
-    value: { roles: allowedRoles, schemaKeys: keys } satisfies ActionMeta,
+    value: { roles: allowedRoles, schemaKeys: keys, readsOnly } satisfies ActionMeta,
     enumerable: false,
   }) as WrappedAction<z.input<S>, T>;
 }
@@ -157,7 +183,7 @@ export function sessionAction<S extends z.ZodType, T>(
   };
 
   return Object.defineProperty(run, ACTION_BRAND, {
-    value: { roles: 'session', schemaKeys: keys } satisfies ActionMeta,
+    value: { roles: 'session', schemaKeys: keys, readsOnly: false } satisfies ActionMeta,
     enumerable: false,
   }) as WrappedAction<z.input<S>, T>;
 }

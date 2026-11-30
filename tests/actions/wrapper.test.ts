@@ -3,11 +3,26 @@ import { z } from 'zod';
 
 const requireContext = vi.fn();
 const requireSession = vi.fn();
+const accessFor = vi.fn();
 
 vi.mock('@/server/context', () => ({
   requireContext: () => requireContext(),
   requireSession: () => requireSession(),
 }));
+
+// The wrapper asks whether the account may still write; what it asks is
+// tested in tests/domain/access.test.ts.
+vi.mock('@/server/services/access', () => ({
+  accessFor: () => accessFor(),
+}));
+
+const CAN_WRITE = { state: 'active', canWrite: true, daysLeft: 0, banner: null };
+const READ_ONLY = {
+  state: 'locked',
+  canWrite: false,
+  daysLeft: 0,
+  banner: { tone: 'warning', label: 'Trial ended', words: 'Your trial has ended, so TruckMates is read-only.' },
+};
 
 const { action, sessionAction, ActionError, isWrappedAction } = await import('@/server/action');
 
@@ -25,8 +40,10 @@ const ctx = {
 beforeEach(() => {
   requireContext.mockReset();
   requireSession.mockReset();
+  accessFor.mockReset();
   requireContext.mockResolvedValue(ctx);
   requireSession.mockResolvedValue(ctx);
+  accessFor.mockResolvedValue(CAN_WRITE);
 });
 
 describe('action()', () => {
@@ -115,5 +132,45 @@ describe('sessionAction()', () => {
       ok: true,
       data: { email: 'owner@alpha.test', token: 'abc' },
     });
+  });
+});
+
+describe('a read-only account', () => {
+  it('refuses a write, in the banner own words', async () => {
+    accessFor.mockResolvedValue(READ_ONLY);
+
+    const write = action(z.object({}), ['dispatcher'], async () => 'saved');
+
+    expect(await write({})).toEqual({
+      ok: false,
+      error: 'Your trial has ended, so TruckMates is read-only.',
+    });
+  });
+
+  it('lets an action that only reads carry on, because exporting never stops', async () => {
+    accessFor.mockResolvedValue(READ_ONLY);
+
+    const read = action(z.object({}), ['dispatcher'], async () => 'a file', {
+      readsOnly: true,
+    });
+
+    expect(await read({})).toEqual({ ok: true, data: 'a file' });
+  });
+
+  it('does not ask about the plan at all for an action that only reads', async () => {
+    const read = action(z.object({}), ['dispatcher'], async () => 'a file', {
+      readsOnly: true,
+    });
+
+    await read({});
+    expect(accessFor).not.toHaveBeenCalled();
+  });
+
+  it('checks the role before the plan: a dispatcher is told the right thing', async () => {
+    accessFor.mockResolvedValue(READ_ONLY);
+
+    const ownersOnly = action(z.object({}), ['owner'], async () => 'saved');
+
+    expect(await ownersOnly({})).toEqual({ ok: false, error: 'Dispatcher cannot do this.' });
   });
 });

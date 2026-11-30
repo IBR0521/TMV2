@@ -69,6 +69,12 @@
   --text-20--line-height: 26px;
   --text-24: 24px;
   --text-24--line-height: 31px;
+
+  /* The width at which the shell puts the menu beside the page rather than
+     over it: the sidebar's 220px basis plus the content's 560px. Below it the
+     menu is a bar with a drawer. One number, named, so no screen has to
+     guess it. */
+  --breakpoint-shell: 780px;
 }
 
 @layer base {

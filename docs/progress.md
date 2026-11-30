@@ -24,11 +24,16 @@ November 2026.
 Checked across every office screen at 390, 640, 820 and 1440 pixels: nothing
 overflows its width at any of them.
 
-**Still open, and the owner's to decide.** At phone width the office menu
-stacks above the content as a list ten items long, so the first screenful is
-all menu. Fixing it means a drawer or a bottom bar — a design decision and a
-new kit component, which rule 7 says to stop and ask about rather than
-improvise.
+**The phone menu is a drawer**, approved by the owner on 30 November 2026 and
+built the same day. Below 780px the sidebar is replaced by a bar that stays at
+the top — wordmark, Today's count, and a Menu button — which opens the same
+menu over the page. The same `menuFor(role)`, so a phone can never reach a
+section a desktop cannot; 44px rows, like the driver app's; Escape and
+following a link both close it. The four approved baselines are untouched,
+because none of it shows at the width they are rendered at.
+
+Before it, the first screenful of every office page on a phone was ten rows
+of menu and the page began 830px down.
 
 ## Today, finished
 

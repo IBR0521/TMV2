@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { IconSearch } from "./icons";
 import { UiLink } from "./link";
+import { MobileNav } from "./mobile-nav";
 import { menuFor, ROLE_LABEL, type NavKey, type Role } from "./navigation";
 import { Wordmark } from "./wordmark";
 
@@ -24,6 +25,9 @@ export function AppShell({
 }) {
   return (
     <div className="min-h-screen bg-bg text-text font-sans text-14 flex flex-wrap">
+      {/* One menu, two shapes: a drawer under a bar on a phone, the sidebar
+          beside the page from --breakpoint-shell up. */}
+      <MobileNav role={role} active={active} companyName={companyName} todayCount={todayCount} planLabel={planLabel} />
       <Sidebar role={role} active={active} companyName={companyName} todayCount={todayCount} planLabel={planLabel} />
       <main className="flex-[999_1_560px] min-w-0 px-9 pt-7 pb-12 box-border flex flex-col gap-6">{children}</main>
     </div>
@@ -49,10 +53,10 @@ export function Sidebar({
       aria-label="Main"
       /* The menu stays where it is while a long page scrolls under it, and
          scrolls on its own if a role ever has more sections than fit.
-         780px is where this shell wraps (220 + 560 basis); below it the menu
-         is a band across the top like any other block, and pinning a 400px
-         menu to a phone screen would be worse than useless. */
-      className="flex-[1_1_220px] box-border bg-surface border-r border-border px-3 py-5 flex flex-col gap-0.5 min-[780px]:sticky min-[780px]:top-0 min-[780px]:self-start min-[780px]:h-screen min-[780px]:overflow-y-auto"
+         Below --breakpoint-shell it is not here at all: MobileNav puts the
+         same menu in a drawer, because a band ten items tall would push the
+         page off a phone. */
+      className="hidden shell:flex flex-[1_1_220px] box-border bg-surface border-r border-border px-3 py-5 flex-col gap-0.5 shell:sticky shell:top-0 shell:self-start shell:h-screen shell:overflow-y-auto"
     >
       <Wordmark className="px-2.5 pt-0.5 pb-5.5" />
       {items.map((item) => {

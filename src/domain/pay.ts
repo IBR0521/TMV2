@@ -540,6 +540,30 @@ export function lastClosedWeek(
   };
 }
 
+/**
+ * The pay period a given day falls in.
+ *
+ * For an office asking for a particular week — one the worker was down for,
+ * or the week before they started using TruckMates. They pick a day; this
+ * works out which week that carrier calls it, so nobody has to know whether
+ * their weeks start on a Monday.
+ */
+export function weekContaining(
+  day: string,
+  weekEndsOn: number,
+): { periodStart: string; periodEnd: string } {
+  const when = new Date(`${day}T00:00:00Z`);
+  const forward = (weekEndsOn - when.getUTCDay() + 7) % 7;
+
+  const end = new Date(when.getTime() + forward * 86_400_000);
+  const start = new Date(end.getTime() - 6 * 86_400_000);
+
+  return {
+    periodStart: start.toISOString().slice(0, 10),
+    periodEnd: end.toISOString().slice(0, 10),
+  };
+}
+
 /** The period in the words a statement uses. */
 export function periodWords(periodStart: string, periodEnd: string): string {
   const spell = (date: string): string =>

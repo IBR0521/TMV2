@@ -2,9 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Notice } from '@/ui';
+import { Button, Field, FormGrid, Input, Notice } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
-import { approveWeek, buildThisWeek, markSettlementsPaid } from '@/server/actions/settlements';
+import {
+  approveWeek,
+  buildThisWeek,
+  exportPayRun,
+  markSettlementsPaid,
+} from '@/server/actions/settlements';
 
 /**
  * The two clicks flow 4 is built around: approve the week, and mark it paid
@@ -30,6 +35,8 @@ export function PayActions({
   const [pending, startTransition] = useTransition();
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [reference, setReference] = useState('');
+  const [buildDay, setBuildDay] = useState('');
 
   function run(what: () => Promise<void>) {
     setSaid(null);
@@ -49,17 +56,53 @@ export function PayActions({
       )}
       {said === null ? null : <Notice label="Done">{said}</Notice>}
 
+      <FormGrid columns={3}>
+        <Field
+          label="Build a week"
+          hint="A day in it. Empty builds the week that has just closed."
+        >
+          <Input
+            value={buildDay}
+            aria-label="A day in the week to build"
+            placeholder="2026-11-25"
+            onChange={(event) => setBuildDay(event.target.value)}
+          />
+        </Field>
+
+        {approvedIds.length === 0 ? null : (
+          <Field
+            label="Payment reference"
+            hint="What the bank calls this run. Kept on each settlement."
+          >
+            <Input
+              value={reference}
+              aria-label="Payment reference"
+              placeholder="ACH batch 4471"
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </Field>
+        )}
+      </FormGrid>
+
       <div className="flex flex-wrap gap-2">
         <Button
           disabled={pending || !ready}
           onClick={() =>
             run(async () => {
-              const result = await buildThisWeek({});
+              const result = await buildThisWeek(
+                buildDay.trim() === '' ? {} : { day: buildDay.trim() },
+              );
+
               if (!result.ok) {
                 setProblem(result.error);
                 return;
               }
-              setSaid('Building the week that has just closed. Give it a moment.');
+
+              setSaid(
+                buildDay.trim() === ''
+                  ? 'Building the week that has just closed. Give it a moment.'
+                  : `Building the week around ${buildDay.trim()}. Give it a moment.`,
+              );
             })
           }
         >
@@ -71,9 +114,42 @@ export function PayActions({
             disabled={pending || !ready}
             onClick={() =>
               run(async () => {
+                const result = await exportPayRun(
+                  periodStart === null ? {} : { periodStart },
+                );
+
+                if (!result.ok) {
+                  setProblem(result.error);
+                  return;
+                }
+
+                // Straight to a file: the rows never leave the browser, and
+                // nothing of a carrier's pay run is written to disk by us.
+                const url = URL.createObjectURL(
+                  new Blob([result.data.csv], { type: 'text/csv' }),
+                );
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `pay-run-${periodStart ?? 'approved'}.csv`;
+                link.click();
+                URL.revokeObjectURL(url);
+
+                setSaid('Downloaded. Give it to the bank, then mark them paid.');
+              })
+            }
+          >
+            Export for the bank
+          </Button>
+        )}
+
+        {approvedIds.length === 0 ? null : (
+          <Button
+            disabled={pending || !ready}
+            onClick={() =>
+              run(async () => {
                 const result = await markSettlementsPaid({
                   settlementIds: approvedIds,
-                  reference: '',
+                  reference,
                 });
 
                 if (!result.ok) {

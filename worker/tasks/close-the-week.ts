@@ -1,5 +1,6 @@
 import type { Task } from 'graphile-worker';
-import { buildWeek, weekToBuild, type Books } from '../../src/server/services/settlements';
+import { weekContaining } from '../../src/domain/pay';
+import { carrierPay, buildWeek, weekToBuild, type Books } from '../../src/server/services/settlements';
 import { serviceDb } from '../db';
 
 /**
@@ -27,6 +28,13 @@ export const closeTheWeek: Task = async (payload, helpers) => {
     payload !== null && typeof payload === 'object' && 'company_id' in payload
       ? String((payload as { company_id: unknown }).company_id)
       : null;
+
+  // A particular week, when the office asked for one by day.
+  const day =
+    payload !== null && typeof payload === 'object' && 'day' in payload
+      ? (payload as { day: unknown }).day
+      : null;
+  const askedDay = typeof day === 'string' ? day : null;
 
   const { data: companies, error } = await db
     .from('companies')
@@ -56,7 +64,10 @@ export const closeTheWeek: Task = async (payload, helpers) => {
       if (Number.isFinite(hourNow) && hourNow < company.week_closes_at_hour) continue;
     }
 
-    const period = await weekToBuild(books);
+    const period =
+      askedDay === null
+        ? await weekToBuild(books)
+        : weekContaining(askedDay, (await carrierPay(books)).weekEndsOn);
 
     const week = await buildWeek(books, period, async (companyId) => {
       const { data, error: numbering } = await db.rpc('tm_next_settlement_number', {

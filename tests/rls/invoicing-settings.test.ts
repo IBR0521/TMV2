@@ -93,7 +93,7 @@ async function deliveredLoad(amountCents: number): Promise<string> {
 const invoiceRow = async (invoiceId: string) => {
   const { data } = await admin
     .from('invoices')
-    .select('due_on, subtotal_cents, tax_cents, total_cents')
+    .select('issued_on, due_on, subtotal_cents, tax_cents, total_cents')
     .eq('company_id', carrier.companyId)
     .eq('id', invoiceId)
     .single();
@@ -129,9 +129,10 @@ describe('the carrier default terms', () => {
     const invoiceId = await invoiceLoad(ctx, await deliveredLoad(100_000));
     const row = await invoiceRow(invoiceId);
 
-    // Issued today, due fifteen days later.
+    // Fifteen days after it was issued — read from the invoice itself rather
+    // than from a date in this file, which is only true on one day.
     const due = new Date(`${row.due_on}T00:00:00Z`);
-    const issued = new Date(`${TODAY}T00:00:00Z`);
+    const issued = new Date(`${row.issued_on}T00:00:00Z`);
     expect(Math.round((due.getTime() - issued.getTime()) / 86_400_000)).toBe(15);
   }, 120_000);
 });

@@ -8,6 +8,7 @@ import {
   periodWords,
   profileOn,
   totals,
+  weekContaining,
   type Advance,
   type Deduction,
   type PaidLoad,
@@ -500,5 +501,27 @@ describe('the week that just closed', () => {
 
   it('reads as a date range on the statement', () => {
     expect(periodWords('2026-11-23', '2026-11-29')).toBe('Nov 23 – Nov 29');
+  });
+});
+
+describe('the week a day falls in', () => {
+  it('is the Monday-to-Sunday week around it', () => {
+    // Wednesday 25 November 2026.
+    expect(weekContaining('2026-11-25', 0)).toEqual({
+      periodStart: '2026-11-23',
+      periodEnd: '2026-11-29',
+    });
+  });
+
+  it('counts the last day of the week as that week, not the next', () => {
+    expect(weekContaining('2026-11-29', 0).periodStart).toBe('2026-11-23');
+  });
+
+  it('follows a carrier who ends their week on a Friday', () => {
+    // Friday is 5; Saturday 28 November belongs to the week ending 4 December.
+    expect(weekContaining('2026-11-28', 5)).toEqual({
+      periodStart: '2026-11-28',
+      periodEnd: '2026-12-04',
+    });
   });
 });

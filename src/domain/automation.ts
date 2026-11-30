@@ -135,6 +135,15 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'suggest',
   },
   {
+    key: 'settlement.approved.tell_driver',
+    event: 'settlement.approved',
+    label: 'Pay is ready',
+    description:
+      'When a settlement is approved, tells that driver their pay statement '
+      + 'is on their phone. Nothing in the office has to happen.',
+    defaultMode: 'auto',
+  },
+  {
     key: 'invoice.overdue.remind',
     event: 'invoice.overdue',
     label: 'Overdue',
@@ -177,6 +186,9 @@ export function defaultModeFor(key: string): AutomationMode {
 const WORKER_LABELS: Record<string, string> = {
   'driver.fact.refused': 'Driver app',
   'driver.renewal': 'Driver paperwork',
+  // Raised by the driver themselves, through question_settlement_line, so it
+  // belongs to no rule.
+  'settlement.questioned': 'Pay query',
 };
 
 export function suggestionLabelFor(type: string): string {
@@ -220,6 +232,15 @@ export function suggestionLink(
     if (invoiceId === null || !UUID.test(invoiceId)) return null;
 
     return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+  }
+
+  // A driver asking about a line: accounting reads the settlement, decides,
+  // and puts any correction on next week. Nothing to accept.
+  if (actionName === 'open_settlement') {
+    const settlementId = typeof params.settlementId === 'string' ? params.settlementId : null;
+    if (settlementId === null || !UUID.test(settlementId)) return null;
+
+    return { href: `/pay/${settlementId}`, label: 'Open it' };
   }
 
   // A week's pay is read before it is approved, and approving eight people's

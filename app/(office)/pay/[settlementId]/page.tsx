@@ -163,6 +163,7 @@ export default async function SettlementPage({
               hoursWorked={settlement.hoursWorked}
               held={held}
               exceptions={settlement.exceptions.length}
+              hasStatement={settlement.hasStatement}
             />
           </Panel>
         </MainColumn>

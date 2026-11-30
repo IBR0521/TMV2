@@ -88,6 +88,42 @@ async function ratesFor(ctx: Ctx): Promise<Rates> {
 }
 
 /**
+ * What each driver is actually paid a mile, from phase 6's pay profiles.
+ *
+ * Phase 3 estimated every load at one carrier-wide figure, because real pay
+ * did not exist yet. It does now, so a load with a driver on it is estimated
+ * at that driver's own deal and the figure changes the moment somebody is
+ * assigned — which is the honest answer, and the one a dispatcher choosing
+ * between two drivers wants to see.
+ *
+ * Only per-mile and hourly deals have a figure a mile. A percentage or a flat
+ * rate per load is worked out from the load itself in src/domain/pay.ts, and
+ * guessing it per mile here would be a worse estimate than the carrier's own
+ * average.
+ */
+async function driverRates(ctx: Ctx, today: string): Promise<Map<string, number>> {
+  const { data, error } = await ctx.db
+    .from('pay_profiles')
+    .select('driver_id, basis, rate_cents, effective_from, effective_to')
+    .eq('company_id', ctx.companyId)
+    .eq('basis', 'per_mile')
+    .lte('effective_from', today)
+    .order('effective_from', { ascending: true });
+
+  if (error) fail(error, 'Driver pay could not be read.');
+
+  const rates = new Map<string, number>();
+
+  for (const row of data) {
+    if (row.effective_to !== null && row.effective_to < today) continue;
+    // Ordered oldest first, so the last one to land is the one in force.
+    rates.set(row.driver_id, row.rate_cents);
+  }
+
+  return rates;
+}
+
+/**
  * The next load number for this carrier.
  *
  * One UPDATE ... RETURNING, which Postgres serialises on the row: two
@@ -144,7 +180,8 @@ function chargesOf(rows: { amount_cents: number; bill_customer: boolean; pay_dri
  * disambiguate that are harder to read than the joining.
  */
 export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<LoadRow[]> {
-  const rates = await ratesFor(ctx);
+  const today = new Date().toISOString().slice(0, 10);
+  const [rates, perDriver] = await Promise.all([ratesFor(ctx), driverRates(ctx, today)]);
 
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
@@ -234,7 +271,16 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
       firstPickupAt: firstPickup?.appt_start ?? null,
       lastDeliveryAt: lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
-      estimate: estimateProfit({ charges: ownCharges, miles: row.total_miles, ...rates }),
+      estimate: estimateProfit({
+        charges: ownCharges,
+        miles: row.total_miles,
+        ...rates,
+        // This driver's own deal where there is one; the carrier's average
+        // until somebody is on the load.
+        driverPayCentsPerMile:
+          (row.driver_id === null ? undefined : perDriver.get(row.driver_id))
+          ?? rates.driverPayCentsPerMile,
+      }),
     };
   });
 }

@@ -1,3 +1,4 @@
+import { periodWords } from '../../src/domain/pay';
 import type { Rule } from './types';
 
 /**
@@ -51,6 +52,55 @@ export const weekClosedRule: Rule = {
         actionParams: {
           periodStart: typeof payload.periodStart === 'string' ? payload.periodStart : null,
         },
+      },
+    ];
+  },
+};
+
+/**
+ * A settlement approved: the driver hears about it.
+ *
+ * docs/build-plan.md, phase 6 step 7. Everything this needs is on the event —
+ * the trigger writes the whole settlement row into the payload — so the rule
+ * fetches nothing and costs nothing.
+ *
+ * It is a notification, not a card: nobody in the office has anything to do
+ * about it, and the driver has only to look. It leads to the screen rather
+ * than straight to a PDF, because the statement is filed against the
+ * settlement a moment after the approval and a link could be a second early.
+ */
+export const settlementApprovedRule: Rule = {
+  key: 'settlement.approved.tell_driver',
+  handle: (event) => {
+    const payload = event.payload;
+
+    const driverId = typeof payload.driver_id === 'string' ? payload.driver_id : null;
+    if (driverId === null) return [];
+
+    const net = typeof payload.net_cents === 'number' ? payload.net_cents : 0;
+    const start = typeof payload.period_start === 'string' ? payload.period_start : null;
+    const end = typeof payload.period_end === 'string' ? payload.period_end : null;
+
+    const money = `$${(net / 100).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+    const when = start === null || end === null ? 'last week' : periodWords(start, end);
+
+    return [
+      {
+        kind: 'notify',
+        driverId,
+        title: 'Your pay is ready',
+        body:
+          net === 0
+            ? `${when}. Nothing to pay this week — open it to see why.`
+            : `${when}. ${money}.`,
+        href: '/d/pay',
+        // One per settlement: approving, voiding and approving again should
+        // leave one notification on the phone, not three.
+        tag: `settlement:${event.subjectId ?? when}`,
       },
     ];
   },

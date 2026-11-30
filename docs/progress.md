@@ -1,5 +1,86 @@
 # Progress
 
+## Phase 6b — Settlements: the driver sees it
+
+**Status: built and proven on localhost.** An approved settlement becomes a PDF
+the driver can read on their phone, with a notification telling them it is
+there and a way to question any line on it that does not change a figure.
+Phase 6 is complete.
+
+### What is there
+
+1. **The pay statement PDF** (src/server/packet/statement.ts), built the
+   moment a settlement is approved — which is the moment the figures stop
+   moving, so a stored PDF can never disagree with the rows it came from. The
+   lines are signed and in order, because the point of a statement is that a
+   driver can add it up themselves. A long week runs onto a second sheet.
+2. **My pay, D4.** Their own settlements, newest open, every line with its
+   figure, and the statement to open through a link signed for five minutes.
+   Read from the server every time rather than cached like loads: a driver
+   does not need last month's pay at a dock with no signal, and a phone that
+   gets handed in should not be carrying it.
+3. **The notification**, through 4c's own plumbing: "Your pay is ready. Nov 16
+   – Nov 22. $555.00." One per settlement however often it is approved.
+4. **"Question this"** on any line. It goes through a database function that
+   proves the line is on a settlement of the caller's own, then writes the
+   card for accounting with the driver's words on it. It never changes a
+   figure — an approved settlement is locked, and the correction goes on next
+   week as an adjustment line.
+5. **The bank**: a payment reference kept on each settlement, bulk mark-paid,
+   and a CSV of the approved run. Plain columns rather than any provider's own
+   format — every one of them differs, and a carrier can map plain columns
+   into whatever their bank wants in a minute.
+6. **Pay, deductions and advances on the Driver page.** A new deal never edits
+   the old one: saving one closes the previous the day before, so last week's
+   loads keep the rate they were delivered under. This is also the only place
+   a new driver's pay can be set up, which until now was the database.
+7. **The placeholder estimate is gone.** Phase 3 costed every load at one
+   carrier-wide 60¢ a mile. A load with a driver on it is now estimated at
+   that driver's own per-mile deal, so the figure on the board changes the
+   moment somebody is assigned — which is what a dispatcher choosing between
+   two drivers wants to see.
+8. **"Build a week"**, by a day in it. The weekly job covers the Monday it
+   exists for; this covers the two times an office actually needs it — a week
+   the worker was down for, and the week before they started using TruckMates.
+
+### What this phase found
+
+- **"Build this week" had never worked.** The function picked the caller's
+  company with `min()` over a set of uuids, and Postgres has no `min(uuid)`:
+  every press raised. Nothing caught it because the weekly job does not go
+  through that function, and 6a built its weeks from the schedule. It has a
+  test of its own now, which is the only reason the next one like it will be
+  caught.
+- **An advance pointed at a settlement with no foreign key.** Written in 6a as
+  a bare uuid column, so nothing stopped it holding another carrier's id.
+  Composite key now, like every other link between tenant tables.
+- **A test that was only true on one day.** The invoicing settings test
+  compared a due date against a date written in the file; the clock rolled
+  past midnight and it failed. It reads the issue date off the invoice now.
+
+### What has actually been proven on localhost
+
+End to end, in one Playwright run: a load from a rate con, dispatched; the
+driver's pay set up on their own page at 62¢ a mile; the load picked up and
+delivered with no POD ever photographed; the week built on demand; the
+settlement held the load out and said why; "Pay it anyway" paid it at 390
+miles — **$241.80**; "Approve all" approved the week; the driver signed in on
+their phone, saw $241.80 and the statement; questioned a line in their own
+words, and the office found the card on Today with those words on it.
+
+And against the demo carrier: Ray Kim's statement, approved and opened as a
+PDF — "Alpha Freight · Pay statement · $853.80", the $125 lumper handed back
+on its own line, 28% of what was billed, $100 of escrow off, and the net
+agreeing with the screen to the cent.
+
+### What phase 6 does not do
+
+- **No bank payouts.** The transfer happens at the bank; TruckMates records
+  that it did, with the reference the carrier gives it.
+- **No per diem**, and no payroll-provider formats.
+- **A driver cannot see their pay profile**, only what each week came to. The
+  rate is a conversation for the office, not a screen in a truck stop.
+
 ## Phase 6a — Settlements: the money is right
 
 **Status: built and proven on localhost.** A week closes and every driver's

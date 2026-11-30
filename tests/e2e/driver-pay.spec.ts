@@ -1,0 +1,126 @@
+import { expect, test, type Browser } from '@playwright/test';
+import { signUp, uniqueAccount } from './support/accounts';
+import { arrangeALoad, inviteTheDriver } from './support/driver';
+
+/**
+ * Phase 6: a week of work becomes pay the driver can read.
+ *
+ * docs/build-plan.md, phase 6 "done when": "Playwright: Monday card → review
+ * exceptions → Approve all → driver sees the statement."
+ *
+ * The load here is delivered by the office rather than by a POD at a dock,
+ * which is deliberate: it leaves the load without a proof of delivery, and a
+ * load with no POD is exactly the exception the Settlements screen exists to
+ * show. driver-paperwork.spec.ts covers the POD half.
+ */
+test.setTimeout(240_000);
+
+const today = (): string => new Date().toISOString().slice(0, 10);
+
+async function aWeekOfWork(browser: Browser) {
+  const office = await browser.newContext();
+  const officePage = await office.newPage();
+  const { driverName } = await arrangeALoad(officePage);
+
+  // How this driver is paid. Without it their loads pay nothing, and the
+  // settlement says so rather than quietly settling at zero.
+  await officePage.goto('/fleet');
+  await officePage.getByRole('link', { name: driverName }).click();
+  await expect(officePage.getByRole('region', { name: 'Pay' })).toContainText('no pay deal yet');
+
+  await officePage.getByLabel('Paid by').selectOption('per_mile');
+  await officePage.getByLabel('Rate', { exact: true }).fill('0.62');
+  await officePage.getByLabel('From', { exact: true }).fill('2026-01-01');
+  await officePage.getByRole('button', { name: 'Set the pay' }).click();
+  await expect(officePage.getByText('From that day on')).toBeVisible({ timeout: 30_000 });
+
+  // The load out and back: picked up, then delivered. No POD was ever
+  // photographed, which is the point.
+  await officePage.goto('/loads');
+  await officePage.getByRole('link', { name: /^#\d+$/ }).first().click();
+  await officePage.getByRole('button', { name: 'Mark picked up' }).click();
+  await expect(officePage.getByRole('button', { name: 'Mark delivered' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await officePage.getByRole('button', { name: 'Mark delivered' }).click();
+  await expect(officePage.getByText('Delivered').first()).toBeVisible({ timeout: 30_000 });
+
+  return { office, officePage, driverName };
+}
+
+test('a week of work becomes pay the driver can read', async ({ browser }) => {
+  const { office, officePage, driverName } = await aWeekOfWork(browser);
+
+  // Build the week this load was delivered in, rather than waiting until
+  // Monday for the job to do it.
+  await officePage.goto('/pay');
+  await officePage.getByLabel('A day in the week to build').fill(today());
+  await officePage.getByRole('button', { name: 'Build this week' }).click();
+  // The worker does the building; this is the office being told it was asked.
+  await expect(officePage.getByText(/Building the week/)).toBeVisible({ timeout: 30_000 });
+
+  await expect(async () => {
+    await officePage.goto('/pay');
+    await expect(officePage.getByRole('region', { name: 'Settlements' })).toContainText(
+      driverName,
+      { timeout: 5_000 },
+    );
+  }).toPass({ timeout: 90_000 });
+
+  // The exception first: the load has no POD, so it is held out and the
+  // settlement comes to nothing until somebody decides.
+  await expect(officePage.getByText('Needs a look').first()).toBeVisible();
+  await expect(officePage.getByRole('button', { name: /^Approve all/ })).toBeHidden();
+
+  await officePage.getByRole('link', { name: driverName }).click();
+  await expect(officePage.getByText('no proof of delivery')).toBeVisible();
+
+  await officePage.getByRole('button', { name: 'Pay it anyway' }).click();
+  await expect(officePage.getByText('is on this settlement')).toBeVisible({ timeout: 30_000 });
+
+  // 390 miles at 62 cents, from the rate con the load was made out of.
+  await expect(officePage.getByText('$241.80').first()).toBeVisible();
+
+  // Then the week is approved in one click, from the list.
+  await officePage.goto('/pay');
+  await officePage.getByRole('button', { name: /^Approve all/ }).click();
+  await expect(officePage.getByText(/approved/)).toBeVisible({ timeout: 30_000 });
+
+  // The driver, on their phone.
+  const driver = uniqueAccount('driver');
+  const link = await inviteTheDriver(officePage, driver.email);
+
+  const phone = await browser.newContext();
+  const phonePage = await phone.newPage();
+
+  await signUp(phonePage, driver.email, driver.name);
+  await expect(phonePage).toHaveURL(/\/onboarding$/);
+
+  await phonePage.goto(new URL(link).pathname);
+  await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+
+  await phonePage.goto('/d/pay');
+  await expect(phonePage.getByText('$241.80').first()).toBeVisible({ timeout: 30_000 });
+  await expect(phonePage.getByText('Approved')).toBeVisible();
+  await expect(phonePage.getByRole('button', { name: 'Open statement' })).toBeVisible();
+
+  // And a line they do not recognise goes back to the office, without
+  // changing a figure.
+  await phonePage.getByRole('button', { name: 'Question this' }).first().click();
+  await phonePage.getByLabel('What looks wrong').fill('I make it 410 miles, not 390.');
+  await phonePage.getByRole('button', { name: 'Send it' }).click();
+  await expect(phonePage.getByText('The office has it')).toBeVisible({ timeout: 30_000 });
+
+  await expect(async () => {
+    await officePage.goto('/today');
+    await expect(officePage.getByText(/is asking about settlement/)).toBeVisible({
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 60_000 });
+
+  await expect(officePage.getByText('I make it 410 miles, not 390.')).toBeVisible();
+
+  await office.close();
+  await phone.close();
+});

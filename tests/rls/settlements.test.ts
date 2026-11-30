@@ -537,3 +537,37 @@ describe('the settlements list', () => {
     expect(rows.every((row) => row.periodLabel.includes('–'))).toBe(true);
   }, 120_000);
 });
+
+/**
+ * "Build this week", the button on the Settlements screen.
+ *
+ * It is here because it was broken for a whole phase without anybody
+ * noticing: the function picked the caller's company with min() over a set of
+ * uuids, which Postgres has no operator for, and every press raised. The
+ * weekly job does not go through it, so nothing else would ever catch it.
+ */
+describe('asking for a week to be built', () => {
+  it('is accepted from the office, for their own carrier', async () => {
+    const { error } = await ctx.db.rpc('request_week_build', { p_day: PERIOD.periodStart });
+
+    expect(error).toBeNull();
+  }, 120_000);
+
+  it('is accepted with no day at all, meaning the week that just closed', async () => {
+    const { error } = await ctx.db.rpc('request_week_build', {});
+
+    expect(error).toBeNull();
+  }, 120_000);
+
+  it('refuses a week that has not happened yet', async () => {
+    const { error } = await ctx.db.rpc('request_week_build', { p_day: '2099-01-01' });
+
+    expect(error?.message).toContain('has not happened yet');
+  }, 120_000);
+
+  it('is not something a driver can ask for', async () => {
+    const { error } = await carrier.people.driver.db.rpc('request_week_build', {});
+
+    expect(error).not.toBeNull();
+  }, 120_000);
+});

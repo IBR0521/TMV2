@@ -11,6 +11,7 @@ import {
   type PaidLoad,
   type PayProfile,
   type PercentBase,
+  type PayBasis,
   type SettlementException,
   type SettlementLine,
 } from '@/domain/pay';
@@ -20,6 +21,7 @@ import { localDateOf, todayInZone } from '../clock';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { buildStatementFor } from './statement';
 
 /**
  * Building a week's settlements, and everything the office does to a draft.
@@ -662,6 +664,8 @@ export type SettlementDetail = {
     paidAt: string | null;
     paidReference: string | null;
     voidReason: string | null;
+    /** The pay statement PDF, filed when it was approved. */
+    hasStatement: boolean;
   };
   lines: SettlementLineRow[];
   held: HeldLoad[];
@@ -670,7 +674,7 @@ export type SettlementDetail = {
 export async function getSettlement(ctx: Ctx, settlementId: string): Promise<SettlementDetail | null> {
   const { data, error } = await ctx.db
     .from('settlements')
-    .select('id, settlement_number, driver_id, period_start, period_end, status, gross_cents, deductions_cents, net_cents, carried_in_cents, carried_out_cents, hours_worked, exceptions, approved_at, paid_at, paid_reference, void_reason, drivers(name)')
+    .select('id, settlement_number, driver_id, period_start, period_end, status, gross_cents, deductions_cents, net_cents, carried_in_cents, carried_out_cents, hours_worked, exceptions, approved_at, paid_at, paid_reference, void_reason, statement_path, drivers(name)')
     .eq('company_id', ctx.companyId)
     .eq('id', settlementId)
     .maybeSingle();
@@ -745,6 +749,7 @@ export async function getSettlement(ctx: Ctx, settlementId: string): Promise<Set
       paidAt: data.paid_at,
       paidReference: data.paid_reference,
       voidReason: data.void_reason,
+      hasStatement: data.statement_path !== null,
     },
     lines: lines.data.map((line) => ({
       id: line.id,
@@ -987,9 +992,12 @@ export async function rebuild(ctx: Ctx, settlementId: string): Promise<void> {
   await rebuildDraft(booksOf(ctx), settlementId);
 }
 
-/** Ask the worker to build the week that has just closed. */
-export async function requestWeekBuild(ctx: Ctx): Promise<void> {
-  const { error } = await ctx.db.rpc('request_week_build');
+/**
+ * Ask the worker to build a week: the one that has just closed, or the one
+ * containing a day the office picked.
+ */
+export async function requestWeekBuild(ctx: Ctx, day?: string): Promise<void> {
+  const { error } = await ctx.db.rpc('request_week_build', { p_day: day ?? undefined });
   if (error) fail(error, 'The week could not be built just now.');
 }
 
@@ -1033,6 +1041,11 @@ export async function approve(ctx: Ctx, settlementId: string): Promise<void> {
     .eq('status', 'draft');
 
   if (error) fail(error, 'That settlement could not be approved.');
+
+  // The statement is built now, because this is the moment the figures stop
+  // moving: an approved settlement cannot be changed, so a stored PDF can
+  // never disagree with the rows it came from.
+  await buildStatementFor(ctx, settlementId);
 
   await audit.record(ctx, {
     action: 'settlement.approved',
@@ -1141,5 +1154,352 @@ export async function voidSettlement(
     subjectType: 'settlement',
     subjectId: settlementId,
     after: { reason },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The bank
+// ---------------------------------------------------------------------------
+/** One field of a CSV, quoted so a comma in a name cannot shift a column. */
+function csvField(value: string | number): string {
+  const text = String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+/**
+ * The pay run as a CSV, for the bank or a payroll provider.
+ *
+ * docs/build-plan.md, phase 6 step 8. Plain columns, not any provider's own
+ * format: every one of them differs, nobody has asked for a particular one,
+ * and a carrier can map plain columns into whatever their bank wants in a
+ * minute. The money leaves the bank, not TruckMates.
+ *
+ * Approved and not yet paid, which is exactly the list somebody is about to
+ * pay. Marking them paid afterwards is a separate click, because the transfer
+ * can fail and the record should say what really happened.
+ */
+export async function payRunCsv(ctx: Ctx, periodStart?: string): Promise<string> {
+  const rows = (await listSettlements(ctx, periodStart)).filter(
+    (row) => row.status === 'approved',
+  );
+
+  const header = [
+    'Settlement',
+    'Driver',
+    'Period start',
+    'Period end',
+    'Gross',
+    'Deductions',
+    'Net',
+  ];
+
+  const lines = [
+    header.map(csvField).join(','),
+    ...rows.map((row) =>
+      [
+        csvField(row.settlementNumber),
+        csvField(row.driverName),
+        csvField(row.periodStart),
+        csvField(row.periodEnd),
+        csvField((row.grossCents / 100).toFixed(2)),
+        csvField((row.deductionsCents / 100).toFixed(2)),
+        csvField((row.netCents / 100).toFixed(2)),
+      ].join(','),
+    ),
+  ];
+
+  // A trailing newline: a file without one is a file some tools silently drop
+  // the last row of.
+  return `${lines.join('\n')}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// How a driver is paid
+// ---------------------------------------------------------------------------
+export type PayProfileRow = {
+  id: string;
+  basis: PayBasis;
+  rateCents: number;
+  percentBp: number;
+  minimumCents: number | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  notes: string | null;
+  /** True for the one in force today. */
+  current: boolean;
+};
+
+export type DeductionRow = {
+  id: string;
+  kind: string;
+  description: string;
+  amountCents: number;
+  frequency: 'weekly' | 'monthly';
+  startsOn: string;
+  endsOn: string | null;
+};
+
+export type AdvanceRow = {
+  id: string;
+  paidOn: string;
+  amountCents: number;
+  note: string | null;
+  /** Null while it is still waiting to come off a settlement. */
+  settlementNumber: string | null;
+  voided: boolean;
+};
+
+export type DriverPay = {
+  profiles: PayProfileRow[];
+  deductions: DeductionRow[];
+  advances: AdvanceRow[];
+};
+
+export async function driverPay(ctx: Ctx, driverId: string, today: string): Promise<DriverPay> {
+  const [profiles, deductions, advances] = await Promise.all([
+    ctx.db
+      .from('pay_profiles')
+      .select('id, basis, rate_cents, percent_bp, minimum_cents, effective_from, effective_to, notes')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .order('effective_from', { ascending: false }),
+    ctx.db
+      .from('recurring_deductions')
+      .select('id, kind, description, amount_cents, frequency, starts_on, ends_on')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .order('starts_on', { ascending: false }),
+    ctx.db
+      .from('driver_advances')
+      .select('id, paid_on, amount_cents, note, voided_at, settlements(settlement_number)')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .order('paid_on', { ascending: false })
+      .limit(40),
+  ]);
+
+  if (profiles.error) fail(profiles.error, 'That driver’s pay could not be read.');
+  if (deductions.error) fail(deductions.error, 'That driver’s deductions could not be read.');
+  if (advances.error) fail(advances.error, 'That driver’s advances could not be read.');
+
+  return {
+    profiles: profiles.data.map((row) => ({
+      id: row.id,
+      basis: row.basis,
+      rateCents: row.rate_cents,
+      percentBp: row.percent_bp,
+      minimumCents: row.minimum_cents,
+      effectiveFrom: row.effective_from,
+      effectiveTo: row.effective_to,
+      notes: row.notes,
+      current: row.effective_from <= today && (row.effective_to === null || row.effective_to >= today),
+    })),
+    deductions: deductions.data.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      description: row.description ?? row.kind,
+      amountCents: row.amount_cents,
+      frequency: row.frequency,
+      startsOn: row.starts_on,
+      endsOn: row.ends_on,
+    })),
+    advances: advances.data.map((row) => ({
+      id: row.id,
+      paidOn: row.paid_on,
+      amountCents: row.amount_cents,
+      note: row.note,
+      settlementNumber: row.settlements?.settlement_number ?? null,
+      voided: row.voided_at !== null,
+    })),
+  };
+}
+
+export type PayProfileInput = {
+  driverId: string;
+  basis: PayBasis;
+  rateCents: number;
+  percentBp: number;
+  minimumCents: number | null;
+  effectiveFrom: string;
+  notes: string | null;
+};
+
+/**
+ * Put a driver on a new deal.
+ *
+ * The one in force is closed the day before the new one starts rather than
+ * edited, because a load is paid by the profile in force when it was
+ * delivered: rewriting today's rate would rewrite last week's pay with it.
+ */
+export async function setPayProfile(ctx: Ctx, input: PayProfileInput): Promise<void> {
+  const previous = await ctx.db
+    .from('pay_profiles')
+    .select('id, effective_from')
+    .eq('company_id', ctx.companyId)
+    .eq('driver_id', input.driverId)
+    .is('effective_to', null)
+    .maybeSingle();
+
+  if (previous.error) fail(previous.error, 'That driver’s pay could not be read.');
+
+  if (previous.data !== null) {
+    if (previous.data.effective_from >= input.effectiveFrom) {
+      throw new ActionError(
+        'A new deal starts after the one it replaces. Pick a later day.',
+      );
+    }
+
+    const ends = new Date(`${input.effectiveFrom}T00:00:00Z`);
+    ends.setUTCDate(ends.getUTCDate() - 1);
+
+    const { error } = await ctx.db
+      .from('pay_profiles')
+      .update({ effective_to: ends.toISOString().slice(0, 10) })
+      .eq('company_id', ctx.companyId)
+      .eq('id', previous.data.id);
+
+    if (error) fail(error, 'The old pay profile could not be closed.');
+  }
+
+  const { error } = await ctx.db.from('pay_profiles').insert({
+    company_id: ctx.companyId,
+    driver_id: input.driverId,
+    basis: input.basis,
+    rate_cents: input.rateCents,
+    percent_bp: input.percentBp,
+    minimum_cents: input.minimumCents,
+    effective_from: input.effectiveFrom,
+    notes: input.notes,
+  });
+
+  if (error) fail(error, 'That pay profile could not be saved.');
+
+  await audit.record(ctx, {
+    action: 'pay_profile.set',
+    subjectType: 'driver',
+    subjectId: input.driverId,
+    after: {
+      basis: input.basis,
+      rateCents: input.rateCents,
+      percentBp: input.percentBp,
+      effectiveFrom: input.effectiveFrom,
+    },
+  });
+}
+
+export type DeductionInput = {
+  driverId: string;
+  kind: string;
+  description: string;
+  amountCents: number;
+  frequency: 'weekly' | 'monthly';
+};
+
+export async function addDeduction(ctx: Ctx, input: DeductionInput): Promise<void> {
+  const { error } = await ctx.db.from('recurring_deductions').insert({
+    company_id: ctx.companyId,
+    driver_id: input.driverId,
+    kind: input.kind,
+    description: input.description,
+    amount_cents: input.amountCents,
+    frequency: input.frequency,
+  });
+
+  if (error) fail(error, 'That deduction could not be added.');
+
+  await audit.record(ctx, {
+    action: 'deduction.added',
+    subjectType: 'driver',
+    subjectId: input.driverId,
+    after: { kind: input.kind, amountCents: input.amountCents, frequency: input.frequency },
+  });
+}
+
+/** Stop a deduction from the day it is ended, rather than deleting its history. */
+export async function endDeduction(ctx: Ctx, deductionId: string, on: string): Promise<void> {
+  const { data, error } = await ctx.db
+    .from('recurring_deductions')
+    .update({ ends_on: on })
+    .eq('company_id', ctx.companyId)
+    .eq('id', deductionId)
+    .select('driver_id, kind')
+    .maybeSingle();
+
+  if (error) fail(error, 'That deduction could not be stopped.');
+  if (data === null) throw new ActionError('That deduction is no longer there.');
+
+  await audit.record(ctx, {
+    action: 'deduction.ended',
+    subjectType: 'driver',
+    subjectId: data.driver_id,
+    after: { kind: data.kind, endsOn: on },
+  });
+}
+
+export type AdvanceInput = {
+  driverId: string;
+  paidOn: string;
+  amountCents: number;
+  note: string | null;
+};
+
+/** Money handed over mid-week. It comes off the settlement for that week. */
+export async function recordAdvance(ctx: Ctx, input: AdvanceInput): Promise<void> {
+  const { error } = await ctx.db.from('driver_advances').insert({
+    company_id: ctx.companyId,
+    driver_id: input.driverId,
+    paid_on: input.paidOn,
+    amount_cents: input.amountCents,
+    note: input.note,
+    created_by: ctx.userId,
+  });
+
+  if (error) fail(error, 'That advance could not be recorded.');
+
+  await audit.record(ctx, {
+    action: 'advance.recorded',
+    subjectType: 'driver',
+    subjectId: input.driverId,
+    after: { paidOn: input.paidOn, amountCents: input.amountCents },
+  });
+}
+
+/**
+ * An advance recorded by mistake.
+ *
+ * Voided, never deleted (CLAUDE.md rule 2) — and only while it is still
+ * waiting: one that has already come off an approved settlement is part of
+ * that settlement now, and the correction goes on the next one.
+ */
+export async function voidAdvance(ctx: Ctx, advanceId: string, reason: string): Promise<void> {
+  const { data: advance, error } = await ctx.db
+    .from('driver_advances')
+    .select('id, driver_id, settlement_id, amount_cents')
+    .eq('company_id', ctx.companyId)
+    .eq('id', advanceId)
+    .maybeSingle();
+
+  if (error) fail(error, 'That advance could not be read.');
+  if (advance === null) throw new ActionError('That advance is no longer there.');
+
+  if (advance.settlement_id !== null) {
+    throw new ActionError(
+      'That advance is already on a settlement. Put the correction on the next one.',
+    );
+  }
+
+  const { error: voided } = await ctx.db
+    .from('driver_advances')
+    .update({ voided_at: new Date().toISOString(), void_reason: reason })
+    .eq('company_id', ctx.companyId)
+    .eq('id', advanceId);
+
+  if (voided) fail(voided, 'That advance could not be voided.');
+
+  await audit.record(ctx, {
+    action: 'advance.voided',
+    subjectType: 'driver',
+    subjectId: advance.driver_id,
+    after: { amountCents: advance.amount_cents, reason },
   });
 }

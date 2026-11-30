@@ -8,6 +8,7 @@ import {
   addSettlementLine,
   approveSettlement,
   includeHeldLoad,
+  openStatement,
   rebuildSettlement,
   removeSettlementLine,
   setSettlementHours,
@@ -31,6 +32,7 @@ export function SettlementActions({
   hoursWorked,
   held,
   exceptions,
+  hasStatement,
 }: {
   settlementId: string;
   status: 'draft' | 'approved' | 'paid' | 'void';
@@ -39,6 +41,7 @@ export function SettlementActions({
   hoursWorked: number;
   held: Held[];
   exceptions: number;
+  hasStatement: boolean;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -73,6 +76,34 @@ export function SettlementActions({
         </Notice>
       )}
       {said === null ? null : <Notice label="Done">{said}</Notice>}
+
+      {!hasStatement ? null : (
+        <FormActions>
+          <Button
+            disabled={pending || !ready}
+            onClick={() => {
+              // The tab is opened before the await: a browser blocks a window
+              // opened after one, and the office gets nothing.
+              const tab = window.open('', '_blank');
+
+              startTransition(async () => {
+                const result = await openStatement({ settlementId });
+
+                if (!result.ok) {
+                  tab?.close();
+                  setProblem(result.error);
+                  return;
+                }
+
+                if (tab === null) window.location.href = result.data.url;
+                else tab.location.href = result.data.url;
+              });
+            }}
+          >
+            Open the statement
+          </Button>
+        </FormActions>
+      )}
 
       {!draft ? null : (
         <>

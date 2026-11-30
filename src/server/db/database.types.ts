@@ -313,6 +313,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "drivers"
       referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "driver_advances_settlement_fkey"
+      columns: ["company_id","settlement_id"]
+isOneToOne: false
+      referencedRelation: "settlements"
+      referencedColumns: ["company_id","id"]
     }
                   ]
                 },"driver_facts": {
@@ -1176,8 +1182,11 @@ isOneToOne: false
 "create_invoice_for_load":
 { Args: { "p_load_id": string }; Returns: string
                            },
+"question_settlement_line":
+{ Args: { "p_line_id": string,"p_note": string }; Returns: string
+                           },
 "request_week_build":
-{ Args: Record<PropertyKey, never>; Returns: undefined
+{ Args: { "p_day"?: string }; Returns: undefined
                            },
 "tm_accept_invitation":
 { Args: { "p_token": string }; Returns: string

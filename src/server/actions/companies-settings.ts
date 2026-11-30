@@ -55,6 +55,7 @@ export const updateCompany = action(
     timezone: z.string().trim().refine(isUsTimezone, 'Choose one of the US time zones.'),
     driverPayCentsPerMile: cents('driver pay'),
     fuelCentsPerMile: cents('fuel'),
+    weeklyDigest: z.boolean().optional().default(true),
   }),
   ['owner'],
   async (ctx, input) => {
@@ -66,6 +67,7 @@ export const updateCompany = action(
       timezone: input.timezone,
       driverPayCentsPerMile: input.driverPayCentsPerMile,
       fuelCentsPerMile: input.fuelCentsPerMile,
+      weeklyDigest: input.weeklyDigest,
     });
 
     revalidatePath('/settings/company');

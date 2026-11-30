@@ -20,6 +20,7 @@ export type CompanyDraft = {
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
   address: string | null;
+  weeklyDigest: boolean;
 };
 
 export function CompanyForm({ company }: { company: CompanyDraft }) {
@@ -34,6 +35,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
   const [timezone, setTimezone] = useState(company.timezone);
   const [driverPay, setDriverPay] = useState(String(company.driverPayCentsPerMile));
   const [fuel, setFuel] = useState(String(company.fuelCentsPerMile));
+  const [digest, setDigest] = useState(company.weeklyDigest ? 'on' : 'off');
 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -53,6 +55,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
         timezone,
         driverPayCentsPerMile: driverPay,
         fuelCentsPerMile: fuel,
+        weeklyDigest: digest === 'on',
       });
 
       if (!result.ok) {
@@ -121,6 +124,20 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
           error={first('fuelCentsPerMile')}
         >
           <Input value={fuel} aria-label="Fuel in cents a mile" onChange={(e) => setFuel(e.target.value)} />
+        </Field>
+
+        <Field
+          label="Monday digest"
+          hint="Last week in numbers and the three things waiting, by email to every owner."
+        >
+          <Select
+            value={digest}
+            aria-label="Monday digest"
+            onChange={(e) => setDigest(e.target.value)}
+          >
+            <option value="on">Send it</option>
+            <option value="off">Do not send it</option>
+          </Select>
         </Field>
       </FormGrid>
 

@@ -29,6 +29,7 @@ export default async function CompanyPage() {
             mcNumber: company.mcNumber,
             dotNumber: company.dotNumber,
             timezone: company.timezone,
+            weeklyDigest: company.weeklyDigest,
             driverPayCentsPerMile: company.driverPayCentsPerMile,
             fuelCentsPerMile: company.fuelCentsPerMile,
           }}

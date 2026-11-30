@@ -24,6 +24,7 @@
     "db:reset": "supabase db reset && pnpm worker:migrate",
     "db:types": "supabase gen types typescript --local --schema public > src/server/db/database.types.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "digest:preview": "tsx scripts/preview-digest.ts",
     "db:env": "tsx scripts/write-env-local.ts",
     "vapid": "tsx scripts/vapid.ts",
     "worker:migrate": "tsx scripts/worker-migrate.ts",

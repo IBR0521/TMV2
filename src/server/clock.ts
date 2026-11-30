@@ -44,3 +44,31 @@ export function localDateOf(instant: string, timezone: string): string {
     return instant.slice(0, 10);
   }
 }
+
+/**
+ * The hour of the day, 0 to 23, in a given zone.
+ *
+ * For jobs that should land at a civilised hour wherever the carrier is: the
+ * Monday digest runs every hour and sends each carrier theirs once the
+ * morning has started where they are.
+ */
+export function hourInZone(timezone: string): number {
+  try {
+    const hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    // en-GB gives "24" for midnight in some runtimes.
+    return Number(hour) % 24;
+  } catch {
+    return new Date().getUTCHours();
+  }
+}
+
+/** The day of the week in a zone: 0 is Sunday, as Postgres and JS both count. */
+export function weekdayInZone(timezone: string): number {
+  const date = todayInZone(timezone);
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}

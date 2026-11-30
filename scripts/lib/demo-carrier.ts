@@ -310,7 +310,10 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
   // Seventy runs over ten weeks, four or five a week per truck in rotation,
   // and a handful still out on the road or waiting to go.
   for (let index = 0; index < 72; index += 1) {
-    const back = 70 - Math.floor(index * 0.95);
+    // Ten weeks, ending a few days ago rather than a fortnight ago: the
+    // Monday digest covers the week that just closed, and a demo whose last
+    // delivery was three weeks back has nothing to say in it.
+    const back = 70 - Math.round(index * 1.02);
     const driver = DRIVERS[index % DRIVERS.length]!;
     const truck = TRUCKS[index % TRUCKS.length]!;
     const customer = pick(next, CUSTOMERS);
@@ -335,7 +338,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
           ? 'booked'
           : index >= 66
             ? 'dispatched'
-            : back > 4
+            : back >= 2
               ? 'delivered'
               : 'in_transit';
 

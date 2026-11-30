@@ -10,6 +10,7 @@ import { closeTheWeek } from './tasks/close-the-week';
 import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
 import { geocodeFacilities } from './tasks/geocode-facilities';
 import { processEvent } from './tasks/process-event';
+import { sendWeeklyDigest } from './tasks/send-weekly-digest';
 import { sweepEvents } from './tasks/sweep-events';
 
 /**
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
       sweep_events: sweepEvents,
       check_compliance_expiry: checkComplianceExpiry,
       check_maintenance_due: checkMaintenanceDue,
+      send_weekly_digest: sendWeeklyDigest,
       geocode_facilities: geocodeFacilities,
       apply_driver_facts: applyDriverFacts,
       check_overdue_invoices: checkOverdueInvoices,
@@ -65,6 +67,9 @@ async function main(): Promise<void> {
       // And after that: what the shop is owed, on Today with the rest of
       // the morning's post.
       '45 11 * * * check_maintenance_due',
+      // Every hour, every day: the job itself decides whose Monday morning it
+      // is, in their own zone, and skips a carrier whose week is covered.
+      '5 * * * * send_weekly_digest',
     ].join('\n'),
   });
 
@@ -90,6 +95,7 @@ async function main(): Promise<void> {
             'apply_driver_facts',
             'check_overdue_invoices',
             'check_maintenance_due',
+            'send_weekly_digest',
           ],
         }),
       );

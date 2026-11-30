@@ -90,6 +90,16 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'document.uploaded.receipt',
+    event: 'document.uploaded',
+    label: 'Receipts',
+    description:
+      'Reads a receipt a driver photographed and offers it as a cost or a '
+      + 'tank of fuel. You check the figures against the photo before it is '
+      + 'filed.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'document.uploaded.lumper',
     event: 'document.uploaded',
     label: 'Lumper receipts',
@@ -232,6 +242,12 @@ export function suggestionLink(
     if (invoiceId === null || !UUID.test(invoiceId)) return null;
 
     return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+  }
+
+  // A receipt a stand-in invented figures for: the Costs screen, where
+  // somebody types what the photograph actually says.
+  if (actionName === 'open_costs') {
+    return { href: '/costs', label: 'Open Costs' };
   }
 
   // A driver asking about a line: accounting reads the settlement, decides,

@@ -52,7 +52,8 @@ function storedLook(extracted: unknown): { verdict: PhotoVerdict; outcome: Photo
   return { verdict: held.verdict as PhotoVerdict, outcome: held.outcome as PhotoOutcome };
 }
 
-async function fetchFile(
+/** Shared with the receipt pipeline next door, which fetches the same way. */
+export async function fetchDocumentFile(
   companyId: string,
   fileId: string,
 ): Promise<{ source: Source; sha256: string } | null> {
@@ -147,7 +148,7 @@ export async function lookAtDocument(
     return { documentId, ...where, verdict: null, outcome: null, because: null, standIn: false };
   }
 
-  const file = await fetchFile(companyId, document.file_id);
+  const file = await fetchDocumentFile(companyId, document.file_id);
   if (file === null) {
     const because = 'That file could not be opened.';
     await finish(companyId, documentId, {

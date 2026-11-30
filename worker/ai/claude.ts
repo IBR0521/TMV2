@@ -1,10 +1,18 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
+import { EXPENSE_CATEGORIES } from '../../src/domain/expense-kinds';
 import { CHARGE_KINDS, parseMoneyToCents } from '../../src/domain/load';
 import { PHOTO_KINDS, type PhotoKind } from '../../src/domain/photo';
 import type { DraftCharge, DraftStop, RateConDraft } from '../../src/domain/rate-con';
-import { isPdf, type Look, type Reader, type Reading, type Source } from './reader';
+import {
+  isPdf,
+  type Look,
+  type Reader,
+  type Reading,
+  type ReceiptReading,
+  type Source,
+} from './reader';
 
 /**
  * Asking Claude what a rate confirmation says.
@@ -335,8 +343,122 @@ export function claudeReader(): Reader {
         return { ok: false, because: because(error), raw: null, model, costMicros: 0 };
       }
     },
+
+    readReceipt: async (source, model): Promise<ReceiptReading> => {
+      try {
+        const response = await client.messages.parse({
+          model,
+          max_tokens: 4_000,
+          system: TILL_ROLL,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                body(source)[0]!,
+                {
+                  type: 'text',
+                  text:
+                    'Read this receipt. Give the figures exactly as printed, and '
+                    + 'leave anything you cannot make out empty rather than '
+                    + 'guessing at it.',
+                },
+              ],
+            },
+          ],
+          output_config: {
+            format: zodOutputFormat(Receipt),
+            // Reading printed figures off a photograph is looking, not
+            // reasoning, and this runs on every receipt a driver sends.
+            effort: 'low',
+          },
+        });
+
+        const spent = costMicros(
+          model,
+          response.usage.input_tokens,
+          response.usage.output_tokens,
+        );
+
+        if (response.stop_reason === 'refusal' || response.parsed_output === null) {
+          return {
+            ok: false,
+            because: 'The reader could not read that receipt.',
+            raw: response.stop_details ?? response.content,
+            model,
+            costMicros: spent,
+          };
+        }
+
+        const raw = response.parsed_output;
+        const problems = [...raw.problems];
+
+        const amountCents = raw.total === null ? null : parseMoneyToCents(raw.total);
+        if (raw.total !== null && amountCents === null) {
+          problems.push('The total printed on it is not an amount we could read.');
+        }
+
+        return {
+          ok: true,
+          draft: {
+            boughtOn: raw.boughtOn,
+            vendor: raw.vendor,
+            amountCents,
+            gallons: raw.gallons,
+            state: raw.state === null ? null : raw.state.toUpperCase(),
+            category: raw.category,
+            problems,
+          },
+          raw,
+          model,
+          costMicros: spent,
+        };
+      } catch (error: unknown) {
+        return { ok: false, because: because(error), raw: null, model, costMicros: 0 };
+      }
+    },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Reading a receipt
+// ---------------------------------------------------------------------------
+const Receipt = z.object({
+  boughtOn: z
+    .string()
+    .nullable()
+    .describe('The day printed on it, as YYYY-MM-DD. Empty if none can be made out.'),
+  vendor: z.string().nullable().describe('Who was paid, as printed at the top.'),
+  total: z
+    .string()
+    .nullable()
+    .describe('The total actually paid, as printed: "429.00". Not the subtotal, not the tax.'),
+  gallons: z
+    .number()
+    .nullable()
+    .describe('Fuel only: gallons pumped, to three decimals if printed that way.'),
+  state: z
+    .string()
+    .nullable()
+    .describe(
+      'Fuel only: the two-letter state it was pumped in, from the address on '
+      + 'the receipt. This decides a tax return, so leave it empty rather than '
+      + 'guessing from the chain.',
+    ),
+  category: z
+    .enum([...EXPENSE_CATEGORIES])
+    .nullable()
+    .describe('What the cost is for, if it is obvious. Empty if it is not.'),
+  problems: z
+    .array(z.string())
+    .describe('Anything on it you could not make out, in plain words. Empty if none.'),
+});
+
+const TILL_ROLL =
+  'You are reading a receipt a truck driver photographed at a pump or a '
+  + 'counter. It is thermal paper: creased, sometimes faded, often at an '
+  + 'angle. Read what is printed and nothing else. Every figure you give is '
+  + 'going onto a tax return and into somebody\'s pay, so an empty field is '
+  + 'always better than a guess.';
 
 // ---------------------------------------------------------------------------
 // Looking at a photograph

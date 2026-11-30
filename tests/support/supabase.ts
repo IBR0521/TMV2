@@ -259,7 +259,33 @@ async function fillEveryTenantTable(
     .single();
   if (settlement.error) throw new Error(`settlement: ${settlement.error.message}`);
 
+  // Phase 7a. A cost, a tank of fuel and a quarter's return: the sweep needs
+  // a row in every table.
   const rows = await Promise.all([
+    admin.from('expenses').insert({
+      company_id: companyId,
+      category: 'tolls',
+      spent_on: '2026-11-20',
+      amount_cents: 4_280,
+      vendor: 'Fixture Turnpike',
+      load_id: load.data.id,
+    }),
+    admin.from('fuel_purchases').insert({
+      company_id: companyId,
+      bought_on: '2026-11-20',
+      state: 'TN',
+      gallons: 118.432,
+      amount_cents: 42_900,
+      load_id: load.data.id,
+      source: 'manual',
+      reference: `FIXTURE-FUEL-${companyId}`,
+    }),
+    admin.from('ifta_reports').insert({
+      company_id: companyId,
+      year: 2026,
+      quarter: 3,
+      lines: [],
+    }),
     admin.from('pay_profiles').insert({
       company_id: companyId,
       driver_id: driver.data.id,

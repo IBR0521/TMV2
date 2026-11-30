@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { PhotoVerdict } from '../../src/domain/photo';
 import type { RateConDraft } from '../../src/domain/rate-con';
-import type { Look, Reader, Reading, Source } from './reader';
+import type { ReceiptDraft } from '../../src/domain/receipt';
+import type { Look, Reader, Reading, ReceiptReading, Source } from './reader';
 
 /**
  * A reader for a laptop with no API key.
@@ -188,5 +189,66 @@ export function standInReader(): Reader {
         costMicros: 0,
       });
     },
+
+    readReceipt: (source, model): Promise<ReceiptReading> => {
+      const draft = receiptFor(source);
+
+      return Promise.resolve({
+        ok: true,
+        draft,
+        raw: { standIn: true, model, draft },
+        model,
+        costMicros: 0,
+      });
+    },
+  };
+}
+
+/**
+ * A receipt, invented the same way everything else here is: a marker in the
+ * file chooses the path, otherwise the file's own hash decides, so the same
+ * photograph always gives the same figures.
+ */
+function receiptFor(source: Source): ReceiptDraft {
+  const text = source.bytes.toString('latin1');
+
+  if (/TM-STANDIN:toll/.test(text)) {
+    return {
+      boughtOn: '2026-11-28',
+      vendor: 'Oklahoma Turnpike',
+      amountCents: 1_480,
+      gallons: null,
+      state: null,
+      category: 'tolls',
+      problems: [],
+    };
+  }
+
+  if (/TM-STANDIN:unreadable/.test(text)) {
+    return {
+      boughtOn: null,
+      vendor: null,
+      amountCents: null,
+      gallons: null,
+      state: null,
+      category: null,
+      problems: ['Nothing on it could be made out.'],
+    };
+  }
+
+  // A tank of diesel, with the figures varying by the file so two receipts
+  // are not the same receipt.
+  const hash = createHash('sha256').update(source.bytes).digest();
+  const gallons = 90 + (hash[0] ?? 0) / 4;
+  const perGallon = 3.4 + (hash[1] ?? 0) / 1_000;
+
+  return {
+    boughtOn: '2026-11-28',
+    vendor: "Love's Travel Stop",
+    amountCents: Math.round(gallons * perGallon * 100),
+    gallons: Math.round(gallons * 1_000) / 1_000,
+    state: ['TN', 'GA', 'TX', 'AL'][(hash[2] ?? 0) % 4] ?? 'TN',
+    category: 'fuel',
+    problems: [],
   };
 }

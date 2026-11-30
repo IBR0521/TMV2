@@ -2,6 +2,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { saveExpense, saveFuel } from './costs';
 import { invoiceLoad } from './billing';
 import { assign, moveLoad, saveCharge } from './loads';
 
@@ -31,6 +32,18 @@ type AcceptHandler = (ctx: Ctx, params: Record<string, unknown>) => Promise<void
  * clicking user's ctx, so roles and RLS still apply (CLAUDE.md rule 4). Every
  * phase adds its own, pointing at a service that already exists.
  */
+/** The truck that was on a load, so a receipt lands against the right one. */
+async function truckOnLoad(ctx: Ctx, loadId: string): Promise<string | null> {
+  const { data } = await ctx.db
+    .from('loads')
+    .select('truck_id')
+    .eq('company_id', ctx.companyId)
+    .eq('id', loadId)
+    .maybeSingle();
+
+  return data?.truck_id ?? null;
+}
+
 const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
   acknowledge: async () => {},
 
@@ -121,6 +134,71 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
    * The invoice follows by itself: a charge saved on a load that is already
    * on a draft invoice refreshes it (src/server/services/billing.ts).
    */
+  /**
+   * The receipt card (docs/spec/spec.md, Event catalog — document.uploaded
+   * (receipt)). Accepting files what was read, as a fuel purchase if it has
+   * gallons and a jurisdiction on it and an ordinary cost otherwise.
+   *
+   * It runs the same services the Costs screen runs, with the clicking
+   * user's own session, so RLS and the checks apply exactly as they would if
+   * somebody had typed it in.
+   */
+  file_receipt: async (ctx, params) => {
+    const documentId = typeof params.documentId === 'string' ? params.documentId : null;
+    const amountCents = typeof params.amountCents === 'number' ? params.amountCents : null;
+
+    if (documentId === null || amountCents === null || amountCents <= 0) {
+      throw new ActionError('That receipt has no amount on it to file.');
+    }
+
+    const boughtOn =
+      typeof params.boughtOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.boughtOn)
+        ? params.boughtOn
+        : new Date().toISOString().slice(0, 10);
+
+    const vendor = typeof params.vendor === 'string' ? params.vendor : null;
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    const driverId = typeof params.driverId === 'string' ? params.driverId : null;
+    const state = typeof params.state === 'string' ? params.state.toUpperCase() : null;
+    const gallons = typeof params.gallons === 'number' ? params.gallons : null;
+
+    const truckId = loadId === null ? null : await truckOnLoad(ctx, loadId);
+
+    if (params.kind === 'fuel' && gallons !== null && gallons > 0 && state !== null) {
+      await saveFuel(ctx, {
+        boughtOn,
+        state,
+        gallons,
+        amountCents,
+        truckId,
+        driverId,
+        loadId,
+        vendor,
+        reference: null,
+        source: 'receipt',
+        documentId,
+      });
+      return;
+    }
+
+    await saveExpense(ctx, {
+      category: typeof params.category === 'string' ? (params.category as 'other') : 'other',
+      spentOn: boughtOn,
+      amountCents,
+      vendor,
+      note: null,
+      truckId,
+      driverId,
+      loadId,
+      documentId,
+      // The driver photographed it, so they paid for it: that is what a
+      // receipt in the app means. Somebody can change it on the Costs screen
+      // if the card was paid some other way.
+      reimburseDriver: driverId !== null,
+      deductDriver: false,
+    });
+  },
+
   add_lumper_charge: async (ctx, params) => {
     const loadId = typeof params.loadId === 'string' ? params.loadId : null;
     if (loadId === null) throw new ActionError('That suggestion is missing the load.');

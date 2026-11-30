@@ -15,6 +15,7 @@
  */
 import { buildDraft, type PaidLoad, type PayProfile } from '../../src/domain/pay';
 import { quarterOf, quarterRange } from '../../src/domain/ifta';
+import { paperFor } from './demo-paperwork';
 import type { Clients } from './provision';
 
 /**
@@ -65,6 +66,9 @@ const DRIVERS = [
   { name: 'Ray Kim', phone: '2145550163', type: 'owner_operator' as const, home: 'Dallas, TX', percent: 2_800 },
   { name: 'Sal Moreno', phone: '6155550128', type: 'owner_operator' as const, home: 'Nashville, TN', percent: 2_700 },
 ];
+
+/** The first load that has not been delivered: see the driver seat below. */
+const FIRST_ON_THE_ROAD = 66;
 
 const TRUCKS = [
   { unit: '101', vin: '1FUJGBDV8CLBA1011', plate: 'TN 8R41101', odometer: 412_300 },
@@ -129,6 +133,7 @@ export type Built = {
   settlements: number;
   purchases: number;
   shop: number;
+  documents: number;
 };
 
 export async function seedFullCarrier(c: Clients, companyId: string): Promise<Built | null> {
@@ -160,6 +165,11 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
   if (drivers.error) throw new Error(`drivers: ${drivers.error.message}`);
 
   const driverId = new Map(drivers.data.map((row) => [row.name, row.id] as const));
+
+  // The driver login has to point at a driver row, or the phone app has
+  // nobody to show and sends them back to sign in. scripts/seed.ts gives
+  // driver@redline.test this person's name; this is what joins the two.
+  await linkTheDriverLogin(c, companyId, driverId);
 
   const trucks = await c.admin
     .from('trucks')
@@ -314,8 +324,13 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
     // Monday digest covers the week that just closed, and a demo whose last
     // delivery was three weeks back has nothing to say in it.
     const back = 70 - Math.round(index * 1.02);
-    const driver = DRIVERS[index % DRIVERS.length]!;
-    const truck = TRUCKS[index % TRUCKS.length]!;
+
+    // The first load still out goes to the driver the demo's phone login
+    // signs in as, so the driver app opens on a real run rather than on
+    // "Nothing assigned to you". Everyone else takes their turn.
+    const seat = index === FIRST_ON_THE_ROAD ? 0 : index % DRIVERS.length;
+    const driver = DRIVERS[seat]!;
+    const truck = TRUCKS[seat % TRUCKS.length]!;
     const customer = pick(next, CUSTOMERS);
 
     const fromDock = pick(next, FACILITIES);
@@ -336,7 +351,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
         ? 'draft'
         : index >= 68
           ? 'booked'
-          : index >= 66
+          : index >= FIRST_ON_THE_ROAD
             ? 'dispatched'
             : back >= 2
               ? 'delivered'
@@ -492,6 +507,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
     .eq('name', 'load');
 
   await filePaperwork(c, companyId, driverId, truckId);
+  const documents = await scanTheLoadPaperwork(c, companyId, made);
 
   const invoices = await billEverything(c, companyId, made);
   await putCardsOnToday(c, companyId, made, driverId);
@@ -502,6 +518,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
     settlements: await payEverybody(c, companyId, made, driverId),
     purchases: await spendMoney(c, companyId, made, truckId, driverId, next),
     shop: await bookTheShop(c, companyId, truckId, trailerId),
+    documents,
   };
 }
 
@@ -1268,4 +1285,161 @@ async function bookTheShop(
   if (open.error) throw new Error(`open work orders: ${open.error.message}`);
 
   return count + 2;
+}
+
+// ---------------------------------------------------------------------------
+// The paperwork that travelled with the load
+// ---------------------------------------------------------------------------
+/**
+ * A rate confirmation, a bill of lading and a proof of delivery on every
+ * delivered load — real PDFs in storage, so they open from the load, go out
+ * with the invoice packet, and let a week of pay close.
+ *
+ * The newest run is left without its POD on purpose — the driver has not
+ * sent it in yet, which is the commonest thing in a carrier's week. The
+ * settlement screen holding that load back is the exception that screen
+ * exists to show: a demo where nothing is ever wrong teaches nobody what to
+ * do when something is. One is enough to show it; two made half of last
+ * week's drivers look unpaid.
+ */
+async function scanTheLoadPaperwork(
+  c: Clients,
+  companyId: string,
+  loads: MadeLoad[],
+): Promise<number> {
+  const delivered = loads.filter((load) => load.deliveredOn !== null);
+  if (delivered.length === 0) return 0;
+
+  const company = await c.admin.from('companies').select('name').eq('id', companyId).single();
+  if (company.error) throw new Error(`company name: ${company.error.message}`);
+
+  const stops = await c.admin
+    .from('load_stops')
+    .select('load_id, seq, type, appt_start, facilities(name)')
+    .eq('company_id', companyId)
+    .order('seq', { ascending: true });
+  if (stops.error) throw new Error(`stops for paperwork: ${stops.error.message}`);
+
+  const docks = new Map<string, { from: string; to: string; pickedUp: string }>();
+  for (const stop of stops.data ?? []) {
+    const held = docks.get(stop.load_id) ?? { from: '', to: '', pickedUp: '' };
+    const name = stop.facilities?.name ?? '';
+
+    if (stop.type === 'pickup') {
+      held.from = name;
+      held.pickedUp = stop.appt_start === null ? '' : day(new Date(stop.appt_start));
+    } else {
+      held.to = name;
+    }
+
+    docks.set(stop.load_id, held);
+  }
+
+  // The newest one keeps its gap: somebody is still chasing that POD.
+  const chasing = new Set(delivered.slice(-1).map((load) => load.id));
+
+  const files: {
+    company_id: string;
+    storage_path: string;
+    mime: string;
+    size_bytes: number;
+  }[] = [];
+  const papers: { loadId: string; kind: 'rate_con' | 'bol' | 'pod'; path: string }[] = [];
+
+  for (const load of delivered) {
+    const where = docks.get(load.id) ?? { from: 'Shipper', to: 'Consignee', pickedUp: '' };
+
+    const facts = {
+      carrier: company.data.name,
+      loadNumber: load.number,
+      broker: load.customer,
+      from: where.from === '' ? 'Shipper' : where.from,
+      to: where.to === '' ? 'Consignee' : where.to,
+      driver: load.driver,
+      truck: `Unit ${load.truck}`,
+      miles: load.miles,
+      rateCents: load.linehaul + load.other,
+      pickedUpOn: where.pickedUp === '' ? (load.deliveredOn as string) : where.pickedUp,
+      deliveredOn: load.deliveredOn as string,
+    };
+
+    const kinds: ('rate_con' | 'bol' | 'pod')[] = chasing.has(load.id)
+      ? ['rate_con', 'bol']
+      : ['rate_con', 'bol', 'pod'];
+
+    for (const kind of kinds) {
+      const bytes = await paperFor(kind, facts);
+      const path = `${companyId}/${load.id}/${kind}.pdf`;
+
+      const put = await c.admin.storage
+        .from('documents')
+        .upload(path, bytes, { contentType: 'application/pdf', upsert: true });
+
+      if (put.error) throw new Error(`upload ${path}: ${put.error.message}`);
+
+      files.push({
+        company_id: companyId,
+        storage_path: path,
+        mime: 'application/pdf',
+        size_bytes: bytes.byteLength,
+      });
+      papers.push({ loadId: load.id, kind, path });
+    }
+  }
+
+  const written = await c.admin.from('files').insert(files).select('id, storage_path');
+  if (written.error) throw new Error(`document files: ${written.error.message}`);
+
+  const fileId = new Map(written.data.map((row) => [row.storage_path, row.id] as const));
+
+  const documents = await c.admin.from('documents').insert(
+    papers.map((paper) => ({
+      company_id: companyId,
+      file_id: fileId.get(paper.path)!,
+      kind: paper.kind,
+      load_id: paper.loadId,
+      // Read and agreed already: a rate con somebody still has to check would
+      // put sixty cards on Today.
+      extraction_status: 'confirmed' as const,
+    })),
+  );
+  if (documents.error) throw new Error(`documents: ${documents.error.message}`);
+
+  return papers.length;
+}
+
+/**
+ * Point the carrier's driver login at one of its drivers.
+ *
+ * A membership with role "driver" and no driver_id is an account that can
+ * sign in and then has nowhere to go: app/d/page.tsx sends it back to the
+ * sign-in page, which sends it back to the app, which is a loop. The office
+ * logins need no such link, because an owner is not a truck.
+ */
+async function linkTheDriverLogin(
+  c: Clients,
+  companyId: string,
+  driverId: Map<string, string>,
+): Promise<void> {
+  const login = await c.admin
+    .from('memberships')
+    .select('id, users(name)')
+    .eq('company_id', companyId)
+    .eq('role', 'driver')
+    .is('driver_id', null);
+
+  if (login.error) throw new Error(`driver login: ${login.error.message}`);
+
+  for (const membership of login.data ?? []) {
+    // By name, so the person who signs in is the person whose loads they see.
+    const id = driverId.get(membership.users?.name ?? '') ?? driverId.get(DRIVERS[0]!.name);
+    if (id === undefined) continue;
+
+    const linked = await c.admin
+      .from('memberships')
+      .update({ driver_id: id })
+      .eq('id', membership.id);
+
+    if (linked.error) throw new Error(`driver login: ${linked.error.message}`);
+  }
 }

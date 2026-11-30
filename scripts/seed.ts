@@ -115,7 +115,7 @@ async function main(): Promise<void> {
           ? 'seed: Redline Carriers already trading'
           : `seed: Redline Carriers — ${built.loads} loads, ${built.invoices} invoices, `
             + `${built.settlements} settlements, ${built.purchases} tanks of fuel, `
-            + `${built.shop} work orders`,
+            + `${built.shop} work orders, ${built.documents} documents`,
       );
     }
   }

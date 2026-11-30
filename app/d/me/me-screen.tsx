@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Button,
   ChecklistRow,
@@ -18,6 +19,7 @@ import { COMPLIANCE_KINDS, complianceKindLabel, type ComplianceKind } from '@/do
 import type { DriverLoad } from '@/domain/driver';
 import { alertState, standalone, turnOffAlerts, turnOnAlerts, type AlertState } from '@/driver/alerts';
 import { photoFrom } from '@/driver/camera';
+import { signOut } from '@/server/actions/session';
 import { useInstallOffer } from '@/driver/install';
 import { useDriver } from '@/driver/use-driver';
 import { useHydrated } from '@/client/use-hydrated';
@@ -56,6 +58,7 @@ export function MeScreen({
   driverId: string;
 }) {
   const driver = useDriver(loads, companyId);
+  const router = useRouter();
   const ready = useHydrated();
   const [busy, startTransition] = useTransition();
   const [kind, setKind] = useState<ComplianceKind>(RENEWABLE[0] ?? 'cdl');
@@ -121,6 +124,25 @@ export function MeScreen({
         <div className="font-medium">{name}</div>
         <DriverCaption>{email}</DriverCaption>
         <DriverKeyValue first label="Driving for" value={company} />
+
+        {/* A driver handing the phone back, or one who signed in on
+            somebody else's, needs a way out. The office has one in
+            Settings; this is the same action. */}
+        <div className="mt-3.5">
+          <Button
+            size="field"
+            disabled={busy || !ready}
+            onClick={() =>
+              startTransition(async () => {
+                await signOut({});
+                router.replace('/login');
+                router.refresh();
+              })
+            }
+          >
+            Sign out
+          </Button>
+        </div>
       </DriverCard>
 
       <DriverCard label="Your paperwork" padded={false}>

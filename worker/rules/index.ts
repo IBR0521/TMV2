@@ -9,6 +9,8 @@ import { loadBookedRule } from './load-booked';
 import { stopDepartedInTransitRule } from './stop-departed-in-transit';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
+import { fuelImportedRule } from './fuel-imported';
+import { quarterClosedRule } from './quarter-closed';
 import { receiptReadRule } from './receipt-read';
 import { settlementApprovedRule, weekClosedRule } from './week-closed';
 import type { Rule } from './types';
@@ -34,6 +36,8 @@ const RULES: readonly Rule[] = [
   weekClosedRule,
   settlementApprovedRule,
   receiptReadRule,
+  fuelImportedRule,
+  quarterClosedRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

@@ -1,6 +1,7 @@
 import type { Json } from '../../src/server/db/database.types';
 import { LOAD_STATUSES, type LoadStatus } from '../../src/domain/load';
 import { draftInvoiceForLoad } from './draft-invoice';
+import { matchImportedFuel } from './match-fuel';
 import { moveLoadAuto } from './move-load';
 
 /**
@@ -32,6 +33,24 @@ export const AUTO_HANDLERS: Record<string, AutoHandler> = {
         invoiceNumber: drafted.invoiceNumber,
         blocked: drafted.blocked,
       },
+    };
+  },
+
+  /**
+   * Put imported fuel on the trucks it belongs to, and on the loads they
+   * were running. What it cannot place keeps its card unit and waits on the
+   * Fuel screen.
+   */
+  match_fuel: async (companyId) => {
+    const result = await matchImportedFuel(companyId);
+
+    return {
+      done: result.matched > 0 || result.unmatched === 0,
+      because:
+        result.matched === 0 && result.unmatched > 0
+          ? 'none of them could be matched to a truck'
+          : undefined,
+      detail: { ...result },
     };
   },
 

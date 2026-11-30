@@ -4,6 +4,7 @@ import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
 import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
+import { closeTheQuarter } from './tasks/close-the-quarter';
 import { closeTheWeek } from './tasks/close-the-week';
 import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
 import { geocodeFacilities } from './tasks/geocode-facilities';
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
       apply_driver_facts: applyDriverFacts,
       check_overdue_invoices: checkOverdueInvoices,
       close_the_week: closeTheWeek,
+      close_the_quarter: closeTheQuarter,
     },
     // Scheduled tasks replace cron (CLAUDE.md, rule 4). The expiry check runs
     // at 11:00 UTC: before the working day starts anywhere in the US, so a
@@ -55,6 +57,9 @@ async function main(): Promise<void> {
       // clock: the job works out whose week has just ended and builds only
       // those. It builds nothing twice.
       '20 * * * * close_the_week',
+      // Daily, just after the compliance check. On eighty-nine days of the
+      // quarter it finds a draft already there and does nothing.
+      '30 11 * * * close_the_quarter',
     ].join('\n'),
   });
 

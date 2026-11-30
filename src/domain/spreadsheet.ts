@@ -14,7 +14,7 @@
 import { normaliseEmail, normaliseMcNumber } from './customers';
 import { normalisePhone, normaliseUnitNumber, normaliseVin } from './fleet';
 
-export const IMPORT_KINDS = ['trucks', 'drivers', 'customers'] as const;
+export const IMPORT_KINDS = ['trucks', 'drivers', 'customers', 'fuel'] as const;
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 
 export type CellValue = string | number;
@@ -63,6 +63,65 @@ const oneOf = (options: Record<string, string>, what: string) =>
     const value = options[key];
     return value === undefined ? { ok: false, message: `is not a ${what}` } : { ok: true, value };
   };
+
+/**
+ * A day, however the card company wrote it: 2026-11-28, 11/28/2026, 28-Nov-26.
+ * Two-digit years are read as this century, which is the only reading that
+ * makes sense for a fuel receipt.
+ */
+const day = (raw: string): Parsed => {
+  const text = raw.trim().split(/[ T]/)[0] ?? '';
+  if (text === '') return { ok: false, message: 'is empty' };
+
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return { ok: true, value: text };
+
+  const slashed = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
+  if (slashed) {
+    const [, month, dayOfMonth, year] = slashed;
+    const full = year!.length === 2 ? `20${year}` : year!;
+    const value = `${full}-${month!.padStart(2, '0')}-${dayOfMonth!.padStart(2, '0')}`;
+    return Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+      ? { ok: false, message: 'is not a date' }
+      : { ok: true, value };
+  }
+
+  const parsed = Date.parse(`${text} 00:00:00Z`);
+  return Number.isNaN(parsed)
+    ? { ok: false, message: 'is not a date' }
+    : { ok: true, value: new Date(parsed).toISOString().slice(0, 10) };
+};
+
+/** Dollars as a card file writes them: "429.00", "$429.00", "1,429.00". */
+const moneyCents = (raw: string): Parsed => {
+  const cleaned = raw.trim().replace(/[$,]/g, '');
+  if (cleaned === '') return { ok: false, message: 'is empty' };
+
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0) return { ok: false, message: 'is not an amount' };
+
+  return { ok: true, value: Math.round(value * 100) };
+};
+
+/** Gallons, to the three decimals a pump prints. */
+const gallons = (raw: string): Parsed => {
+  const cleaned = raw.trim().replace(/,/g, '');
+  const value = Number(cleaned);
+
+  if (cleaned === '' || !Number.isFinite(value)) return { ok: false, message: 'is not a number' };
+  if (value <= 0) return { ok: false, message: 'is not more than zero' };
+  if (value > 500) return { ok: false, message: 'is more than a tank holds' };
+
+  return { ok: true, value: Math.round(value * 1_000) / 1_000 };
+};
+
+/** A US jurisdiction, two letters. */
+const jurisdiction = (raw: string): Parsed => {
+  const value = raw.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(value)
+    ? { ok: true, value }
+    : { ok: false, message: 'is not a two-letter state' };
+};
 
 const viaNormaliser = (normalise: (raw: string) => string | null, message: string) =>
   (raw: string): Parsed => {
@@ -184,6 +243,63 @@ const FIELDS: Record<ImportKind, readonly FieldSpec[]> = {
           ? { ok: false, message: 'is not a number of days' }
           : wholeNumber(0, 180)(digits);
       },
+    },
+  ],
+
+  /**
+   * A fuel-card file. The aliases are the headings WEX, Comdata, EFS and TCS
+   * actually print; a carrier whose card writes them differently maps the
+   * columns once and TruckMates remembers.
+   *
+   * Four of them are required, because a purchase without them is not an
+   * IFTA line: when it was bought, where, how much went in and what it cost.
+   */
+  fuel: [
+    {
+      field: 'bought_on',
+      label: 'Date',
+      required: true,
+      aliases: ['Date', 'Transaction Date', 'Trans Date', 'Tran Date', 'Purchase Date', 'Posting Date'],
+      parse: day,
+    },
+    {
+      field: 'state',
+      label: 'State',
+      required: true,
+      aliases: ['State', 'St', 'State/Prov', 'Jurisdiction', 'Site State', 'Location State'],
+      parse: jurisdiction,
+    },
+    {
+      field: 'gallons',
+      label: 'Gallons',
+      required: true,
+      aliases: ['Gallons', 'Qty', 'Quantity', 'Units', 'Fuel Qty', 'Net Gallons'],
+      parse: gallons,
+    },
+    {
+      field: 'amount_cents',
+      label: 'Amount',
+      required: true,
+      aliases: ['Amount', 'Total', 'Net Cost', 'Net Amount', 'Total Cost', 'Invoice Amount'],
+      parse: moneyCents,
+    },
+    {
+      field: 'card_unit',
+      label: 'Unit on the card',
+      aliases: ['Unit', 'Unit #', 'Unit Number', 'Vehicle', 'Vehicle #', 'Truck', 'Truck #', 'Asset'],
+      parse: text(32),
+    },
+    {
+      field: 'vendor',
+      label: 'Where',
+      aliases: ['Merchant', 'Location', 'Site Name', 'Truck Stop', 'Vendor', 'Site'],
+      parse: text(120),
+    },
+    {
+      field: 'reference',
+      label: 'Transaction',
+      aliases: ['Transaction', 'Transaction #', 'Trans #', 'Invoice', 'Invoice #', 'Reference', 'Ticket', 'Ticket #'],
+      parse: text(80),
     },
   ],
 };

@@ -154,6 +154,25 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'fuel_import.completed',
+    event: 'fuel_import.completed',
+    label: 'Fuel imports',
+    description:
+      'When a fuel-card file is imported, puts each purchase on the truck it '
+      + 'belongs to and the load it was running. Anything it cannot place is '
+      + 'left for you on the Fuel screen.',
+    defaultMode: 'auto',
+  },
+  {
+    key: 'quarter.closed.draft',
+    event: 'quarter.closed',
+    label: 'IFTA',
+    description:
+      'When a quarter ends, works the IFTA return out from the miles and the '
+      + 'fuel and puts it on Today to be looked at. Nothing is filed for you.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'invoice.overdue.remind',
     event: 'invoice.overdue',
     label: 'Overdue',
@@ -242,6 +261,17 @@ export function suggestionLink(
     if (invoiceId === null || !UUID.test(invoiceId)) return null;
 
     return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+  }
+
+  // A quarter's return: read before it is typed into a state portal.
+  if (actionName === 'open_ifta') {
+    const year = typeof params.year === 'number' ? params.year : null;
+    const quarter = typeof params.quarter === 'number' ? params.quarter : null;
+
+    return {
+      href: year === null || quarter === null ? '/costs/ifta' : `/costs/ifta?q=${year}-${quarter}`,
+      label: 'Open it',
+    };
   }
 
   // A receipt a stand-in invented figures for: the Costs screen, where

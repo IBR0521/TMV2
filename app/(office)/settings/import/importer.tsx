@@ -44,6 +44,7 @@ const KIND_LABELS: Record<ImportKind, string> = {
   trucks: 'Trucks',
   drivers: 'Drivers',
   customers: 'Customers',
+  fuel: 'Fuel card',
 };
 
 const PREVIEW_ROWS = 12;

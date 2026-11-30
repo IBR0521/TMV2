@@ -48,6 +48,17 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
   acknowledge: async () => {},
 
   /**
+   * The fuel-import card, for a carrier who would rather match their own
+   * purchases than have it done for them. There is nothing for the office to
+   * run here — matching is the worker's job and it has already queued — so
+   * accepting the card asks for it again.
+   */
+  match_fuel_now: async (ctx) => {
+    const { error } = await ctx.db.rpc('request_fuel_match');
+    if (error) fail(error, 'The fuel could not be matched just now.');
+  },
+
+  /**
    * The dispatch suggestion. It puts the driver on the load and stops there:
    * dispatching is telling somebody to go, and that stays a decision a person
    * makes on purpose rather than a side effect of clearing a card.

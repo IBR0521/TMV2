@@ -128,6 +128,7 @@ export type Built = {
   invoices: number;
   settlements: number;
   purchases: number;
+  shop: number;
 };
 
 export async function seedFullCarrier(c: Clients, companyId: string): Promise<Built | null> {
@@ -183,14 +184,19 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
 
   const truckId = new Map(trucks.data.map((row) => [row.unit_number, row.id] as const));
 
-  const trailers = await c.admin.from('trailers').insert(
-    TRAILERS.map((trailer) => ({
-      company_id: companyId,
-      unit_number: trailer.unit,
-      type: trailer.type,
-    })),
-  );
+  const trailers = await c.admin
+    .from('trailers')
+    .insert(
+      TRAILERS.map((trailer) => ({
+        company_id: companyId,
+        unit_number: trailer.unit,
+        type: trailer.type,
+      })),
+    )
+    .select('id, unit_number');
   if (trailers.error) throw new Error(`trailers: ${trailers.error.message}`);
+
+  const trailerId = new Map(trailers.data.map((row) => [row.unit_number, row.id] as const));
 
   const customers = await c.admin
     .from('customers')
@@ -492,6 +498,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
     invoices,
     settlements: await payEverybody(c, companyId, made, driverId),
     purchases: await spendMoney(c, companyId, made, truckId, driverId, next),
+    shop: await bookTheShop(c, companyId, truckId, trailerId),
   };
 }
 
@@ -1064,4 +1071,198 @@ async function putCardsOnToday(
 
   const written = await c.admin.from('suggestions').insert(cards);
   if (written.error) throw new Error(`suggestions: ${written.error.message}`);
+}
+
+// ---------------------------------------------------------------------------
+// The shop
+// ---------------------------------------------------------------------------
+/**
+ * Service schedules on every unit, and a shop history behind them.
+ *
+ * Arranged on purpose so the Maintenance screen shows what a real fleet shows
+ * on a Monday: two services gone past, a couple due this week, the rest a
+ * long way off, one truck actually in the shop, and three jobs finished in
+ * the last few weeks whose cost is against the truck in Reports.
+ *
+ * The miles each oil change was "last done at" are set relative to the
+ * truck's own odometer, so the figures stay true to the fleet above however
+ * the demo changes.
+ */
+async function bookTheShop(
+  c: Clients,
+  companyId: string,
+  truckId: Map<string, string>,
+  trailerId: Map<string, string>,
+): Promise<number> {
+  // How far each truck is into its oil change, in miles. Negative means it
+  // has gone past: unit 122 is 1,400 miles over, unit 104 is 300 short.
+  const OIL_LEFT: Record<string, number> = {
+    '101': 11_200,
+    '104': 300,
+    '109': 7_400,
+    '112': 1_700,
+    '117': 19_000,
+    '122': -1_400,
+    '131': 4_900,
+    '208': 22_100,
+  };
+
+  // Days until the annual inspection comes round. Unit 112 is five days out,
+  // unit 131 went past last week.
+  const INSPECTION_LEFT: Record<string, number> = {
+    '101': 118,
+    '104': 212,
+    '109': 64,
+    '112': 5,
+    '117': 301,
+    '122': 47,
+    '131': -6,
+    '208': 266,
+  };
+
+  const schedules = [
+    ...TRUCKS.flatMap((truck) => [
+      {
+        company_id: companyId,
+        unit_type: 'truck' as const,
+        truck_id: truckId.get(truck.unit)!,
+        task: 'Oil change',
+        interval_miles: 25_000,
+        interval_days: null,
+        // Last done 25,000 miles before it next comes round.
+        last_done_on: day(daysAgo(70)),
+        last_done_odometer: truck.odometer + (OIL_LEFT[truck.unit] ?? 10_000) - 25_000,
+      },
+      {
+        company_id: companyId,
+        unit_type: 'truck' as const,
+        truck_id: truckId.get(truck.unit)!,
+        task: 'DOT annual inspection',
+        interval_miles: null,
+        interval_days: 365,
+        last_done_on: day(daysAgo(365 - (INSPECTION_LEFT[truck.unit] ?? 180))),
+        last_done_odometer: null,
+      },
+    ]),
+    ...TRAILERS.map((trailer, index) => ({
+      company_id: companyId,
+      unit_type: 'trailer' as const,
+      trailer_id: trailerId.get(trailer.unit)!,
+      task: 'Trailer inspection',
+      interval_miles: null,
+      interval_days: 365,
+      last_done_on: day(daysAgo(365 - (90 + index * 46))),
+      last_done_odometer: null,
+    })),
+  ];
+
+  const written = await c.admin
+    .from('maintenance_schedules')
+    .insert(schedules)
+    .select('id, task, truck_id');
+  if (written.error) throw new Error(`maintenance schedules: ${written.error.message}`);
+
+  const scheduleFor = (unit: string, task: string): string | null =>
+    written.data.find((row) => row.truck_id === truckId.get(unit) && row.task === task)?.id ?? null;
+
+  // What the shop has already done: the cost goes in expenses as a repair, and
+  // the work order holds the expense so voiding it would take the cost back
+  // out — the same two rows the product writes when a job is finished.
+  const finished = [
+    {
+      unit: '117',
+      description: 'Oil change, filters and a grease',
+      vendor: 'Memphis Truck Centre',
+      costCents: 48_500,
+      daysBack: 54,
+      task: 'Oil change',
+    },
+    {
+      unit: '122',
+      description: 'Two steer tyres and an alignment',
+      vendor: 'Southern Tire, Nashville',
+      costCents: 184_000,
+      daysBack: 31,
+      task: null,
+    },
+    {
+      unit: '109',
+      description: 'DOT annual inspection',
+      vendor: 'Dallas Fleet Service',
+      costCents: 39_000,
+      daysBack: 12,
+      task: 'DOT annual inspection',
+    },
+  ];
+
+  let count = 0;
+
+  for (const job of finished) {
+    const on = day(daysAgo(job.daysBack));
+
+    const expense = await c.admin
+      .from('expenses')
+      .insert({
+        company_id: companyId,
+        category: 'repair' as const,
+        spent_on: on,
+        amount_cents: job.costCents,
+        vendor: job.vendor,
+        note: `Work order: ${job.description}`,
+        truck_id: truckId.get(job.unit)!,
+      })
+      .select('id')
+      .single();
+    if (expense.error) throw new Error(`shop expense ${job.unit}: ${expense.error.message}`);
+
+    const order = await c.admin.from('work_orders').insert({
+      company_id: companyId,
+      unit_type: 'truck' as const,
+      truck_id: truckId.get(job.unit)!,
+      schedule_id: job.task === null ? null : scheduleFor(job.unit, job.task),
+      description: job.description,
+      status: 'done' as const,
+      vendor: job.vendor,
+      cost_cents: job.costCents,
+      odometer_miles: TRUCKS.find((truck) => truck.unit === job.unit)!.odometer - 200,
+      opened_on: day(daysAgo(job.daysBack + 3)),
+      completed_on: on,
+      expense_id: expense.data.id,
+    });
+    if (order.error) throw new Error(`work order ${job.unit}: ${order.error.message}`);
+    count += 1;
+  }
+
+  // And what is in the shop now: one truck on the ramp, one job booked for
+  // the morning. Neither has a cost yet beyond the quote.
+  const open = await c.admin.from('work_orders').insert([
+    {
+      company_id: companyId,
+      unit_type: 'truck' as const,
+      truck_id: truckId.get('104')!,
+      schedule_id: scheduleFor('104', 'Oil change'),
+      description: 'Oil change and a coolant leak',
+      status: 'in_progress' as const,
+      vendor: 'Memphis Truck Centre',
+      cost_cents: 92_000,
+      odometer_miles: 512_400,
+      opened_on: day(daysAgo(1)),
+      note: 'Quoted for the leak; they will ring before doing it.',
+    },
+    {
+      company_id: companyId,
+      unit_type: 'truck' as const,
+      truck_id: truckId.get('122')!,
+      schedule_id: scheduleFor('122', 'Oil change'),
+      description: 'Oil change — overdue',
+      status: 'planned' as const,
+      vendor: null,
+      cost_cents: 0,
+      odometer_miles: 604_200,
+      opened_on: day(daysAgo(0)),
+    },
+  ]);
+  if (open.error) throw new Error(`open work orders: ${open.error.message}`);
+
+  return count + 2;
 }

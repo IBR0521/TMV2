@@ -6,6 +6,7 @@ import { loadDeliveredRule } from './load-delivered';
 import { loadDispatchedAlertRule, stopRescheduledAlertRule } from './driver-alerts';
 import { documentUploadedRule } from './document-uploaded';
 import { loadBookedRule } from './load-booked';
+import { maintenanceDueRule } from './maintenance-due';
 import { stopDepartedInTransitRule } from './stop-departed-in-transit';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
@@ -40,6 +41,7 @@ const RULES: readonly Rule[] = [
   fuelImportedRule,
   quarterClosedRule,
   loadMilesRule,
+  maintenanceDueRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

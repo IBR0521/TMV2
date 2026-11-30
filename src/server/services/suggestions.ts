@@ -4,6 +4,7 @@ import { ActionError } from '../errors';
 import * as audit from './audit';
 import { saveExpense, saveFuel } from './costs';
 import { invoiceLoad } from './billing';
+import { openFromSchedule } from './maintenance';
 import { assign, moveLoad, saveCharge, setLoadMiles } from './loads';
 
 /**
@@ -46,6 +47,18 @@ async function truckOnLoad(ctx: Ctx, loadId: string): Promise<string | null> {
 
 const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
   acknowledge: async () => {},
+
+  /**
+   * The maintenance card. It opens a planned work order against the schedule
+   * and stops there: booking the shop takes a truck off next week's loads,
+   * and that stays a decision somebody makes on purpose.
+   */
+  open_work_order: async (ctx, params) => {
+    const scheduleId = typeof params.scheduleId === 'string' ? params.scheduleId : null;
+    if (scheduleId === null) throw new ActionError('That suggestion is missing the schedule.');
+
+    await openFromSchedule(ctx, scheduleId);
+  },
 
   /**
    * The fuel-import card, for a carrier who would rather match their own

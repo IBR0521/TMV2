@@ -931,6 +931,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"maintenance_schedules": {
+                  Row: {
+                    "archived_at": string | null,"company_id": string,"created_at": string,"id": string,"interval_days": number | null,"interval_miles": number | null,"last_done_odometer": number | null,"last_done_on": string | null,"task": string,"trailer_id": string | null,"truck_id": string | null,"unit_type": Database["public"]['Enums']["unit_kind"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"company_id": string,"created_at"?: string,"id"?: string,"interval_days"?: number | null,"interval_miles"?: number | null,"last_done_odometer"?: number | null,"last_done_on"?: string | null,"task": string,"trailer_id"?: string | null,"truck_id"?: string | null,"unit_type"?: Database["public"]['Enums']["unit_kind"],"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"company_id"?: string,"created_at"?: string,"id"?: string,"interval_days"?: number | null,"interval_miles"?: number | null,"last_done_odometer"?: number | null,"last_done_on"?: string | null,"task"?: string,"trailer_id"?: string | null,"truck_id"?: string | null,"unit_type"?: Database["public"]['Enums']["unit_kind"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "maintenance_schedules_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "maintenance_schedules_trailer_fkey"
+      columns: ["company_id","trailer_id"]
+isOneToOne: false
+      referencedRelation: "trailers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "maintenance_schedules_truck_fkey"
+      columns: ["company_id","truck_id"]
+isOneToOne: false
+      referencedRelation: "trucks"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "company_id": string,"created_at": string,"driver_id": string | null,"id": string,"role": Database["public"]['Enums']["user_role"],"status": Database["public"]['Enums']["membership_status"],"updated_at": string,"user_id": string
@@ -1301,6 +1333,56 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"work_orders": {
+                  Row: {
+                    "company_id": string,"completed_on": string | null,"cost_cents": number,"created_at": string,"created_by": string | null,"description": string,"expense_id": string | null,"id": string,"note": string | null,"odometer_miles": number | null,"opened_on": string,"schedule_id": string | null,"status": Database["public"]['Enums']["work_order_status"],"trailer_id": string | null,"truck_id": string | null,"unit_type": Database["public"]['Enums']["unit_kind"],"updated_at": string,"vendor": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id": string,"completed_on"?: string | null,"cost_cents"?: number,"created_at"?: string,"created_by"?: string | null,"description": string,"expense_id"?: string | null,"id"?: string,"note"?: string | null,"odometer_miles"?: number | null,"opened_on"?: string,"schedule_id"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"trailer_id"?: string | null,"truck_id"?: string | null,"unit_type"?: Database["public"]['Enums']["unit_kind"],"updated_at"?: string,"vendor"?: string | null
+                  }
+                  Update: {
+                    "company_id"?: string,"completed_on"?: string | null,"cost_cents"?: number,"created_at"?: string,"created_by"?: string | null,"description"?: string,"expense_id"?: string | null,"id"?: string,"note"?: string | null,"odometer_miles"?: number | null,"opened_on"?: string,"schedule_id"?: string | null,"status"?: Database["public"]['Enums']["work_order_status"],"trailer_id"?: string | null,"truck_id"?: string | null,"unit_type"?: Database["public"]['Enums']["unit_kind"],"updated_at"?: string,"vendor"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "work_orders_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "work_orders_expense_fkey"
+      columns: ["company_id","expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "work_orders_schedule_fkey"
+      columns: ["company_id","schedule_id"]
+isOneToOne: false
+      referencedRelation: "maintenance_schedules"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "work_orders_trailer_fkey"
+      columns: ["company_id","trailer_id"]
+isOneToOne: false
+      referencedRelation: "trailers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "work_orders_truck_fkey"
+      columns: ["company_id","truck_id"]
+isOneToOne: false
+      referencedRelation: "trucks"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -1364,7 +1446,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","deduction_frequency": "weekly"|"monthly","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","expense_category": "fuel"|"tolls"|"scales"|"repair"|"tires"|"permits"|"insurance"|"lumper"|"parking"|"supplies"|"other","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","factoring_status": "submitted"|"advanced"|"reserve_released"|"rejected"|"charged_back","fuel_source": "import"|"receipt"|"manual","geocode_status": "pending"|"found"|"not_found"|"manual","ifta_status": "draft"|"reviewed"|"filed"|"void","import_kind": "trucks"|"drivers"|"customers"|"fuel","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","pay_basis": "per_mile"|"percent"|"flat"|"hourly","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","settlement_line_kind": "earning"|"deduction"|"reimbursement"|"advance"|"adjustment","settlement_status": "draft"|"approved"|"paid"|"void","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver"
+            "charge_kind": "linehaul"|"fuel_surcharge"|"detention"|"lumper"|"layover"|"tonu"|"other","compliance_kind": "cdl"|"medical"|"registration"|"insurance"|"inspection","customer_type": "broker"|"shipper","deduction_frequency": "weekly"|"monthly","document_kind": "rate_con"|"bol"|"pod"|"receipt"|"lumper","driver_fact_kind": "arrived"|"departed"|"document_captured","driver_status": "active"|"inactive","driver_type": "company"|"owner_operator","expense_category": "fuel"|"tolls"|"scales"|"repair"|"tires"|"permits"|"insurance"|"lumper"|"parking"|"supplies"|"other","extraction_status": "uploaded"|"extracting"|"needs_review"|"confirmed"|"failed","factoring_status": "submitted"|"advanced"|"reserve_released"|"rejected"|"charged_back","fuel_source": "import"|"receipt"|"manual","geocode_status": "pending"|"found"|"not_found"|"manual","ifta_status": "draft"|"reviewed"|"filed"|"void","import_kind": "trucks"|"drivers"|"customers"|"fuel","invitation_status": "pending"|"accepted"|"revoked","invoice_send_mode": "email"|"own_portal","invoice_status": "draft"|"sent"|"partly_paid"|"paid"|"void","load_source": "rate_con"|"manual","load_status": "draft"|"booked"|"dispatched"|"in_transit"|"delivered"|"cancelled","membership_status": "active"|"invited"|"disabled","pay_basis": "per_mile"|"percent"|"flat"|"hourly","payment_method": "check"|"ach"|"wire"|"card"|"cash"|"factoring"|"other","settlement_line_kind": "earning"|"deduction"|"reimbursement"|"advance"|"adjustment","settlement_status": "draft"|"approved"|"paid"|"void","stop_type": "pickup"|"delivery","subscription_status": "trialing"|"active"|"past_due"|"cancelled","trailer_type": "dry_van"|"reefer"|"flatbed","unit_kind": "truck"|"trailer","unit_status": "active"|"inactive"|"in_shop","user_role": "owner"|"dispatcher"|"accounting"|"driver","work_order_status": "planned"|"in_progress"|"done"|"void"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1480,7 +1562,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"deduction_frequency": ["weekly", "monthly"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"expense_category": ["fuel", "tolls", "scales", "repair", "tires", "permits", "insurance", "lumper", "parking", "supplies", "other"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"factoring_status": ["submitted", "advanced", "reserve_released", "rejected", "charged_back"],"fuel_source": ["import", "receipt", "manual"],"geocode_status": ["pending", "found", "not_found", "manual"],"ifta_status": ["draft", "reviewed", "filed", "void"],"import_kind": ["trucks", "drivers", "customers", "fuel"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"pay_basis": ["per_mile", "percent", "flat", "hourly"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"settlement_line_kind": ["earning", "deduction", "reimbursement", "advance", "adjustment"],"settlement_status": ["draft", "approved", "paid", "void"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"]
+            "charge_kind": ["linehaul", "fuel_surcharge", "detention", "lumper", "layover", "tonu", "other"],"compliance_kind": ["cdl", "medical", "registration", "insurance", "inspection"],"customer_type": ["broker", "shipper"],"deduction_frequency": ["weekly", "monthly"],"document_kind": ["rate_con", "bol", "pod", "receipt", "lumper"],"driver_fact_kind": ["arrived", "departed", "document_captured"],"driver_status": ["active", "inactive"],"driver_type": ["company", "owner_operator"],"expense_category": ["fuel", "tolls", "scales", "repair", "tires", "permits", "insurance", "lumper", "parking", "supplies", "other"],"extraction_status": ["uploaded", "extracting", "needs_review", "confirmed", "failed"],"factoring_status": ["submitted", "advanced", "reserve_released", "rejected", "charged_back"],"fuel_source": ["import", "receipt", "manual"],"geocode_status": ["pending", "found", "not_found", "manual"],"ifta_status": ["draft", "reviewed", "filed", "void"],"import_kind": ["trucks", "drivers", "customers", "fuel"],"invitation_status": ["pending", "accepted", "revoked"],"invoice_send_mode": ["email", "own_portal"],"invoice_status": ["draft", "sent", "partly_paid", "paid", "void"],"load_source": ["rate_con", "manual"],"load_status": ["draft", "booked", "dispatched", "in_transit", "delivered", "cancelled"],"membership_status": ["active", "invited", "disabled"],"pay_basis": ["per_mile", "percent", "flat", "hourly"],"payment_method": ["check", "ach", "wire", "card", "cash", "factoring", "other"],"settlement_line_kind": ["earning", "deduction", "reimbursement", "advance", "adjustment"],"settlement_status": ["draft", "approved", "paid", "void"],"stop_type": ["pickup", "delivery"],"subscription_status": ["trialing", "active", "past_due", "cancelled"],"trailer_type": ["dry_van", "reefer", "flatbed"],"unit_kind": ["truck", "trailer"],"unit_status": ["active", "inactive", "in_shop"],"user_role": ["owner", "dispatcher", "accounting", "driver"],"work_order_status": ["planned", "in_progress", "done", "void"]
           }
         }
 } as const

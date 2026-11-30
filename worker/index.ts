@@ -4,6 +4,7 @@ import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
 import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
+import { checkMaintenanceDue } from './tasks/check-maintenance-due';
 import { closeTheQuarter } from './tasks/close-the-quarter';
 import { closeTheWeek } from './tasks/close-the-week';
 import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
       process_event: processEvent,
       sweep_events: sweepEvents,
       check_compliance_expiry: checkComplianceExpiry,
+      check_maintenance_due: checkMaintenanceDue,
       geocode_facilities: geocodeFacilities,
       apply_driver_facts: applyDriverFacts,
       check_overdue_invoices: checkOverdueInvoices,
@@ -60,6 +62,9 @@ async function main(): Promise<void> {
       // Daily, just after the compliance check. On eighty-nine days of the
       // quarter it finds a draft already there and does nothing.
       '30 11 * * * close_the_quarter',
+      // And after that: what the shop is owed, on Today with the rest of
+      // the morning's post.
+      '45 11 * * * check_maintenance_due',
     ].join('\n'),
   });
 
@@ -84,6 +89,7 @@ async function main(): Promise<void> {
             'geocode_facilities',
             'apply_driver_facts',
             'check_overdue_invoices',
+            'check_maintenance_due',
           ],
         }),
       );

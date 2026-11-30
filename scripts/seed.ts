@@ -114,7 +114,8 @@ async function main(): Promise<void> {
         built === null
           ? 'seed: Redline Carriers already trading'
           : `seed: Redline Carriers — ${built.loads} loads, ${built.invoices} invoices, `
-            + `${built.settlements} settlements, ${built.purchases} tanks of fuel`,
+            + `${built.settlements} settlements, ${built.purchases} tanks of fuel, `
+            + `${built.shop} work orders`,
       );
     }
   }

@@ -192,6 +192,16 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'suggest',
   },
   {
+    key: 'maintenance.due.work_order',
+    event: 'maintenance.due',
+    label: 'Service due',
+    description:
+      'A card when a service comes round on miles or on the calendar, and '
+      + 'again if it goes past. Accepting it opens a planned work order; '
+      + 'nothing books the shop for you.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',

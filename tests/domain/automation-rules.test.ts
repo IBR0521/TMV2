@@ -38,9 +38,10 @@ describe('the rule catalogue', () => {
     expect(rulesListeningFor('invoice.overdue')).toHaveLength(1);
     expect(rulesListeningFor('week.closed')).toHaveLength(1);
     expect(rulesListeningFor('quarter.closed')).toHaveLength(1);
-    // An event nothing listens for yet returns nothing rather than guessing:
-    // maintenance.due is phase 8.
-    expect(rulesListeningFor('maintenance.due')).toHaveLength(0);
+    // The twentieth and last event in the catalogue, from phase 8a.
+    expect(rulesListeningFor('maintenance.due')).toHaveLength(1);
+    // An event nothing listens for returns nothing rather than guessing.
+    expect(rulesListeningFor('load.cancelled')).toHaveLength(0);
   });
 
   it('labels a card with words, not an event type', () => {
@@ -48,10 +49,10 @@ describe('the rule catalogue', () => {
     expect(suggestionLabelFor('load.delivered')).toBe('Invoicing');
     expect(suggestionLabelFor('week.closed')).toBe('Weekly pay');
     expect(suggestionLabelFor('quarter.closed')).toBe('IFTA');
+    expect(suggestionLabelFor('maintenance.due')).toBe('Service due');
 
-    // An event no rule listens for yet shows as itself rather than as
-    // nothing: maintenance.due is phase 8.
-    expect(suggestionLabelFor('maintenance.due')).toBe('maintenance.due');
+    // An event no rule listens for shows as itself rather than as nothing.
+    expect(suggestionLabelFor('load.cancelled')).toBe('load.cancelled');
   });
 });
 

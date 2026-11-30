@@ -178,6 +178,15 @@ async function fillEveryTenantTable(
     .single();
   if (customer.error) throw new Error(`customer: ${customer.error.message}`);
 
+  // A truck with an id of its own: the maintenance rows hang off it with a
+  // composite key, so it cannot go in with the rest of the master data below.
+  const truck = await admin
+    .from('trucks')
+    .insert({ company_id: companyId, unit_number: '900' })
+    .select('id')
+    .single();
+  if (truck.error) throw new Error(`truck: ${truck.error.message}`);
+
   // Phase 3. A draft load with a stop, a charge, state miles and a document,
   // so the isolation sweep has something to aim at in each of them.
   const load = await admin
@@ -361,8 +370,26 @@ async function fillEveryTenantTable(
       mime: 'application/pdf',
       size_bytes: 1024,
     }),
-    admin.from('trucks').insert({ company_id: companyId, unit_number: '900' }),
     admin.from('trailers').insert({ company_id: companyId, unit_number: 'T900' }),
+    // Phase 8a. Something that comes round again, and something that was
+    // done about it.
+    admin.from('maintenance_schedules').insert({
+      company_id: companyId,
+      unit_type: 'truck',
+      truck_id: truck.data.id,
+      task: 'Oil change',
+      interval_miles: 25_000,
+      last_done_odometer: 500_000,
+    }),
+    admin.from('work_orders').insert({
+      company_id: companyId,
+      unit_type: 'truck',
+      truck_id: truck.data.id,
+      description: 'Fixture brake job',
+      vendor: 'Fixture Truck Centre',
+      cost_cents: 86_000,
+      opened_on: '2026-11-24',
+    }),
     admin.from('facilities').insert({
       company_id: companyId,
       name: 'Fixture Dock',

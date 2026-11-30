@@ -92,6 +92,7 @@ export default async function DriversPage() {
         items={[
           { label: 'Drivers', href: '/fleet', active: true, count: drivers.length },
           { label: 'Trucks and trailers', href: '/fleet/units' },
+          { label: 'Maintenance', href: '/fleet/maintenance' },
         ]}
       />
 

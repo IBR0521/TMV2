@@ -100,11 +100,16 @@ export function MobileNav({
             );
           })}
 
-          <div className="mt-3 pt-3 px-2.5 border-t border-border text-13">
-            <div>{companyName}</div>
-            <div className="text-text-muted">
-              {planLabel ? `${ROLE_LABEL[role]} · ${planLabel}` : ROLE_LABEL[role]}
+          <div className="mt-3 pt-3 px-2.5 border-t border-border text-13 flex items-center justify-between gap-3">
+            <div>
+              <div>{companyName}</div>
+              <div className="text-text-muted">
+                {planLabel ? `${ROLE_LABEL[role]} · ${planLabel}` : ROLE_LABEL[role]}
+              </div>
             </div>
+            <UiLink href="/settings" onClick={() => setOpen(false)} className="text-link">
+              Settings
+            </UiLink>
           </div>
         </nav>
       ) : null}

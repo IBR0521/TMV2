@@ -10,6 +10,7 @@
 import { config as loadEnv } from 'dotenv';
 import { clients, isLocal, provision, type DemoCompany } from './lib/provision';
 import { ALPHA_FLEET, BETA_FLEET, seedFleet, type FleetSeed } from './lib/demo-fleet';
+import { seedFullCarrier } from './lib/demo-carrier';
 import { seedCosts } from './lib/demo-costs';
 import { ALPHA_LOADS, seedLoads } from './lib/demo-loads';
 
@@ -28,6 +29,19 @@ const COMPANIES: DemoCompany[] = [
       { name: 'Dan Dixon', email: 'dispatcher@alpha.test', role: 'dispatcher' },
       { name: 'Amy Chen', email: 'accounting@alpha.test', role: 'accounting' },
       { name: 'Dee Baker', email: 'driver@alpha.test', role: 'driver' },
+    ],
+  },
+  {
+    // The one to look at: a carrier with ten weeks of trading behind it.
+    name: 'Redline Carriers',
+    mcNumber: 'MC778420',
+    dotNumber: '3114877',
+    timezone: 'America/Chicago',
+    people: [
+      { name: 'Steve Rahmat', email: 'owner@redline.test', role: 'owner' },
+      { name: 'Priya Nair', email: 'dispatcher@redline.test', role: 'dispatcher' },
+      { name: 'Hal Jensen', email: 'accounting@redline.test', role: 'accounting' },
+      { name: 'Marcus Hill', email: 'driver@redline.test', role: 'driver' },
     ],
   },
   {
@@ -89,6 +103,18 @@ async function main(): Promise<void> {
         costs.added
           ? 'seed: added a quarter of fuel, a few expenses and the miles by state'
           : 'seed: Alpha Freight costs already there',
+      );
+    }
+
+    // Redline is the carrier to look at: ten weeks of loads, the paperwork,
+    // the invoices, the money back, the pay that went out and what it cost.
+    if (company.name === 'Redline Carriers') {
+      const built = await seedFullCarrier(c, companyId);
+      console.log(
+        built === null
+          ? 'seed: Redline Carriers already trading'
+          : `seed: Redline Carriers — ${built.loads} loads, ${built.invoices} invoices, `
+            + `${built.settlements} settlements, ${built.purchases} tanks of fuel`,
       );
     }
   }

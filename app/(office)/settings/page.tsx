@@ -1,6 +1,7 @@
 import { Button, ListRow, PageHeader, Panel, PanelHeader } from '@/ui';
 import { canManageTeam } from '@/domain/roles';
 import { requireSection } from '@/server/guard';
+import { SignOut } from './sign-out';
 
 export const metadata = { title: 'Settings' };
 
@@ -21,7 +22,9 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle={`Signed in as ${ctx.email}`} />
+      <PageHeader title="Settings" subtitle={`Signed in as ${ctx.email}`}>
+        <SignOut />
+      </PageHeader>
 
       <Panel label="Settings">
         <PanelHeader title="Carrier settings" count={screens.length} />

@@ -1,5 +1,39 @@
 # Progress
 
+## Today, finished
+
+**Status: built on localhost.** Today was one panel — "Needs you" — on a page
+with nothing else on it, which is not the screen the owner approved.
+
+- **The summary strip** the mockup has, filled from real rows: how many trucks
+  are out and how many are running late, what was delivered this week and what
+  it earned, what is drafted and waiting to be billed, and what is overdue. The
+  week is the carrier's own pay week (phase 6a), so "this week" means the same
+  thing here as it does on a settlement.
+- **The Trucks panel** down the side: every truck, who is on it, what it is
+  doing and where. Late means an appointment passed by more than half an hour
+  with nobody saying they arrived — the same rule the dispatch board uses, with
+  grace added, because a warning that paints the whole fleet orange is one
+  nobody reads.
+- **"New load" is the primary button**, as the mockup says. The phase 1 "Send
+  test event" button was primary, which meant Today had two primary buttons and
+  one of them was ours; it now shows only where the app is being built or
+  tested.
+- **Spacing**: the Needs you panel ran the full width of the screen, so its
+  rows were a metre long and the page was empty below. It is in the approved
+  two-column layout now. A truck's place is "Memphis, TN" rather than the
+  dock's full street address, which was wrapping "Unit 104" onto three lines in
+  a 300px column.
+- **The weekly pay card** lost its third sentence. "Nothing is paid until you
+  approve it" is reassurance that belongs on the screen the card opens.
+
+One thing was looked at and left alone: at a laptop width, a third button in a
+page header wraps to the left under the title instead of staying right. Fixing
+it in `PageHeader` moved every approved screen down by eighteen pixels, and the
+visual baselines are the owner's — so the kit is untouched and this is here
+instead. It only shows with the test-event button on screen, which a carrier
+never sees.
+
 ## Phase 6b — Settlements: the driver sees it
 
 **Status: built and proven on localhost.** An approved settlement becomes a PDF

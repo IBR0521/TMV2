@@ -31,7 +31,7 @@ describe('the week closing', () => {
     const [card] = cardsIn(weekClosedRule.handle(event(week)));
 
     expect(card?.title).toBe('8 settlements are ready for Nov 23 – Nov 29');
-    expect(card?.detail).toBe('$14,230.00 in all. 2 need a look. Nothing is paid until you approve it.');
+    expect(card?.detail).toBe('$14,230.00 in all. 2 need a look.');
   });
 
   it('says so plainly when nothing needs a look', () => {

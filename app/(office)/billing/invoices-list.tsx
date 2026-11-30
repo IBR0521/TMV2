@@ -89,29 +89,38 @@ const columns: Column<InvoiceRow>[] = [
   },
 ];
 
-export function InvoicesList({ rows, view }: { rows: InvoiceRow[]; view: InvoiceView }) {
-  const shown = invoicesIn(rows, view);
+/**
+ * The views, above the panel rather than inside it.
+ *
+ * A Panel insets every row it holds by 20px; Tabs draws flush, because on a
+ * detail page it sits on the page itself. Inside a panel that left the tabs
+ * hugging the border while the heading above them was indented, which is the
+ * sort of thing nobody can name but everybody sees.
+ */
+export function InvoiceViews({ rows, view }: { rows: InvoiceRow[]; view: InvoiceView }) {
   const overdue = rows.filter((row) => row.overdue).length;
 
   return (
-    <>
-      <Tabs
-        items={INVOICE_VIEWS.map((entry) => ({
-          label: VIEW_WORDS[entry],
-          href: `/billing?view=${entry}`,
-          active: entry === view,
-          count: entry === 'overdue' && overdue > 0 ? overdue : undefined,
-        }))}
-      />
+    <Tabs
+      items={INVOICE_VIEWS.map((entry) => ({
+        label: VIEW_WORDS[entry],
+        href: `/billing?view=${entry}`,
+        active: entry === view,
+        count: entry === 'overdue' && overdue > 0 ? overdue : undefined,
+      }))}
+    />
+  );
+}
 
-      {shown.length === 0 ? (
-        <EmptyState
-          title={view === 'overdue' ? 'Nothing is overdue' : 'Nothing here'}
-          hint="An invoice is drafted when a load is delivered, and waits here to be sent."
-        />
-      ) : (
-        <DataTable columns={columns} rows={shown} rowKey={(row) => row.id} />
-      )}
-    </>
+export function InvoicesList({ rows, view }: { rows: InvoiceRow[]; view: InvoiceView }) {
+  const shown = invoicesIn(rows, view);
+
+  return shown.length === 0 ? (
+    <EmptyState
+      title={view === 'overdue' ? 'Nothing is overdue' : 'Nothing here'}
+      hint="An invoice is drafted when a load is delivered, and waits here to be sent."
+    />
+  ) : (
+    <DataTable columns={columns} rows={shown} rowKey={(row) => row.id} />
   );
 }

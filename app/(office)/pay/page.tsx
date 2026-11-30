@@ -10,7 +10,13 @@ import {
 import { requireSection } from '@/server/guard';
 import { canApprove, listSettlements } from '@/server/services/settlements';
 import { PayActions } from './pay-actions';
-import { isPayView, settlementsIn, SettlementsList, type PayView } from './settlements-list';
+import {
+  isPayView,
+  settlementsIn,
+  SettlementsList,
+  SettlementViews,
+  type PayView,
+} from './settlements-list';
 
 export const metadata = { title: 'Driver pay' };
 
@@ -92,9 +98,11 @@ export default async function PayPage({
         canApprove={mayApprove}
       />
 
+      <SettlementViews view={view} counts={counts} />
+
       <Panel label="Settlements">
         <PanelHeader title="Settlements" count={counts[view]} />
-        <SettlementsList rows={rows} view={view} counts={counts} />
+        <SettlementsList rows={rows} view={view} />
       </Panel>
     </>
   );

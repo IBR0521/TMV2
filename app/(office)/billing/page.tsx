@@ -2,17 +2,9 @@ import { Amount, Button, Metric, PageHeader, Panel, PanelHeader, SearchField, Su
 import { AGING_BUCKETS } from '@/domain/invoice';
 import { requireSection } from '@/server/guard';
 import { aging, listInvoices } from '@/server/services/billing';
-import { InvoicesList, isInvoiceView, type InvoiceView } from './invoices-list';
+import { InvoicesList, InvoiceViews, isInvoiceView, type InvoiceView } from './invoices-list';
 
 export const metadata = { title: 'Billing' };
-
-const BUCKET_WORDS: Record<string, string> = {
-  current: 'Not due yet',
-  '1-30': '1–30 days',
-  '31-60': '31–60 days',
-  '61-90': '61–90 days',
-  '90+': 'Over 90',
-};
 
 /**
  * Invoices, and what is owed (docs/spec/screens.md, row 6).
@@ -35,6 +27,7 @@ export default async function BillingPage({
   const [invoices, owed] = await Promise.all([listInvoices(ctx, today), aging(ctx, today)]);
 
   const outstanding = AGING_BUCKETS.reduce((total, bucket) => total + owed[bucket], 0);
+  const overSixty = owed['61-90'] + owed['90+'];
 
   return (
     <>
@@ -44,17 +37,27 @@ export default async function BillingPage({
         <Button href="/billing/payments">Payments</Button>
       </PageHeader>
 
+      {/* Four, because a strip holds four (design/KIT.md): a fifth wrapped
+          onto a row of its own and left the thing lopsided. The two oldest
+          buckets are one column — past sixty days is one problem, not two,
+          and the Overdue view below has them apart. */}
       <SummaryStrip>
         <Metric label="Owed" value={<Amount cents={outstanding} decimals={false} />} />
-        {AGING_BUCKETS.filter((bucket) => bucket !== 'current').map((bucket) => (
-          <Metric
-            key={bucket}
-            label={BUCKET_WORDS[bucket] ?? bucket}
-            value={<Amount cents={owed[bucket]} decimals={false} />}
-            tone={owed[bucket] > 0 && bucket !== '1-30' ? 'warning' : 'muted'}
-          />
-        ))}
+        <Metric label="1–30 days" value={<Amount cents={owed['1-30']} decimals={false} />} />
+        <Metric
+          label="31–60 days"
+          value={<Amount cents={owed['31-60']} decimals={false} />}
+          tone={owed['31-60'] > 0 ? 'warning' : 'muted'}
+        />
+        <Metric
+          label="Over 60 days"
+          value={<Amount cents={overSixty} decimals={false} />}
+          sub={overSixty === 0 ? undefined : 'Chase these first'}
+          tone={overSixty > 0 ? 'warning' : 'muted'}
+        />
       </SummaryStrip>
+
+      <InvoiceViews rows={invoices} view={view} />
 
       <Panel label="Invoices">
         <PanelHeader title="Invoices" count={invoices.length} />

@@ -45,7 +45,15 @@ export function Sidebar({
 }) {
   const items = menuFor(role);
   return (
-    <nav aria-label="Main" className="flex-[1_1_220px] box-border bg-surface border-r border-border px-3 py-5 flex flex-col gap-0.5">
+    <nav
+      aria-label="Main"
+      /* The menu stays where it is while a long page scrolls under it, and
+         scrolls on its own if a role ever has more sections than fit.
+         780px is where this shell wraps (220 + 560 basis); below it the menu
+         is a band across the top like any other block, and pinning a 400px
+         menu to a phone screen would be worse than useless. */
+      className="flex-[1_1_220px] box-border bg-surface border-r border-border px-3 py-5 flex flex-col gap-0.5 min-[780px]:sticky min-[780px]:top-0 min-[780px]:self-start min-[780px]:h-screen min-[780px]:overflow-y-auto"
+    >
       <Wordmark className="px-2.5 pt-0.5 pb-5.5" />
       {items.map((item) => {
         const isActive = item.key === active;

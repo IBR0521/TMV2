@@ -86,28 +86,37 @@ const columns: Column<SettlementRow>[] = [
   },
 ];
 
-export function SettlementsList({
-  rows,
+/** The views, above the panel: Tabs draw flush and a Panel insets its rows. */
+export function SettlementViews({
   view,
   counts,
 }: {
-  rows: SettlementRow[];
   view: PayView;
   counts: Record<PayView, number>;
+}) {
+  return (
+    <Tabs
+      items={PAY_VIEWS.map((key) => ({
+        label: VIEW_WORDS[key],
+        href: key === 'drafts' ? '/pay' : `/pay?view=${key}`,
+        active: key === view,
+        count: counts[key],
+      }))}
+    />
+  );
+}
+
+export function SettlementsList({
+  rows,
+  view,
+}: {
+  rows: SettlementRow[];
+  view: PayView;
 }) {
   const shown = exceptionsFirst(settlementsIn(rows, view));
 
   return (
     <>
-      <Tabs
-        items={PAY_VIEWS.map((key) => ({
-          label: VIEW_WORDS[key],
-          href: key === 'drafts' ? '/pay' : `/pay?view=${key}`,
-          active: key === view,
-          count: counts[key],
-        }))}
-      />
-
       {shown.length === 0 ? (
         <EmptyState
           title={view === 'drafts' ? 'Nothing waiting to be approved' : 'Nothing here'}

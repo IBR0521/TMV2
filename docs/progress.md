@@ -1,5 +1,35 @@
 # Progress
 
+## The frame: a menu that stays put, and things the right size
+
+**Status: built on localhost.** Three things the owner pointed at on 30
+November 2026.
+
+- **The menu scrolled away with the page**, on every screen. It is pinned now
+  and scrolls on its own if a role ever has more sections than fit. The
+  breakpoint is 780px, which is exactly where this shell wraps (220 + 560
+  basis), so there is no width at which a full-width menu is also pinned.
+  Below it the menu is a band across the top as before: pinning a 400px menu
+  to a phone screen would be worse than useless.
+- **The view tabs under "Invoices"** sat inside the panel, flush against its
+  border, while the heading above them was indented 20px. Tabs draw flush
+  because on a detail page they sit on the page itself; a Panel insets every
+  row it holds. They are above the panel now, which is where the approved list
+  screen puts them, and the same fix went to Driver pay.
+- **The AR strip carried five figures** and the fifth wrapped onto a row of
+  its own, which is what was lopsided. A strip holds four (design/KIT.md), so
+  the two oldest buckets are one column: past sixty days is one problem, not
+  two, and the Overdue view below still has them apart.
+
+Checked across every office screen at 390, 640, 820 and 1440 pixels: nothing
+overflows its width at any of them.
+
+**Still open, and the owner's to decide.** At phone width the office menu
+stacks above the content as a list ten items long, so the first screenful is
+all menu. Fixing it means a drawer or a bottom bar — a design decision and a
+new kit component, which rule 7 says to stop and ask about rather than
+improvise.
+
 ## Today, finished
 
 **Status: built on localhost.** Today was one panel — "Needs you" — on a page

@@ -10,6 +10,7 @@
 import { config as loadEnv } from 'dotenv';
 import { clients, isLocal, provision, type DemoCompany } from './lib/provision';
 import { ALPHA_FLEET, BETA_FLEET, seedFleet, type FleetSeed } from './lib/demo-fleet';
+import { seedCosts } from './lib/demo-costs';
 import { ALPHA_LOADS, seedLoads } from './lib/demo-loads';
 
 loadEnv({ path: ['.env.local', '.env'] });
@@ -81,6 +82,13 @@ async function main(): Promise<void> {
         added === 0
           ? 'seed: Alpha Freight loads already there'
           : `seed: added ${added} Alpha Freight loads with their stops and charges`,
+      );
+
+      const costs = await seedCosts(c, companyId);
+      console.log(
+        costs.added
+          ? 'seed: added a quarter of fuel, a few expenses and the miles by state'
+          : 'seed: Alpha Freight costs already there',
       );
     }
   }

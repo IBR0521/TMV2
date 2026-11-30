@@ -10,6 +10,7 @@ import { stopDepartedInTransitRule } from './stop-departed-in-transit';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
 import { fuelImportedRule } from './fuel-imported';
+import { loadMilesRule } from './load-miles';
 import { quarterClosedRule } from './quarter-closed';
 import { receiptReadRule } from './receipt-read';
 import { settlementApprovedRule, weekClosedRule } from './week-closed';
@@ -38,6 +39,7 @@ const RULES: readonly Rule[] = [
   receiptReadRule,
   fuelImportedRule,
   quarterClosedRule,
+  loadMilesRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

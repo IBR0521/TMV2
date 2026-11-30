@@ -5,6 +5,7 @@ import { deliveredLoadFor } from '../facts/delivered-load';
 import { alertForLoad, alertForStop } from '../facts/driver-alert';
 import { documentPhotoFor } from '../facts/document-photo';
 import { documentReceiptFor } from '../facts/document-receipt';
+import { loadDistanceFor } from '../facts/load-distance';
 import { documentReadingFor } from '../facts/document-reading';
 import { driverCandidatesFor } from '../facts/driver-candidates';
 import { stopDwellFor } from '../facts/stop-dwell';
@@ -163,6 +164,10 @@ async function factsFor(rule: Rule, event: WorkerEvent): Promise<RuleFacts> {
 
   if (rule.needs === 'document_receipt') {
     return documentReceiptFor(event.companyId, event.subjectId);
+  }
+
+  if (rule.needs === 'load_distance') {
+    return loadDistanceFor(event.companyId, event.subjectId);
   }
 
   if (rule.needs === 'driver_alert_load') {

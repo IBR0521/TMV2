@@ -48,6 +48,8 @@ export type IftaQuarter = {
   fleetMpg: number;
   /** True when the MPG is the fallback rather than the fleet's own. */
   mpgEstimated: boolean;
+  /** Why it is a fallback: no fuel bought, no miles split by state, or both. */
+  missing: 'fuel' | 'miles' | 'both' | null;
   netTaxCents: number;
   /** Jurisdictions with miles but no published rate to work them out with. */
   missingRates: string[];
@@ -120,6 +122,17 @@ export function buildIftaQuarter(input: {
     totalGallons,
     fleetMpg,
     mpgEstimated,
+    // Which half is missing, because "no fuel recorded" on a quarter with
+    // four thousand gallons in it is the kind of wrong that makes somebody
+    // distrust the whole screen.
+    missing:
+      totalGallons <= 0 && totalMiles <= 0
+        ? 'both'
+        : totalGallons <= 0
+          ? 'fuel'
+          : totalMiles <= 0
+            ? 'miles'
+            : null,
     netTaxCents: lines.reduce((total, line) => total + line.taxCents, 0),
     missingRates: lines.filter((line) => line.rateMissing).map((line) => line.state),
   };

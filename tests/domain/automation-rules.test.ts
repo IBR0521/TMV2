@@ -33,7 +33,8 @@ describe('the rule catalogue', () => {
   it('finds the rules listening for an event', () => {
     expect(rulesForEvent('test.ping').map((r) => r.key)).toEqual(['test.ping.acknowledge']);
     expect(rulesListeningFor('test.ping')).toHaveLength(1);
-    expect(rulesListeningFor('load.booked')).toHaveLength(1);
+    // Two now: ranking drivers, and offering the miles a load has none of.
+    expect(rulesListeningFor('load.booked')).toHaveLength(2);
     expect(rulesListeningFor('invoice.overdue')).toHaveLength(1);
     expect(rulesListeningFor('week.closed')).toHaveLength(1);
     expect(rulesListeningFor('quarter.closed')).toHaveLength(1);

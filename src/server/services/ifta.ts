@@ -1,6 +1,7 @@
 import {
   buildIftaQuarter,
   quarterLabel,
+  quarterOf,
   quarterRange,
   type IftaQuarter,
   type Quarter,
@@ -82,6 +83,60 @@ export async function listIftaReports(ctx: Ctx): Promise<IftaReportRow[]> {
   if (error) fail(error, 'The IFTA returns could not be read.');
 
   return data.map(rowOf);
+}
+
+/**
+ * The most recent quarter that has anything in it: a return already built,
+ * fuel bought, or miles split by state.
+ *
+ * A carrier opening the IFTA screen should land on the quarter worth looking
+ * at rather than on an empty one they then have to navigate away from.
+ */
+export async function quarterWithSomethingIn(
+  ctx: Ctx,
+  today: string,
+): Promise<Quarter | null> {
+  const [report, fuel, miles] = await Promise.all([
+    ctx.db
+      .from('ifta_reports')
+      .select('year, quarter')
+      .eq('company_id', ctx.companyId)
+      .order('year', { ascending: false })
+      .order('quarter', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    ctx.db
+      .from('fuel_purchases')
+      .select('bought_on')
+      .eq('company_id', ctx.companyId)
+      .order('bought_on', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    ctx.db
+      .from('load_state_miles')
+      .select('created_at')
+      .eq('company_id', ctx.companyId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const candidates: Quarter[] = [];
+
+  if (report.data !== null) {
+    candidates.push({ year: report.data.year, quarter: report.data.quarter });
+  }
+  if (fuel.data !== null) candidates.push(quarterOf(fuel.data.bought_on));
+  if (miles.data !== null) candidates.push(quarterOf(today));
+
+  if (candidates.length === 0) return null;
+
+  return candidates.reduce((latest, candidate) =>
+    candidate.year > latest.year ||
+    (candidate.year === latest.year && candidate.quarter > latest.quarter)
+      ? candidate
+      : latest,
+  );
 }
 
 /** Everything the quarter is worked out from, read fresh. */
@@ -250,12 +305,23 @@ function storedQuarter(row: {
 }): IftaQuarter {
   const lines = Array.isArray(row.lines) ? (row.lines as IftaQuarter['lines']) : [];
 
+  const totalMiles = Number(row.total_miles);
+  const totalGallons = Number(row.total_gallons);
+
   return {
     lines,
-    totalMiles: Number(row.total_miles),
-    totalGallons: Number(row.total_gallons),
+    totalMiles,
+    totalGallons,
     fleetMpg: Number(row.fleet_mpg),
-    mpgEstimated: Number(row.total_gallons) <= 0,
+    mpgEstimated: totalGallons <= 0 || totalMiles <= 0,
+    missing:
+      totalGallons <= 0 && totalMiles <= 0
+        ? 'both'
+        : totalGallons <= 0
+          ? 'fuel'
+          : totalMiles <= 0
+            ? 'miles'
+            : null,
     netTaxCents: row.net_tax_cents,
     missingRates: lines.filter((line) => line.rateMissing).map((line) => line.state),
   };

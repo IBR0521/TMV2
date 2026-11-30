@@ -124,6 +124,30 @@ async function driverRates(ctx: Ctx, today: string): Promise<Map<string, number>
 }
 
 /**
+ * What the fuel on each load actually cost.
+ *
+ * Only the loads a purchase has been matched to appear here; the rest fall
+ * back to the carrier's cents-a-mile setting, as they did before phase 7a.
+ */
+async function fuelByLoad(ctx: Ctx): Promise<Map<string, number>> {
+  const { data, error } = await ctx.db
+    .from('fuel_purchases')
+    .select('load_id, amount_cents')
+    .eq('company_id', ctx.companyId)
+    .not('load_id', 'is', null);
+
+  if (error) fail(error, 'The fuel could not be read.');
+
+  const byLoad = new Map<string, number>();
+  for (const row of data) {
+    if (row.load_id === null) continue;
+    byLoad.set(row.load_id, (byLoad.get(row.load_id) ?? 0) + row.amount_cents);
+  }
+
+  return byLoad;
+}
+
+/**
  * The next load number for this carrier.
  *
  * One UPDATE ... RETURNING, which Postgres serialises on the row: two
@@ -181,7 +205,11 @@ function chargesOf(rows: { amount_cents: number; bill_customer: boolean; pay_dri
  */
 export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<LoadRow[]> {
   const today = new Date().toISOString().slice(0, 10);
-  const [rates, perDriver] = await Promise.all([ratesFor(ctx), driverRates(ctx, today)]);
+  const [rates, perDriver, fuelOnLoad] = await Promise.all([
+    ratesFor(ctx),
+    driverRates(ctx, today),
+    fuelByLoad(ctx),
+  ]);
 
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
@@ -280,6 +308,9 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
         driverPayCentsPerMile:
           (row.driver_id === null ? undefined : perDriver.get(row.driver_id))
           ?? rates.driverPayCentsPerMile,
+        // And what the fuel actually cost, where a purchase has been matched
+        // to this load (phase 7a).
+        fuelCentsActual: fuelOnLoad.get(row.id) ?? null,
       }),
     };
   });
@@ -673,6 +704,34 @@ export type ChargeInput = {
   billCustomer: boolean;
   payDriver: boolean;
 };
+
+/**
+ * Put miles on a load.
+ *
+ * Its own function because three things read miles — driver pay, the fuel
+ * estimate and IFTA — and because the figure usually arrives from somewhere
+ * other than the edit form: off a rate con, or from the miles card the
+ * worker offers for a load that has none.
+ */
+export async function setLoadMiles(ctx: Ctx, loadId: string, miles: number): Promise<void> {
+  const { data, error } = await ctx.db
+    .from('loads')
+    .update({ total_miles: miles })
+    .eq('company_id', ctx.companyId)
+    .eq('id', loadId)
+    .select('id, load_number')
+    .maybeSingle();
+
+  if (error) fail(error, 'Those miles could not be saved.');
+  if (data === null) throw new ActionError('That load is no longer there.');
+
+  await audit.record(ctx, {
+    action: 'load.miles_set',
+    subjectType: 'load',
+    subjectId: loadId,
+    after: { miles },
+  });
+}
 
 export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> {
   const row = {

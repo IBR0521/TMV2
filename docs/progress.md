@@ -1,5 +1,103 @@
 # Progress
 
+## Phase 7a — Costs, fuel and IFTA
+
+**Status: built and proven on localhost.** What a carrier spends, where the
+fuel went, and the quarterly return built out of both. The owner approved
+splitting phase 7 into 7a (everything that works on a laptop) and 7b (the
+Valhalla routing server) on 30 November 2026.
+
+### What is there
+
+1. **Four tables**: expenses, fuel_purchases, ifta_reports, and
+   ifta_tax_rates — the last one global like fmcsa_carriers, because a
+   published rate is the same for every carrier.
+2. **src/domain/ifta.ts**, from v1's corrected formula: the fleet's own miles
+   per gallon for the quarter, taxable gallons from it, and tax net of the
+   credit for fuel already taxed at the pump. A jurisdiction where more was
+   bought than burned shows as a credit, which is most of them for a carrier
+   who fuels where it is cheap.
+3. **A receipt a driver photographs** goes through the same quota-checked
+   pipeline that reads rate cons and PODs, is checked by
+   src/domain/receipt.ts, and becomes a card carrying its figures — a fuel
+   purchase when it has gallons and a jurisdiction on it, an ordinary cost
+   otherwise. Never filed without somebody accepting it.
+4. **A fuel-card file** goes through phase 2's importer, with the headings
+   WEX, Comdata, EFS and TCS actually print as aliases and the carrier's own
+   column choices remembered. One statement trigger raises one event for a
+   whole file rather than four hundred.
+5. **Matching**: "117", "TRK117", "0117" and "unit 117" all find unit 117,
+   and the purchase lands on the load that truck was running that day. What
+   it cannot place keeps the card's own unit and waits on the Fuel screen,
+   unmatched first, because that is the only part anybody has to touch.
+6. **Three screens** (screens.md rows 17–19): Expenses with cost per truck,
+   Fuel, and IFTA with the quarter by jurisdiction and a CSV to type into a
+   state portal.
+7. **quarter.closed**, a daily job that does nothing on eighty-nine days of
+   the quarter and on the ninetieth puts the return on Today to be read.
+8. **Miles behind a seam.** A load booked without miles gets a card offering
+   roughly how far it goes, worked out across the ground and stretched by how
+   much a road usually wanders. Accepting it writes the figure; nothing
+   writes it on its own. The Valhalla half of the seam is written and waits
+   for the server in 7b.
+9. **Real fuel in the profit estimate**: a load with a matched purchase is
+   costed at what the diesel actually cost rather than at the carrier's
+   cents-a-mile setting, and the Unit page shows cost per mile per truck.
+
+### What v1's ifta.ts said, and the one fix
+
+- **The fleet's own MPG**, not a figure from settings: total miles over total
+  gallons for the quarter. v1 had this right and it is the whole return.
+- **Tax net of the pump credit** — also right, and the reason a jurisdiction
+  can owe a carrier money.
+- **The fix: v1 fell back to an invented 25¢ a gallon** for a jurisdiction it
+  had no rate for. A return filed on a made-up rate is worse than one that is
+  late, so this reports the gap instead: the miles and gallons are shown, the
+  tax on them is not counted, and the screen names the jurisdiction.
+
+### What this phase found
+
+- **The fuel-import trigger picked its company with min(uuid)**, which
+  Postgres has no operator for — the same mistake request_week_build made in
+  6b. The RLS fixture caught this one within the hour, because every tenant
+  table gets a row in it.
+- **A straight line is a tenth short on some lanes.** Memphis to Atlanta
+  comes out within a few per cent; Dallas to Denver says 780 miles against a
+  real 880, because I-25 goes round the mountains. The test keeps that lane
+  as an example on purpose, and it is why nothing built on the estimate is
+  saved without a person accepting it.
+- **A demo that cannot be believed is worse than no demo.** The first seed
+  put forty tanks of fuel against two thousand miles of loads, so the IFTA
+  screen showed a fleet doing half a mile to the gallon. The fuel is worked
+  out from the miles now: 2,422 miles, 411 gallons, 5.89 miles a gallon.
+
+### What has actually been proven on localhost
+
+Against real rows: 48 purchases imported from a card file, the same file
+imported again adding nothing, 44 of them matched to trucks by four different
+spellings of a unit number, and the four for a truck nobody has set up left
+waiting and then put right in one click.
+
+A hand-calculated quarter, to the cent: 28,800 miles and 4,800 gallons —
+exactly six miles a gallon — Tennessee owing $129.60, Georgia $39.12, Texas a
+**credit** of $24.00, Alabama reported as having no published rate, and
+$144.72 net.
+
+And on the demo carrier's own screens: Q4 2026 built from the loads and the
+fuel, 2,422 miles across four jurisdictions, 5.89 miles a gallon, $12.16 due
+with a credit in Texas and Alabama flagged.
+
+### What 7a does not do
+
+- **No routing server**, so miles are typed in or accepted from an estimate,
+  and `load_state_miles` is entered by hand. Valhalla, the US map tiles, the
+  state-boundary split in PostGIS and the five lanes checked within 2% are
+  7b, and they need a server the owner has to stand up.
+- **The published tax rates are a sample.** Three jurisdictions are seeded so
+  the screen can be used; a real quarter needs the real file, and the screen
+  says plainly which jurisdictions it has no rate for.
+- **No maintenance, no reports, no Paddle** — phase 8.
+
 ## The frame: a menu that stays put, and things the right size
 
 **Status: built on localhost.** Three things the owner pointed at on 30

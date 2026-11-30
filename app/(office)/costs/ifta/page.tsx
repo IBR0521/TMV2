@@ -18,7 +18,11 @@ import {
 import { previousQuarter, quarterLabel, type IftaLine } from '@/domain/ifta';
 import { requireSection } from '@/server/guard';
 import { listExpenses, listFuel } from '@/server/services/costs';
-import { getIftaReport, listIftaReports } from '@/server/services/ifta';
+import {
+  getIftaReport,
+  listIftaReports,
+  quarterWithSomethingIn,
+} from '@/server/services/ifta';
 import { IftaActions } from './ifta-actions';
 
 export const metadata = { title: 'IFTA' };
@@ -82,17 +86,22 @@ export default async function IftaPage({
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const asked = q?.match(/^(\d{4})-([1-4])$/);
-  const wanted = asked
-    ? { year: Number(asked[1]), quarter: Number(asked[2]) }
-    : previousQuarter(today);
 
   const since = new Date(now.getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
 
-  const [reports, fuel, expenses] = await Promise.all([
+  const [reports, fuel, expenses, withSomething] = await Promise.all([
     listIftaReports(ctx),
     listFuel(ctx, since),
     listExpenses(ctx, since),
+    quarterWithSomethingIn(ctx, today),
   ]);
+
+  // The quarter asked for, else the last one that has anything in it, else
+  // the one that has just ended. A carrier opening this screen should not
+  // have to work out which quarter to look at.
+  const wanted = asked
+    ? { year: Number(asked[1]), quarter: Number(asked[2]) }
+    : (withSomething ?? previousQuarter(today));
 
   const chosen =
     reports.find((row) => row.year === wanted.year && row.quarter === wanted.quarter) ?? null;
@@ -119,7 +128,15 @@ export default async function IftaPage({
         <Metric
           label="Miles a gallon"
           value={quarter === null ? '—' : quarter.fleetMpg.toFixed(2)}
-          sub={quarter?.mpgEstimated === true ? 'A stand-in: no fuel recorded' : 'The fleet’s own'}
+          sub={
+            quarter === null || quarter.missing === null
+              ? 'The fleet’s own'
+              : quarter.missing === 'fuel'
+                ? 'A stand-in: no fuel recorded'
+                : quarter.missing === 'miles'
+                  ? 'A stand-in: no miles by state yet'
+                  : 'A stand-in: nothing recorded yet'
+          }
           tone={quarter?.mpgEstimated === true ? 'warning' : 'muted'}
         />
         <Metric

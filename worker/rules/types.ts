@@ -2,6 +2,7 @@ import type { DeliveredLoad } from '../facts/delivered-load';
 import type { DriverAlert } from '../facts/driver-alert';
 import type { DocumentPhoto } from '../facts/document-photo';
 import type { DocumentReceipt } from '../ai/receipts';
+import type { LoadDistance } from '../facts/load-distance';
 import type { DocumentReading } from '../ai/pipeline';
 import type { DriverCandidate } from '../../src/domain/dispatch';
 import type { StopDwell } from '../facts/stop-dwell';
@@ -104,6 +105,7 @@ export type RuleFacts = {
   reading?: DocumentReading;
   photo?: DocumentPhoto;
   receipt?: DocumentReceipt;
+  distance?: LoadDistance;
   alert?: DriverAlert;
   delivered?: DeliveredLoad;
 };
@@ -118,6 +120,7 @@ export type Rule = {
     | 'document_reading'
     | 'document_photo'
     | 'document_receipt'
+    | 'load_distance'
     | 'driver_alert_load'
     | 'driver_alert_stop'
     | 'delivered_load';

@@ -164,6 +164,16 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'auto',
   },
   {
+    key: 'load.booked.miles',
+    event: 'load.booked',
+    label: 'Miles',
+    description:
+      'When a load is booked without miles on it, works out roughly how far '
+      + 'it goes and offers the figure. Miles decide driver pay, the fuel '
+      + 'estimate and IFTA, so a load without them costs you three ways.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'quarter.closed.draft',
     event: 'quarter.closed',
     label: 'IFTA',

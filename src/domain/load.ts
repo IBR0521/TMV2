@@ -232,13 +232,22 @@ export function estimateProfit(args: {
   miles: number | null;
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  /**
+   * What the fuel on this load actually cost, where a card purchase or a
+   * photographed receipt has been matched to it (phase 7a). A real figure
+   * beats a rate per mile: it is the money that left the account.
+   */
+  fuelCentsActual?: number | null;
 }): ProfitEstimate {
   const revenueCents = rateCents(args.charges);
   const miles = args.miles ?? 0;
 
   const driverCents =
     Math.round(miles * args.driverPayCentsPerMile) + driverChargesCents(args.charges);
-  const fuelCents = Math.round(miles * args.fuelCentsPerMile);
+  const fuelCents =
+    args.fuelCentsActual != null && args.fuelCentsActual > 0
+      ? args.fuelCentsActual
+      : Math.round(miles * args.fuelCentsPerMile);
   const profitCents = revenueCents - driverCents - fuelCents;
 
   return {

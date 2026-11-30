@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import {
+  Amount,
   Breadcrumb,
   Columns,
   MainColumn,
@@ -7,10 +8,12 @@ import {
   Panel,
   PanelHeader,
   SideColumn,
+  SplitRow,
   StatusChip,
 } from '@/ui';
 import { unitStatusLabel } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
+import { truckCosts } from '@/server/services/costs';
 import { getTrailer, getTruck, listCompliance, listDrivers } from '@/server/services/fleet';
 import { CompliancePanel, type PaperworkRow } from '../../compliance-panel';
 import { TrailerForm, TruckForm } from '../unit-form';
@@ -41,10 +44,16 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
   const status = isTruck ? truck.status : (trailer?.status ?? 'active');
   const worstExpiry = isTruck ? truck.worstExpiry : (trailer?.worstExpiry ?? null);
 
-  const [documents, drivers] = await Promise.all([
+  // Ninety days, the same window the Costs screen uses.
+  const since = new Date(new Date().getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
+
+  const [documents, drivers, costs] = await Promise.all([
     listCompliance(ctx, subject, unitId),
     isTruck ? listDrivers(ctx) : Promise.resolve([]),
+    isTruck ? truckCosts(ctx, since) : Promise.resolve([]),
   ]);
+
+  const cost = costs.find((row) => row.truckId === unitId) ?? null;
 
   const rows: PaperworkRow[] = documents.map((document) => ({
     id: document.id,
@@ -96,6 +105,29 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
         </MainColumn>
 
         <SideColumn>
+          {cost === null ? null : (
+            <Panel label="What it costs to run">
+              <PanelHeader title="What it costs to run" />
+              <SplitRow
+                title="Cost a mile"
+                subtitle="The last ninety days"
+                value={cost.centsPerMile === null ? '—' : <Amount cents={cost.centsPerMile} />}
+                valueSub={cost.miles === 0 ? 'No delivered miles' : `${cost.miles.toLocaleString()} miles`}
+              />
+              <SplitRow title="Fuel" subtitle="Card and receipts" value={<Amount cents={cost.fuelCents} />} />
+              <SplitRow
+                title="Everything else"
+                subtitle="Tolls, repairs, permits"
+                value={<Amount cents={cost.otherCents} />}
+              />
+              <SplitRow
+                title="In all"
+                subtitle="Ninety days"
+                value={<Amount cents={cost.totalCents} />}
+              />
+            </Panel>
+          )}
+
           <Panel label="Paperwork">
             <PanelHeader title="Paperwork" count={rows.length} />
             <CompliancePanel subject={subject} subjectId={unitId} documents={rows} />

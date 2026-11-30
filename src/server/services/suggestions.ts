@@ -4,7 +4,7 @@ import { ActionError } from '../errors';
 import * as audit from './audit';
 import { saveExpense, saveFuel } from './costs';
 import { invoiceLoad } from './billing';
-import { assign, moveLoad, saveCharge } from './loads';
+import { assign, moveLoad, saveCharge, setLoadMiles } from './loads';
 
 /**
  * The Today inbox. The worker writes these rows; the office resolves them.
@@ -208,6 +208,22 @@ const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
       reimburseDriver: driverId !== null,
       deductDriver: false,
     });
+  },
+
+  /**
+   * The miles card. It writes what was offered onto the load, through the
+   * same service the load screen uses — so the state machine, RLS and the
+   * audit entry all apply exactly as if somebody had typed it.
+   */
+  set_load_miles: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    const miles = typeof params.miles === 'number' ? Math.round(params.miles) : null;
+
+    if (loadId === null || miles === null || miles <= 0) {
+      throw new ActionError('That suggestion is missing the load or the miles.');
+    }
+
+    await setLoadMiles(ctx, loadId, miles);
   },
 
   add_lumper_charge: async (ctx, params) => {

@@ -65,6 +65,12 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   await expect(phonePage.getByText('Page 2')).toBeHidden();
 
   await phonePage.getByRole('button', { name: 'Send it' }).click();
+  // The pages going is what says the photograph has actually left. The
+  // "waiting" badge drops the moment the request is handed to the network,
+  // which is too early to navigate away from: under `next start` the first
+  // goto below then aborts an upload still in flight, and the office never
+  // gets the document at all. It cost an afternoon.
+  await expect(phonePage.getByText('Page 1')).toBeHidden({ timeout: 60_000 });
   await expect(phonePage.getByText(/waiting/)).toBeHidden({ timeout: 60_000 });
 
   // The office has the document on the load, and a card about it. Today
@@ -153,6 +159,12 @@ test('a photograph nobody can read is sent back to the driver', async ({ browser
   await phonePage.getByLabel('Photograph it').setInputFiles(pageJpeg('unreadable'));
   await expect(phonePage.getByText('Page 1')).toBeVisible({ timeout: 30_000 });
   await phonePage.getByRole('button', { name: 'Send it' }).click();
+  // The pages going is what says the photograph has actually left. The
+  // "waiting" badge drops the moment the request is handed to the network,
+  // which is too early to navigate away from: under `next start` the first
+  // goto below then aborts an upload still in flight, and the office never
+  // gets the document at all. It cost an afternoon.
+  await expect(phonePage.getByText('Page 1')).toBeHidden({ timeout: 60_000 });
   await expect(phonePage.getByText(/waiting/)).toBeHidden({ timeout: 60_000 });
 
   // The driver is told, on the screen they are already looking at, because

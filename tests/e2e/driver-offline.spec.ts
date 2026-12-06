@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { signUp, uniqueAccount } from './support/accounts';
 import { arrangeALoad, inviteTheDriver } from './support/driver';
 
@@ -35,6 +35,44 @@ test.setTimeout(240_000);
  */
 const BUILT = process.env.CI !== undefined || process.env.TM_E2E_BUILT === '1';
 
+/**
+ * Resolves once this phone is genuinely carrying the app offline.
+ *
+ * Four things, and all four are needed. The registration has to have settled
+ * — every visit to a driver screen registers again, and while one worker is
+ * installing behind another the page can lose its controller for a moment,
+ * which is long enough for a reload to go to the network and find it gone.
+ * The active worker has to be activated and controlling this page. And the
+ * shell has to actually be in the cache: the worker fetches those four
+ * screens when it installs, and taking the signal away before that finishes
+ * leaves nothing to come back to.
+ *
+ * Without this the reload below fails with ERR_INTERNET_DISCONNECTED, but
+ * only sometimes, and only under `next start` — which is to say only on CI.
+ */
+async function carryingTheApp(page: Page): Promise<void> {
+  await page.waitForFunction(
+    async () => {
+      const registration = await navigator.serviceWorker.getRegistration('/d');
+      if (!registration) return false;
+
+      // Nothing half-installed behind the one in charge.
+      if (registration.installing !== null || registration.waiting !== null) return false;
+      if (registration.active === null || registration.active.state !== 'activated') return false;
+      if (navigator.serviceWorker.controller === null) return false;
+
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        if (await cache.match('/d', { ignoreSearch: true })) return true;
+      }
+
+      return false;
+    },
+    undefined,
+    { timeout: 60_000 },
+  );
+}
+
 test('a driver works a load with no signal, and the load moves on its own', async ({ browser }) => {
   const office = await browser.newContext();
   const officePage = await office.newPage();
@@ -60,6 +98,14 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
   await expect(phonePage.getByText('Memphis Rail Yard')).toBeVisible({ timeout: 30_000 });
   await expect(phonePage.getByText('Stop 1 of 2 · Pickup')).toBeVisible();
 
+  // Wait for the phone to actually be carrying the app before taking its
+  // signal away. The service worker fetches the four shell screens when it
+  // installs, and until that has finished and it has claimed the page there
+  // is nothing in the cache to come back to — so cutting the network early
+  // does not test the offline reload, it tests a blank screen. Fast enough
+  // here that it looks instant; on a loaded CI runner it is not.
+  if (BUILT) await carryingTheApp(phonePage);
+
   // The signal goes. Everything from here happens on the phone alone.
   await phone.setOffline(true);
 
@@ -76,8 +122,12 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
   if (BUILT) {
     await phonePage.reload();
     await expect(phonePage.getByText('Memphis Rail Yard')).toBeVisible({ timeout: 30_000 });
-    await expect(phonePage.getByText('You arrived')).toBeVisible();
-    await expect(phonePage.getByText(/Offline · 1 waiting/)).toBeVisible();
+    // Patient on purpose: the three of these arrive in their own order after
+    // a reload. The screen paints from the service worker's cache, then
+    // hydrates the tap out of IndexedDB, and the badge only says "Offline"
+    // once the page has read navigator.onLine for itself.
+    await expect(phonePage.getByText('You arrived')).toBeVisible({ timeout: 30_000 });
+    await expect(phonePage.getByText(/Offline · 1 waiting/)).toBeVisible({ timeout: 30_000 });
   } else {
     test.info().annotations.push({
       type: 'not checked',

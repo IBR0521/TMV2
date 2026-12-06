@@ -84,7 +84,12 @@ test('a week of work becomes pay the driver can read', async ({ browser }) => {
   // Then the week is approved in one click, from the list.
   await officePage.goto('/pay');
   await officePage.getByRole('button', { name: /^Approve all/ }).click();
-  await expect(officePage.getByText(/approved/)).toBeVisible({ timeout: 30_000 });
+  // The notice, not the empty state the approval leaves behind: once there is
+  // nothing left to approve the screen says "Nothing waiting to be approved"
+  // too, and /approved/ on its own matches both.
+  await expect(officePage.getByText(/\d+ approved\. Nothing left to look at\./)).toBeVisible({
+    timeout: 30_000,
+  });
 
   // The driver, on their phone.
   const driver = uniqueAccount('driver');

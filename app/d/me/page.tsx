@@ -1,0 +1,37 @@
+import { redirect } from 'next/navigation';
+import { isOfficeRole } from '@/domain/roles';
+import { getContext } from '@/server/context';
+import { getCompany } from '@/server/services/companies';
+import { asDriver, myLoads, myPaperwork } from '@/server/services/driver';
+import { MeScreen } from './me-screen';
+
+export const metadata = { title: 'Me' };
+
+/** D5, Me (docs/spec/screens.md). */
+export default async function MePage() {
+  const ctx = await getContext();
+  if (ctx === null) redirect('/login');
+  if (isOfficeRole(ctx.role)) redirect('/today');
+  if (ctx.driverId === null) redirect('/login');
+
+  const driver = asDriver(ctx);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [company, paperwork, loads] = await Promise.all([
+    getCompany(ctx),
+    myPaperwork(driver, today),
+    myLoads(driver),
+  ]);
+
+  return (
+    <MeScreen
+      name={ctx.name}
+      email={ctx.email}
+      company={company.name}
+      paperwork={paperwork}
+      loads={loads}
+      companyId={ctx.companyId}
+      driverId={ctx.driverId}
+    />
+  );
+}

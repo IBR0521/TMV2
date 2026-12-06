@@ -19,6 +19,8 @@ export type CompanyDraft = {
   timezone: string;
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  address: string | null;
+  weeklyDigest: boolean;
 };
 
 export function CompanyForm({ company }: { company: CompanyDraft }) {
@@ -27,11 +29,13 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
   const [pending, startTransition] = useTransition();
 
   const [name, setName] = useState(company.name);
+  const [address, setAddress] = useState(company.address ?? '');
   const [mcNumber, setMcNumber] = useState(company.mcNumber ?? '');
   const [dotNumber, setDotNumber] = useState(company.dotNumber ?? '');
   const [timezone, setTimezone] = useState(company.timezone);
   const [driverPay, setDriverPay] = useState(String(company.driverPayCentsPerMile));
   const [fuel, setFuel] = useState(String(company.fuelCentsPerMile));
+  const [digest, setDigest] = useState(company.weeklyDigest ? 'on' : 'off');
 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -45,11 +49,13 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
     startTransition(async () => {
       const result = await updateCompany({
         name,
+        address,
         mcNumber,
         dotNumber,
         timezone,
         driverPayCentsPerMile: driverPay,
         fuelCentsPerMile: fuel,
+        weeklyDigest: digest === 'on',
       });
 
       if (!result.ok) {
@@ -83,6 +89,19 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
           </Select>
         </Field>
 
+        <Field
+          label="Address"
+          hint="Printed at the top of every invoice."
+          error={first('address')}
+        >
+          <Input
+            value={address}
+            aria-label="Address"
+            placeholder="1400 Poplar Avenue, Memphis, TN 38104"
+            onChange={(event) => setAddress(event.target.value)}
+          />
+        </Field>
+
         <Field label="MC number" error={first('mcNumber')}>
           <Input value={mcNumber} aria-label="MC number" onChange={(e) => setMcNumber(e.target.value)} />
         </Field>
@@ -105,6 +124,20 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
           error={first('fuelCentsPerMile')}
         >
           <Input value={fuel} aria-label="Fuel in cents a mile" onChange={(e) => setFuel(e.target.value)} />
+        </Field>
+
+        <Field
+          label="Monday digest"
+          hint="Last week in numbers and the three things waiting, by email to every owner."
+        >
+          <Select
+            value={digest}
+            aria-label="Monday digest"
+            onChange={(e) => setDigest(e.target.value)}
+          >
+            <option value="on">Send it</option>
+            <option value="off">Do not send it</option>
+          </Select>
         </Field>
       </FormGrid>
 

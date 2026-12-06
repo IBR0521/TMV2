@@ -24,6 +24,23 @@ Unzip the kit into the repo root; every file lands at the same path.
 2. **Components only.** Pages import from `@/ui`. The guard (`pnpm check:ui`) fails on raw hex colors, inline styles, arbitrary values, gradients, shadows, decorative animation, raw buttons/inputs/tables, emoji and outside UI libraries.
 3. **Pictures as the test.** `pnpm test:visual` renders the 4 approved screens from the kit and compares them to the baseline screenshots. If the kit drifts, the test fails.
 
+## The shell, at two widths
+
+`AppShell` holds the menu in two shapes, and a screen never has to think
+about it:
+
+- **From `--breakpoint-shell` (780px) up** — the sidebar sits beside the page,
+  pinned to the top of the window and scrolling on its own. 780px is the
+  sidebar's 220px basis plus the content's 560px, so the menu never becomes a
+  full-width band while still being pinned.
+- **Below it** — `MobileNav`: a bar that stays at the top with the wordmark,
+  Today's count and a Menu button, opening the same menu as a drawer over the
+  page. Same `menuFor(role)`, so a phone can never reach a section a desktop
+  cannot. Rows are 44px of thumb, like the driver app's.
+
+Added 30 November 2026 with the owner's approval; the four baselines are
+unchanged, because none of this shows at the width they are rendered at.
+
 ## Building a new screen: the patterns
 
 Pick the pattern, copy the closest preview, change the data. Do not invent layouts.

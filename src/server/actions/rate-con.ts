@@ -69,6 +69,8 @@ export const rateConState = action(
     const view = await rateCon.getRateCon(ctx, input.documentId);
     return { status: view?.status ?? null };
   },
+  // Reads only: it asks how a reading is getting on.
+  { readsOnly: true },
 );
 
 export const confirmRateCon = action(

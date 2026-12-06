@@ -1,0 +1,13 @@
+-- Phase 4b — a driver may put a photograph in, and nothing more.
+--
+-- The previous migration gave drivers select on their carrier's folder as
+-- well as insert. The RLS sweep caught it at once: "a driver reaches nothing
+-- in the bucket" stopped being true, and it should be. Reading the whole
+-- folder is wider than CLAUDE.md rule 1 allows — a driver's world is their own
+-- loads, documents and settlements — and wider than anything needs, because
+-- the capture screen shows the pages still on the phone, not what is in
+-- storage.
+--
+-- So: insert only. A driver can send a photograph and cannot look through the
+-- carrier's filing cabinet.
+drop policy documents_driver_read on storage.objects;

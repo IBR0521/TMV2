@@ -23,3 +23,52 @@ export function todayInZone(timezone: string): string {
     return new Date().toISOString().slice(0, 10);
   }
 }
+
+/**
+ * The calendar day an instant falls on, in a given zone.
+ *
+ * A load delivered at 8pm in Los Angeles on Sunday belongs to that week, not
+ * to Monday's, however UTC writes it down. Settlement periods are dates in
+ * the carrier's own zone, so every timestamp compared against one goes
+ * through here first.
+ */
+export function localDateOf(instant: string, timezone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(instant));
+  } catch {
+    return instant.slice(0, 10);
+  }
+}
+
+/**
+ * The hour of the day, 0 to 23, in a given zone.
+ *
+ * For jobs that should land at a civilised hour wherever the carrier is: the
+ * Monday digest runs every hour and sends each carrier theirs once the
+ * morning has started where they are.
+ */
+export function hourInZone(timezone: string): number {
+  try {
+    const hour = new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
+    // en-GB gives "24" for midnight in some runtimes.
+    return Number(hour) % 24;
+  } catch {
+    return new Date().getUTCHours();
+  }
+}
+
+/** The day of the week in a zone: 0 is Sunday, as Postgres and JS both count. */
+export function weekdayInZone(timezone: string): number {
+  const date = todayInZone(timezone);
+  return new Date(`${date}T00:00:00Z`).getUTCDay();
+}

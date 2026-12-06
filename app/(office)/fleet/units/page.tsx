@@ -155,6 +155,7 @@ export default async function UnitsPage({
             active: showing === 'trailers',
             count: trailerRows.length,
           },
+          { label: 'Maintenance', href: '/fleet/maintenance' },
         ]}
       />
 

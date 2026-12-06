@@ -1,9 +1,20 @@
 import { rulesForEvent } from '../../src/domain/automation';
 import { complianceExpiringRule } from './compliance-expiring';
+import { documentPhotoRule, lumperReceiptRule, podDeliveredRule } from './document-photo';
+import { invoiceOverdueRule } from './invoice-overdue';
+import { loadDeliveredRule } from './load-delivered';
+import { loadDispatchedAlertRule, stopRescheduledAlertRule } from './driver-alerts';
 import { documentUploadedRule } from './document-uploaded';
 import { loadBookedRule } from './load-booked';
+import { maintenanceDueRule } from './maintenance-due';
+import { stopDepartedInTransitRule } from './stop-departed-in-transit';
 import { stopDepartedRule } from './stop-departed';
 import { testPingRule } from './test-ping';
+import { fuelImportedRule } from './fuel-imported';
+import { loadMilesRule } from './load-miles';
+import { quarterClosedRule } from './quarter-closed';
+import { receiptReadRule } from './receipt-read';
+import { settlementApprovedRule, weekClosedRule } from './week-closed';
 import type { Rule } from './types';
 
 /**
@@ -15,7 +26,22 @@ const RULES: readonly Rule[] = [
   complianceExpiringRule,
   loadBookedRule,
   stopDepartedRule,
+  stopDepartedInTransitRule,
   documentUploadedRule,
+  documentPhotoRule,
+  podDeliveredRule,
+  lumperReceiptRule,
+  loadDispatchedAlertRule,
+  stopRescheduledAlertRule,
+  loadDeliveredRule,
+  invoiceOverdueRule,
+  weekClosedRule,
+  settlementApprovedRule,
+  receiptReadRule,
+  fuelImportedRule,
+  quarterClosedRule,
+  loadMilesRule,
+  maintenanceDueRule,
 ];
 
 export function ruleByKey(key: string): Rule | undefined {

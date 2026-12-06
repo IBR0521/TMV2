@@ -178,6 +178,15 @@ async function fillEveryTenantTable(
     .single();
   if (customer.error) throw new Error(`customer: ${customer.error.message}`);
 
+  // A truck with an id of its own: the maintenance rows hang off it with a
+  // composite key, so it cannot go in with the rest of the master data below.
+  const truck = await admin
+    .from('trucks')
+    .insert({ company_id: companyId, unit_number: '900' })
+    .select('id')
+    .single();
+  if (truck.error) throw new Error(`truck: ${truck.error.message}`);
+
   // Phase 3. A draft load with a stop, a charge, state miles and a document,
   // so the isolation sweep has something to aim at in each of them.
   const load = await admin
@@ -199,7 +208,145 @@ async function fillEveryTenantTable(
     .single();
   if (fixtureFile.error) throw new Error(`document file: ${fixtureFile.error.message}`);
 
+  // Phase 5a. An invoice with a line, and a payment split against it: the
+  // sweep needs a row in every table, and these four only make sense together.
+  const invoice = await admin
+    .from('invoices')
+    .insert({
+      company_id: companyId,
+      invoice_number: 'FIXTURE-1',
+      customer_id: customer.data.id,
+      due_on: '2027-01-31',
+      subtotal_cents: 250_000,
+      tax_cents: 0,
+      total_cents: 250_000,
+    })
+    .select('id')
+    .single();
+  if (invoice.error) throw new Error(`invoice: ${invoice.error.message}`);
+
+  // Phase 5b. A factor, and this invoice sitting with it.
+  const factor = await admin
+    .from('factoring_companies')
+    .insert({
+      company_id: companyId,
+      name: 'Fixture Factoring',
+      submission_email: 'funding@fixture.test',
+    })
+    .select('id')
+    .single();
+  if (factor.error) throw new Error(`factor: ${factor.error.message}`);
+
+  const payment = await admin
+    .from('payments')
+    .insert({
+      company_id: companyId,
+      customer_id: customer.data.id,
+      amount_cents: 100_000,
+      received_on: '2026-12-01',
+      reference: 'FIXTURE-CHECK',
+    })
+    .select('id')
+    .single();
+  if (payment.error) throw new Error(`payment: ${payment.error.message}`);
+
+  // Phase 6a. A pay profile, a deduction, an advance, and one settlement with
+  // a line on it: the sweep needs a row in every table.
+  const settlement = await admin
+    .from('settlements')
+    .insert({
+      company_id: companyId,
+      settlement_number: 'FIXTURE-S1',
+      driver_id: driver.data.id,
+      period_start: '2026-11-23',
+      period_end: '2026-11-29',
+      gross_cents: 120_000,
+      deductions_cents: 20_000,
+      net_cents: 100_000,
+    })
+    .select('id')
+    .single();
+  if (settlement.error) throw new Error(`settlement: ${settlement.error.message}`);
+
+  // Phase 7a. A cost, a tank of fuel and a quarter's return: the sweep needs
+  // a row in every table.
   const rows = await Promise.all([
+    admin.from('expenses').insert({
+      company_id: companyId,
+      category: 'tolls',
+      spent_on: '2026-11-20',
+      amount_cents: 4_280,
+      vendor: 'Fixture Turnpike',
+      load_id: load.data.id,
+    }),
+    admin.from('fuel_purchases').insert({
+      company_id: companyId,
+      bought_on: '2026-11-20',
+      state: 'TN',
+      gallons: 118.432,
+      amount_cents: 42_900,
+      load_id: load.data.id,
+      source: 'manual',
+      reference: `FIXTURE-FUEL-${companyId}`,
+    }),
+    admin.from('ifta_reports').insert({
+      company_id: companyId,
+      year: 2026,
+      quarter: 3,
+      lines: [],
+    }),
+    admin.from('pay_profiles').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      basis: 'per_mile',
+      rate_cents: 60,
+      effective_from: '2026-01-01',
+    }),
+    admin.from('recurring_deductions').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      kind: 'insurance',
+      description: 'Occupational accident',
+      amount_cents: 4_500,
+      starts_on: '2026-01-01',
+    }),
+    admin.from('driver_advances').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      paid_on: '2026-11-25',
+      amount_cents: 30_000,
+      note: 'Fixture advance',
+    }),
+    admin.from('settlement_lines').insert({
+      company_id: companyId,
+      settlement_id: settlement.data.id,
+      kind: 'earning',
+      load_id: load.data.id,
+      description: 'Fixture week',
+      amount_cents: 120_000,
+    }),
+    admin.from('invoice_lines').insert({
+      company_id: companyId,
+      invoice_id: invoice.data.id,
+      load_id: load.data.id,
+      kind: 'linehaul',
+      description: 'Linehaul',
+      amount_cents: 250_000,
+    }),
+    admin.from('factoring_submissions').insert({
+      company_id: companyId,
+      invoice_id: invoice.data.id,
+      factoring_company_id: factor.data.id,
+      advance_cents: 225_000,
+      reserve_cents: 25_000,
+      fee_cents: 7_500,
+    }),
+    admin.from('payment_allocations').insert({
+      company_id: companyId,
+      payment_id: payment.data.id,
+      invoice_id: invoice.data.id,
+      amount_cents: 100_000,
+    }),
     admin.from('suggestions').insert({
       company_id: companyId,
       type: 'test.ping',
@@ -223,8 +370,26 @@ async function fillEveryTenantTable(
       mime: 'application/pdf',
       size_bytes: 1024,
     }),
-    admin.from('trucks').insert({ company_id: companyId, unit_number: '900' }),
     admin.from('trailers').insert({ company_id: companyId, unit_number: 'T900' }),
+    // Phase 8a. Something that comes round again, and something that was
+    // done about it.
+    admin.from('maintenance_schedules').insert({
+      company_id: companyId,
+      unit_type: 'truck',
+      truck_id: truck.data.id,
+      task: 'Oil change',
+      interval_miles: 25_000,
+      last_done_odometer: 500_000,
+    }),
+    admin.from('work_orders').insert({
+      company_id: companyId,
+      unit_type: 'truck',
+      truck_id: truck.data.id,
+      description: 'Fixture brake job',
+      vendor: 'Fixture Truck Centre',
+      cost_cents: 86_000,
+      opened_on: '2026-11-24',
+    }),
     admin.from('facilities').insert({
       company_id: companyId,
       name: 'Fixture Dock',
@@ -280,6 +445,26 @@ async function fillEveryTenantTable(
       company_id: companyId,
       load_id: load.data.id,
       location: 'Fixture, somewhere on the interstate',
+    }),
+    // Phase 4c. A device a driver has turned alerts on for. The endpoint is
+    // unique everywhere, so it carries the company id to keep two carriers'
+    // fixtures apart.
+    admin.from('push_subscriptions').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      endpoint: `https://push.example.test/${companyId}`,
+      p256dh: 'fixture-p256dh',
+      auth: 'fixture-auth',
+    }),
+    // Phase 4a. The id is normally made by the phone, so the fixture makes one
+    // too rather than letting the database default it.
+    admin.from('driver_facts').insert({
+      id: randomUUID(),
+      company_id: companyId,
+      driver_id: driver.data.id,
+      load_id: load.data.id,
+      kind: 'arrived',
+      happened_at: '2026-11-20T14:00:00Z',
     }),
   ]);
 

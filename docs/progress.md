@@ -1,5 +1,946 @@
 # Progress
 
+## Phase 8a — Launch, minus the money
+
+**Status: built and proven on localhost.** Maintenance, reports, the
+QuickBooks exports, the public site, the trial running out, and the Monday
+letter. Everything in phase 8 that does not need a Paddle account, which is
+8b. The owner asked on 30 November 2026 for a demo carrier to be seeded
+alongside it, "so I can see the full image of how the platform fully works".
+
+### What is there
+
+1. **A demo carrier.** Redline Carriers: 8 drivers, 8 trucks, 5 trailers, 10
+   facilities, 8 customers and 72 loads over ten weeks, with the invoices,
+   payments, settlements, fuel, costs, work orders and Today cards those loads
+   would really have produced. `scripts/lib/demo-carrier.ts`, seeded from a
+   fixed number sequence so it is identical every run. Sign in as
+   `owner@redline.test`.
+2. **Reports** (screens.md row 23): profit by load, truck, driver and lane,
+   with revenue and profit a mile on each, and a CSV of whichever table is on
+   screen. A group's profit a mile is the group's profit over the group's
+   miles, never the average of the per-load figures — the two differ whenever
+   the loads are different lengths, which is always.
+3. **Maintenance** (row 16), the twentieth and last event in the catalogue:
+   schedules by miles, by the calendar, or by whichever arrives first; work
+   orders; and a daily `maintenance.due` rule that offers to open one.
+   Finishing a work order rolls its schedule forward, moves the truck's
+   odometer up to the reading the shop took, and posts the cost to expenses as
+   a repair, so what a truck costs to run includes the shop. The unit page now
+   shows all four things row 15 asks for.
+4. **QuickBooks exports** (row 29): an IIF for QuickBooks Desktop and three
+   CSVs for everyone else, from Settings → Import and export. Invoices that
+   were sent, payments that were received, costs that were paid; drafts and
+   voids stay out. Each kind of charge lands in its own income account.
+5. **The public site**: landing, pricing, terms and privacy, built from the
+   kit. The root is the landing page now; a signed-in visitor still goes
+   straight to the app. The price is published and worked out for real fleet
+   sizes from `src/domain/pricing.ts`, which the site, the trial banner and
+   Settings → Plan all read.
+6. **The trial, the grace and read-only**: a banner a week before the trial
+   ends, orange in the last three days, and read-only after it. A failed
+   payment gets a week of grace first. Settings → Plan is a real screen.
+7. **The Monday letter**: last week in numbers and the three things waiting,
+   plain text, by email to every owner, from the same Reports call the screen
+   makes. `pnpm digest:preview "<carrier>"` prints it without sending it.
+
+### Three decisions, stated rather than asked
+
+- **Read-only stops the office, not the drivers.** A carrier whose trial runs
+  out on a Wednesday still has trucks on the road, and a driver who cannot
+  mark a stop or send a POD is being punished for somebody else's billing. The
+  office can make no new work while it is read-only, so what the drivers have
+  drains and then there is nothing left to do. The e2e suite caught this: the
+  first cut blocked the driver app too.
+- **Exports never stop.** Ten actions are marked `readsOnly` and still run
+  when an account is read-only — the exports above all. "Your data stays
+  readable and exportable" is a promise in the terms, and
+  `tests/actions/wrapped.test.ts` holds the whole list by name so marking a
+  write `readsOnly` has to be done twice and on purpose.
+- **No QuickBooks API, now or later.** Two sets of books that disagree are
+  worse than one set and a file. docs/spec/spec.md said CSV/IIF and this keeps
+  to it.
+
+### What this phase found
+
+- **A composite foreign key cannot be set null as a pair.** `on delete set
+  null` over `(company_id, expense_id)` nulls *both* columns, and `company_id`
+  is not null, so voiding a work order failed with 23502 and left its cost in
+  the books. Named the column instead, which Postgres 15 and later allow. The
+  RLS test found it; nothing shipped. Every composite FK in TruckMates that is
+  not a cascade should be written this way.
+- **A select built by concatenating strings loses its literal type**, and with
+  it every column the generated types would have checked. Two of them in this
+  phase came back as `GenericStringError` until the strings were written on
+  one line.
+- **A delivered load needs a driver and a truck**, which a check constraint
+  says and a test fixture found out the hard way.
+- **The demo fleet's last delivery was three weeks back**, which left the
+  Monday letter with nothing to say. Its ten weeks now end a few days ago.
+
+### What has actually been proven on localhost
+
+- Redline Carriers, from an empty database: 72 loads, 66 invoices, 55
+  settlements, 67 tanks of fuel, 5 work orders and a Today inbox with eight
+  cards on it.
+- A service coming round: unit 122 overdue by 1,400 miles and unit 112 due in
+  five days, on screen and as cards on Today — raised by the real daily job
+  through the real rule. Accepting one opens a planned work order; finishing
+  it rolled the schedule forward, moved the odometer to 525,400 and put $860
+  against the truck, once.
+- The IIF file for a window balances to the penny, and an unbalanced
+  transaction is refused rather than written.
+- A trial set to yesterday: the banner across every screen, "Send test event"
+  refused in the banner's own words with nothing written, and the QuickBooks
+  export still downloading.
+- The Monday letter for Redline: 4 delivered, 2,744 miles, $7,671 revenue,
+  $3,268 profit, $1.19 a mile, and the three cards worth opening the app for.
+
+### What 8a does not do
+
+- **No Paddle.** Nothing can be paid for yet; Settings → Plan says so and the
+  button is disabled. That is 8b, with the webhook, the checkout and the plan
+  changes.
+- **The terms and the privacy notice are drafts.** They carry a visible Draft
+  notice and bracketed placeholders in `app/(site)/legal.ts` for the legal
+  entity, its address and the two contact addresses. They need a lawyer who
+  practises where the company is registered, before launch. An invented
+  company address on a legal document is worse than a visible gap.
+- **No predictive maintenance**, no parts inventory, no shop scheduling: a
+  schedule, a work order and what it cost.
+- **The digest is email only.** No weekly PDF, no attachments.
+
+### Waiting on the owner
+
+1. **The legal entity.** `app/(site)/legal.ts` holds four placeholders — the
+   registered name, the address, and the support and privacy email addresses.
+   The terms and the privacy notice show a Draft notice until all four are
+   filled in, and both need a lawyer before launch.
+2. **The marketing hero is 24px**, the largest size in the token scale. It
+   reads as deliberate restraint beside the app, but a bigger display size for
+   the public site would be a kit change and so the owner's call.
+3. **Still open from earlier phases**: the unused `fmcsa_carriers` table, the
+   basemap choice, dispatch showing appointment times in the server's zone
+   rather than the dock's, "Navigate" opening Apple Maps, the PageHeader wrap
+   at laptop width (which needs new visual baselines), and 7b — Valhalla on
+   Hetzner.
+
+## Phase 7a — Costs, fuel and IFTA
+
+**Status: built and proven on localhost.** What a carrier spends, where the
+fuel went, and the quarterly return built out of both. The owner approved
+splitting phase 7 into 7a (everything that works on a laptop) and 7b (the
+Valhalla routing server) on 30 November 2026.
+
+### What is there
+
+1. **Four tables**: expenses, fuel_purchases, ifta_reports, and
+   ifta_tax_rates — the last one global like fmcsa_carriers, because a
+   published rate is the same for every carrier.
+2. **src/domain/ifta.ts**, from v1's corrected formula: the fleet's own miles
+   per gallon for the quarter, taxable gallons from it, and tax net of the
+   credit for fuel already taxed at the pump. A jurisdiction where more was
+   bought than burned shows as a credit, which is most of them for a carrier
+   who fuels where it is cheap.
+3. **A receipt a driver photographs** goes through the same quota-checked
+   pipeline that reads rate cons and PODs, is checked by
+   src/domain/receipt.ts, and becomes a card carrying its figures — a fuel
+   purchase when it has gallons and a jurisdiction on it, an ordinary cost
+   otherwise. Never filed without somebody accepting it.
+4. **A fuel-card file** goes through phase 2's importer, with the headings
+   WEX, Comdata, EFS and TCS actually print as aliases and the carrier's own
+   column choices remembered. One statement trigger raises one event for a
+   whole file rather than four hundred.
+5. **Matching**: "117", "TRK117", "0117" and "unit 117" all find unit 117,
+   and the purchase lands on the load that truck was running that day. What
+   it cannot place keeps the card's own unit and waits on the Fuel screen,
+   unmatched first, because that is the only part anybody has to touch.
+6. **Three screens** (screens.md rows 17–19): Expenses with cost per truck,
+   Fuel, and IFTA with the quarter by jurisdiction and a CSV to type into a
+   state portal.
+7. **quarter.closed**, a daily job that does nothing on eighty-nine days of
+   the quarter and on the ninetieth puts the return on Today to be read.
+8. **Miles behind a seam.** A load booked without miles gets a card offering
+   roughly how far it goes, worked out across the ground and stretched by how
+   much a road usually wanders. Accepting it writes the figure; nothing
+   writes it on its own. The Valhalla half of the seam is written and waits
+   for the server in 7b.
+9. **Real fuel in the profit estimate**: a load with a matched purchase is
+   costed at what the diesel actually cost rather than at the carrier's
+   cents-a-mile setting, and the Unit page shows cost per mile per truck.
+
+### What v1's ifta.ts said, and the one fix
+
+- **The fleet's own MPG**, not a figure from settings: total miles over total
+  gallons for the quarter. v1 had this right and it is the whole return.
+- **Tax net of the pump credit** — also right, and the reason a jurisdiction
+  can owe a carrier money.
+- **The fix: v1 fell back to an invented 25¢ a gallon** for a jurisdiction it
+  had no rate for. A return filed on a made-up rate is worse than one that is
+  late, so this reports the gap instead: the miles and gallons are shown, the
+  tax on them is not counted, and the screen names the jurisdiction.
+
+### What this phase found
+
+- **The fuel-import trigger picked its company with min(uuid)**, which
+  Postgres has no operator for — the same mistake request_week_build made in
+  6b. The RLS fixture caught this one within the hour, because every tenant
+  table gets a row in it.
+- **A straight line is a tenth short on some lanes.** Memphis to Atlanta
+  comes out within a few per cent; Dallas to Denver says 780 miles against a
+  real 880, because I-25 goes round the mountains. The test keeps that lane
+  as an example on purpose, and it is why nothing built on the estimate is
+  saved without a person accepting it.
+- **A demo that cannot be believed is worse than no demo.** The first seed
+  put forty tanks of fuel against two thousand miles of loads, so the IFTA
+  screen showed a fleet doing half a mile to the gallon. The fuel is worked
+  out from the miles now: 2,422 miles, 411 gallons, 5.89 miles a gallon.
+
+### What has actually been proven on localhost
+
+Against real rows: 48 purchases imported from a card file, the same file
+imported again adding nothing, 44 of them matched to trucks by four different
+spellings of a unit number, and the four for a truck nobody has set up left
+waiting and then put right in one click.
+
+A hand-calculated quarter, to the cent: 28,800 miles and 4,800 gallons —
+exactly six miles a gallon — Tennessee owing $129.60, Georgia $39.12, Texas a
+**credit** of $24.00, Alabama reported as having no published rate, and
+$144.72 net.
+
+And on the demo carrier's own screens: Q4 2026 built from the loads and the
+fuel, 2,422 miles across four jurisdictions, 5.89 miles a gallon, $12.16 due
+with a credit in Texas and Alabama flagged.
+
+### What 7a does not do
+
+- **No routing server**, so miles are typed in or accepted from an estimate,
+  and `load_state_miles` is entered by hand. Valhalla, the US map tiles, the
+  state-boundary split in PostGIS and the five lanes checked within 2% are
+  7b, and they need a server the owner has to stand up.
+- **The published tax rates are a sample.** Three jurisdictions are seeded so
+  the screen can be used; a real quarter needs the real file, and the screen
+  says plainly which jurisdictions it has no rate for.
+- **No maintenance, no reports, no Paddle** — phase 8.
+
+## The frame: a menu that stays put, and things the right size
+
+**Status: built on localhost.** Three things the owner pointed at on 30
+November 2026.
+
+- **The menu scrolled away with the page**, on every screen. It is pinned now
+  and scrolls on its own if a role ever has more sections than fit. The
+  breakpoint is 780px, which is exactly where this shell wraps (220 + 560
+  basis), so there is no width at which a full-width menu is also pinned.
+  Below it the menu is a band across the top as before: pinning a 400px menu
+  to a phone screen would be worse than useless.
+- **The view tabs under "Invoices"** sat inside the panel, flush against its
+  border, while the heading above them was indented 20px. Tabs draw flush
+  because on a detail page they sit on the page itself; a Panel insets every
+  row it holds. They are above the panel now, which is where the approved list
+  screen puts them, and the same fix went to Driver pay.
+- **The AR strip carried five figures** and the fifth wrapped onto a row of
+  its own, which is what was lopsided. A strip holds four (design/KIT.md), so
+  the two oldest buckets are one column: past sixty days is one problem, not
+  two, and the Overdue view below still has them apart.
+
+Checked across every office screen at 390, 640, 820 and 1440 pixels: nothing
+overflows its width at any of them.
+
+**The phone menu is a drawer**, approved by the owner on 30 November 2026 and
+built the same day. Below 780px the sidebar is replaced by a bar that stays at
+the top — wordmark, Today's count, and a Menu button — which opens the same
+menu over the page. The same `menuFor(role)`, so a phone can never reach a
+section a desktop cannot; 44px rows, like the driver app's; Escape and
+following a link both close it. The four approved baselines are untouched,
+because none of it shows at the width they are rendered at.
+
+Before it, the first screenful of every office page on a phone was ten rows
+of menu and the page began 830px down.
+
+## Today, finished
+
+**Status: built on localhost.** Today was one panel — "Needs you" — on a page
+with nothing else on it, which is not the screen the owner approved.
+
+- **The summary strip** the mockup has, filled from real rows: how many trucks
+  are out and how many are running late, what was delivered this week and what
+  it earned, what is drafted and waiting to be billed, and what is overdue. The
+  week is the carrier's own pay week (phase 6a), so "this week" means the same
+  thing here as it does on a settlement.
+- **The Trucks panel** down the side: every truck, who is on it, what it is
+  doing and where. Late means an appointment passed by more than half an hour
+  with nobody saying they arrived — the same rule the dispatch board uses, with
+  grace added, because a warning that paints the whole fleet orange is one
+  nobody reads.
+- **"New load" is the primary button**, as the mockup says. The phase 1 "Send
+  test event" button was primary, which meant Today had two primary buttons and
+  one of them was ours; it now shows only where the app is being built or
+  tested.
+- **Spacing**: the Needs you panel ran the full width of the screen, so its
+  rows were a metre long and the page was empty below. It is in the approved
+  two-column layout now. A truck's place is "Memphis, TN" rather than the
+  dock's full street address, which was wrapping "Unit 104" onto three lines in
+  a 300px column.
+- **The weekly pay card** lost its third sentence. "Nothing is paid until you
+  approve it" is reassurance that belongs on the screen the card opens.
+
+One thing was looked at and left alone: at a laptop width, a third button in a
+page header wraps to the left under the title instead of staying right. Fixing
+it in `PageHeader` moved every approved screen down by eighteen pixels, and the
+visual baselines are the owner's — so the kit is untouched and this is here
+instead. It only shows with the test-event button on screen, which a carrier
+never sees.
+
+## Phase 6b — Settlements: the driver sees it
+
+**Status: built and proven on localhost.** An approved settlement becomes a PDF
+the driver can read on their phone, with a notification telling them it is
+there and a way to question any line on it that does not change a figure.
+Phase 6 is complete.
+
+### What is there
+
+1. **The pay statement PDF** (src/server/packet/statement.ts), built the
+   moment a settlement is approved — which is the moment the figures stop
+   moving, so a stored PDF can never disagree with the rows it came from. The
+   lines are signed and in order, because the point of a statement is that a
+   driver can add it up themselves. A long week runs onto a second sheet.
+2. **My pay, D4.** Their own settlements, newest open, every line with its
+   figure, and the statement to open through a link signed for five minutes.
+   Read from the server every time rather than cached like loads: a driver
+   does not need last month's pay at a dock with no signal, and a phone that
+   gets handed in should not be carrying it.
+3. **The notification**, through 4c's own plumbing: "Your pay is ready. Nov 16
+   – Nov 22. $555.00." One per settlement however often it is approved.
+4. **"Question this"** on any line. It goes through a database function that
+   proves the line is on a settlement of the caller's own, then writes the
+   card for accounting with the driver's words on it. It never changes a
+   figure — an approved settlement is locked, and the correction goes on next
+   week as an adjustment line.
+5. **The bank**: a payment reference kept on each settlement, bulk mark-paid,
+   and a CSV of the approved run. Plain columns rather than any provider's own
+   format — every one of them differs, and a carrier can map plain columns
+   into whatever their bank wants in a minute.
+6. **Pay, deductions and advances on the Driver page.** A new deal never edits
+   the old one: saving one closes the previous the day before, so last week's
+   loads keep the rate they were delivered under. This is also the only place
+   a new driver's pay can be set up, which until now was the database.
+7. **The placeholder estimate is gone.** Phase 3 costed every load at one
+   carrier-wide 60¢ a mile. A load with a driver on it is now estimated at
+   that driver's own per-mile deal, so the figure on the board changes the
+   moment somebody is assigned — which is what a dispatcher choosing between
+   two drivers wants to see.
+8. **"Build a week"**, by a day in it. The weekly job covers the Monday it
+   exists for; this covers the two times an office actually needs it — a week
+   the worker was down for, and the week before they started using TruckMates.
+
+### What this phase found
+
+- **"Build this week" had never worked.** The function picked the caller's
+  company with `min()` over a set of uuids, and Postgres has no `min(uuid)`:
+  every press raised. Nothing caught it because the weekly job does not go
+  through that function, and 6a built its weeks from the schedule. It has a
+  test of its own now, which is the only reason the next one like it will be
+  caught.
+- **An advance pointed at a settlement with no foreign key.** Written in 6a as
+  a bare uuid column, so nothing stopped it holding another carrier's id.
+  Composite key now, like every other link between tenant tables.
+- **A test that was only true on one day.** The invoicing settings test
+  compared a due date against a date written in the file; the clock rolled
+  past midnight and it failed. It reads the issue date off the invoice now.
+
+### What has actually been proven on localhost
+
+End to end, in one Playwright run: a load from a rate con, dispatched; the
+driver's pay set up on their own page at 62¢ a mile; the load picked up and
+delivered with no POD ever photographed; the week built on demand; the
+settlement held the load out and said why; "Pay it anyway" paid it at 390
+miles — **$241.80**; "Approve all" approved the week; the driver signed in on
+their phone, saw $241.80 and the statement; questioned a line in their own
+words, and the office found the card on Today with those words on it.
+
+And against the demo carrier: Ray Kim's statement, approved and opened as a
+PDF — "Alpha Freight · Pay statement · $853.80", the $125 lumper handed back
+on its own line, 28% of what was billed, $100 of escrow off, and the net
+agreeing with the screen to the cent.
+
+### What phase 6 does not do
+
+- **No bank payouts.** The transfer happens at the bank; TruckMates records
+  that it did, with the reference the carrier gives it.
+- **No per diem**, and no payroll-provider formats.
+- **A driver cannot see their pay profile**, only what each week came to. The
+  rate is a conversation for the office, not a screen in a truck stop.
+
+## Phase 6a — Settlements: the money is right
+
+**Status: built and proven on localhost.** A week closes and every driver's
+pay drafts itself from the loads they delivered, their own pay deal, what
+comes off and what they were handed mid-week. The office looks at the ones
+that need a decision and approves the rest. An approved settlement cannot be
+changed by anybody, including the app.
+
+The owner approved splitting phase 6 into 6a (the money is right) and 6b (the
+driver sees it) on 30 November 2026.
+
+### What is there
+
+1. **Five tables**: pay_profiles (versioned by effective dates, with a trigger
+   that refuses two covering the same day), recurring_deductions,
+   driver_advances, settlements and settlement_lines.
+2. **src/domain/pay.ts**, carried over from v1's settlement-pay-rules.ts: per
+   mile, percentage, flat per load and hourly; company drivers and
+   owner-operators; the minimum pay guarantee; a negative owner-operator
+   balance carried forward. Thirty-five hand-calculated figures in the tests,
+   worked out on paper before they were typed.
+3. **A load is paid by the profile in force on the day it was delivered.** A
+   carrier who gives a raise on Thursday has not promised to repay Monday's
+   load at the new rate — and the settlement says out loud when a week was
+   worked out two different ways.
+4. **The weekly job** runs every hour and builds only the carriers whose week
+   has just closed on their own clock, so one in Los Angeles and one in New
+   York each get their Monday without the job knowing anything about either.
+   It builds nothing twice: the database has a unique key on (company, driver,
+   period), and a load already paid on another settlement is never paid again.
+5. **The Monday card**: "3 settlements are ready for Nov 16 – Nov 22. $1,795.94
+   in all. 1 needs a look. Nothing is paid until you approve it." It leads to
+   the screen rather than doing anything — approving eight people's pay is not
+   a click on Today.
+6. **Settlements and the Settlement page** (screens.md rows 10 and 11), with
+   the ones that need a look sorted to the top, "Approve all" taking only the
+   ones nobody has to read, and a statement that reads down in signed lines so
+   anybody can add the column up and get the net.
+7. **Approval locks it at the database.** Not in a service — a service can be
+   bypassed by the next person who writes a query. A trigger refuses to change
+   an approved settlement, refuses to add, change or remove a line on one, and
+   refuses to delete one at all; the test does it with the office's own client
+   and watches it fail.
+8. **Who may approve is the carrier's setting**: the owner always, accounting
+   only if they say so. A dispatcher never.
+
+### What v1's pay rules actually said, and the two fixes
+
+- **Four bases, and v1's "hybrid" is gone.** Per mile plus a percentage at the
+  same time is a deal nobody at this fleet size runs, and a driver who cannot
+  say in one sentence how they are paid will not trust the statement.
+- **A percentage driver was being paid twice for a lumper.** v1 took its
+  percentage of the whole load value with the lumper in it, then reimbursed
+  the lumper as well. Here a charge the driver is paid back for is left out of
+  the percentage, and there is a test named after it.
+- **Floating-point dollars again**, rounded at every step. Integer cents here.
+- **The minimum pay guarantee was worth keeping**: a thin week is topped up to
+  what the driver was promised, as its own line, so nobody has to work out why
+  the figure is not the miles.
+
+### Three decisions, stated rather than asked
+
+The plan put three questions to the owner and the answer was "approved", so
+these are the defaults and each is one line to change:
+
+- **Hourly drivers' hours are typed on the settlement.** There is no timeclock
+  in TruckMates and stop times are not one.
+- **A percentage is of everything billed**, less anything reimbursed to the
+  driver. `companies.pay_percent_base` switches it to the linehaul alone.
+- **Per-mile pay covers loaded and empty miles.** The deadhead to a pickup is
+  the carrier's choice, not the driver's.
+
+### What this phase found
+
+- **The seed never stamped delivered_at.** Every demo load said "delivered"
+  with no day attached, because the demo inserts rows straight into the
+  database and the state machine that stamps those columns never ran. Pay is
+  worked out by the day a load was delivered, so this would have paid nobody.
+  The seed stamps it now, and the demo carries a real closed week: three
+  drivers on three different deals, one of them with a POD that never arrived.
+
+### What has actually been proven on localhost
+
+A week built from the demo data, every figure checked by hand first:
+
+- Luis Ortega, 62¢ a mile: 612 loaded and 85 empty miles = **$432.14**, less
+  $45 of insurance → **$387.14**.
+- Ray Kim, 28% of what was billed: 28% of $2,960 = **$828.80**, plus the $125
+  lumper he paid at the dock handed straight back, less $100 of escrow →
+  **$853.80**. His monthly truck lease did not come off, because the week does
+  not contain the first of the month.
+- Dee Baker, whose load has no POD: it is held out and the settlement says so.
+  Her $900 guarantee tops the week up, less $45 insurance and the $300 she was
+  advanced on the road → **$555.00**. Clicking "Pay it anyway" paid the load at
+  454 miles × 58¢ = $263.32, shrank the top-up to $636.68, left the net exactly
+  where it was and cleared the exception.
+- "Approve all" offered two of the three, not all three.
+- An approved settlement then refused a direct update, a new line, a changed
+  line, a deleted line and a delete — through the office's own database client.
+
+### What 6a does not do
+
+- **No pay statement PDF, and the driver cannot see any of this yet.** My pay
+  still says settlements are not here. That, the push notification and
+  "Question this" are 6b.
+- **No CSV export for the bank**, and no pay profile editor on the Driver page.
+  Both are 6b; profiles are seeded and set up in the database until then.
+- **No per diem.** v1 had it; the phase brief does not ask for it.
+
+## Phase 5b — Sending, the packet and factoring
+
+**Status: built and proven on localhost.** An invoice leaves the building as a
+packet: the invoice page and the paper behind it in one PDF, addressed either
+to the broker or to the factor who is buying it. What a carrier decides about
+their own invoices — numbering, terms, tax, and which documents an invoice
+cannot go out without — is now theirs to set rather than ours to assume.
+
+### What is there
+
+1. **The packet** (`src/server/packet/build.ts`): the invoice page drawn with
+   pdf-lib, then every document on its loads copied in behind it — rate con,
+   BOL, POD. One file, which is what a broker's accounts payable asks for.
+   It is built when the invoice is sent and listed on the invoice screen, so
+   anybody can see what went.
+2. **The email behind a seam** (`src/server/email/`). Resend when there is a
+   key, a stand-in when there is not, and the stand-in is written onto the
+   invoice: every screen showing a sent invoice says in words when nothing
+   actually left. An invoice a carrier believes went out, and did not, is the
+   worst bug this phase could have.
+3. **Factoring**: the companies, and a submission per invoice with the advance,
+   the reserve and the fee worked out when it is sent and then stored. The
+   packet goes to the factor instead of the broker, which is the whole point —
+   the factor pays, and then chases. The reserve is the remainder, not a second
+   percentage of the face value: that was v1's bug and it made every
+   reconciliation a cent or two out.
+4. **invoice.overdue**, a daily job that raises one event per invoice per aging
+   bucket, and a rule that offers a reminder. Suggest, never auto: a reminder
+   is a letter to somebody the carrier has to keep working with, and a broker
+   who posted a cheque yesterday does not want chasing by a computer.
+5. **Settings → Invoicing and factoring** (screens.md, row 27): the prefix and
+   the next number, default terms, tax, and which documents block an invoice.
+   The owner's screen, not the whole office's — a wrong digit here is wrong on
+   every invoice at once. Numbering only ever moves forward; setting it back
+   would hand out a number some invoice already has.
+6. **Tax, as the carrier sets it.** Off by default, because most US freight has
+   none. When it is on, the figure is worked out by `resolveTaxes` in
+   src/domain/invoice.ts on both paths — the office's and the worker's — so
+   the tax-inclusive case is backed out one way and only one way.
+7. **The broker scorecard** (build plan, step 7; screens.md rows 20 and 21):
+   what a customer actually takes to pay, against the terms they themselves
+   agreed to, with what they are sitting on right now. Worked out from the
+   invoices every time and never stored — a column saying "pays slowly" is
+   somebody else's opinion from a year ago. Three paid invoices before it will
+   say anything, and a week over terms before it will call anybody slow:
+   freight is paid by post and in batch runs, and a flag that fires on
+   everybody is worth nothing.
+8. **A lumper the driver paid becomes a billable line** (build plan, step 8).
+   The receipt arrives from the phone, the card names the dock and the driver,
+   and accepting it puts a charge on the load with `bill_customer` and
+   `pay_driver` both set. It carries no figure: reading an amount off a
+   photograph of a thermal till roll is exactly the number that must not be
+   wrong on an invoice, so the office types it from the receipt on screen.
+
+### What this phase found
+
+- **A draft invoice did not follow its own load.** Phase 5a copied the charges
+  once, at drafting. But 5a's own detention card adds a charge with no amount
+  for somebody to fill in, and a lumper arrives after the POD did — so the
+  invoice showed figures the load had since moved past. A charge saved or
+  removed on a load that is sitting on a **draft** invoice now rebuilds that
+  invoice's lines and re-totals it. A sent invoice is never touched: that one
+  is corrected by voiding it or billing the difference, on purpose.
+- **A carrier default nobody could ever use.** `customers.payment_terms_days`
+  arrived in phase 2 as "not null default 30", so every customer carried an
+  explicit thirty whether anyone had agreed to it or not — and a carrier who
+  set their default to fifteen would still bill all of them on thirty. The
+  column is optional now: empty means "whatever my default is", and a figure
+  means this broker negotiated their own. Existing rows were emptied only
+  where they already matched that carrier's default, so no invoice changed.
+- **The settings index offered an owner-only screen to everyone.** The page
+  itself asked for the owner role, so a dispatcher got a refusal where they
+  had been shown a button. The row is owner-only now, like Users and roles.
+- **Blocking on a POD was ours to assume and is theirs to decide.** 5a
+  hard-coded it. Plenty of carriers also want the BOL on file, and plenty of
+  loads never have a separate one, so `invoice_requires` holds the list and
+  the wording follows it ("Missing POD and BOL"). Everything missing is still
+  listed either way, so somebody can chase it.
+
+### What has actually been proven on localhost
+
+The whole chain, unchanged from 5a and now carried through to the customer: a
+POD photographed at a dock, a load that finishes itself, an invoice that
+drafts from the rate con's charges — and then a packet of three documents
+addressed to the broker's accounts payable, with the screen saying plainly
+that the stand-in sender did not post it.
+
+Factoring against real rows too: 90% of $3,000 advanced, a 3% fee, the reserve
+as the remainder, the packet addressed to the factor rather than the broker,
+and a second submission of the same invoice refused — factored twice is a
+carrier paid twice for one load. And a broker who takes fifty days on net 30
+is flagged as slow from their own payment history.
+
+Against real rows: a carrier default of fifteen days setting the due date for
+a customer with no terms of their own; 8.25% added on top of a rate and the
+same 8.25% backed out of one that already contained it (108,250 cents in,
+100,000 and 8,250 out); invoice numbering refusing to go backwards; a lumper
+charge appearing on a draft invoice at nothing and the total following to
+$1,925.00 when the office typed the figure; a removed charge coming back off;
+and a sent invoice staying exactly as the customer has it.
+
+### What 5b does not do
+
+- **Nothing is emailed yet.** There is no Resend account, by the owner's
+  decision to keep everything on localhost until the platform is finished. The
+  seam is built, tested and honest about which side it is on.
+- **Reminders are drafted, not sent.** The overdue card carries what is owed
+  and how late; sending is a click that does not exist yet.
+- **Factoring submissions are recorded, not transmitted.** No factor has an
+  API worth integrating; the packet goes to their submission email, which is
+  how every carrier this size already does it.
+- **Tax is one rate for the carrier.** `src/domain/invoice.ts` takes a list of
+  rules with their own conditions, and nothing stores those yet. A carrier who
+  needs per-state tax will say so.
+
+## Phase 5a — Invoices and payments
+
+**Status: built and proven on localhost.** A delivered load drafts its own
+invoice, and a broker's cheque is recorded once and split across what it
+covers. The owner approved splitting phase 5 into 5a (the money) and 5b
+(sending, the packet and factoring) on 29 November 2026, and sent v1 over so
+the arithmetic could be carried across rather than invented.
+
+### What is there
+
+1. **src/domain/invoice.ts**, from v1's formulas. Tax, detention, the fuel
+   surcharge, aging and what is owed — in integer cents, where v1 used
+   floating-point dollars rounded at every step.
+2. **Four tables**: invoices, invoice_lines, payments, payment_allocations.
+   Nothing is deleted; a financial record is voided (rule 2), so the grants
+   carry no delete on invoices or payments — only on allocations, which are
+   not a record of anything but a split somebody is working out.
+3. **create_invoice_for_load**, SECURITY INVOKER, taking only a load id. The
+   caller's own RLS decides which load it may touch and there is no company_id
+   to pass wrongly. It takes the number, makes the invoice and copies the
+   lines in one transaction, so a failure halfway leaves neither a gap in the
+   numbering nor an invoice with no lines.
+4. **The load.delivered rule** drafts it automatically — drafting is
+   arithmetic, and a draft nobody sends has cost nobody anything — and never
+   sends it, because that is a bill going to a customer.
+5. **Invoices with AR aging as a view in the address**, so "the overdue ones"
+   is a link somebody can send. Overdue, aging and part-paid are all worked out
+   against today and the payments, never stored.
+6. **Payments**: tick the invoices a cheque covers and the split fills itself
+   in, oldest first, as much as each is owed, until the cheque runs out —
+   every figure editable, because a broker who short-pays one and overpays
+   another is a Tuesday.
+
+### What v1's two files actually said
+
+- **Detention is straight hours by the hourly rate, default $75.** No minimum
+  and no rounding up to the next hour. Worth knowing: neither was ever agreed
+  with a broker, and inventing one produces invoices that get short-paid.
+- **Two fixes in the tax resolver**, both about the figure already containing
+  tax. The pre-tax subtotal has to be backed out before any per-line tax is
+  worked out, and the tax reported is the difference between the total and
+  that subtotal rather than the sum of the lines. Without the second one the
+  three numbers on an invoice disagree by a cent often enough to matter.
+- **The fuel surcharge came free in the same file**: percentage of linehaul,
+  flat fee or cents a mile, with a figure printed on the rate con beating any
+  setting of ours.
+
+### What this phase found
+
+- **initcap() writes "Fuel Surcharge" and "Truck Ordered, Not Used".** An
+  invoice is the most customer-facing text the app produces, and TruckMates
+  writes in sentences. The words are spelled out in SQL now, mirroring
+  CHARGE_LABELS in src/domain/load.ts — they are stored on the line, because
+  an invoice says what it said when it was sent.
+- **A five-minute poll is not a retry.** Making 4b's half-minute poll a
+  backstop in 4c left one failed send waiting five minutes for the next one,
+  which the offline test caught. A phone can fire the online event while its
+  radio is still settling, so a failure now schedules another try in five
+  seconds. The whole end-to-end suite went from three minutes to one.
+
+### What has actually been proven on localhost
+
+The chain runs from a photograph at a dock to a bill: the driver captures a
+POD, the office accepts it, the load goes delivered, its invoice drafts itself
+from the charges that came off the rate con, and one click sends it. Nobody
+types a figure anywhere in that.
+
+Against real rows: a $8,400 cheque split across four invoices with each one
+showing the right balance; a short payment leaving an invoice part paid; a
+bounced cheque voided and the invoice going back to what it was; a split that
+is more than the cheque refused; more than an invoice is owed refused; the
+same load refused a second invoice; and AR aging totals matching a five-row
+fixture, counting what is left rather than what was billed.
+
+### What 5a does not do
+
+- **No packet, no email, no factoring.** Sending marks the invoice sent and
+  starts the clock; attaching the invoice, rate con, BOL and POD as one PDF
+  and emailing it through Resend is 5b.
+- **No tax rules to set up.** The arithmetic is there and tested; where a
+  carrier enters their rates is Settings → Invoicing, in 5b. Until then every
+  invoice is its lines, and tax is nothing.
+- **Only a missing POD blocks an invoice.** A rate con or BOL missing from
+  the packet is said out loud so somebody can chase it, but plenty of loads
+  never have a separate BOL and blocking those would mean never invoicing
+  them. Which documents a carrier insists on belongs in Settings, in 5b.
+
+## Phase 4c — Alerts and installing
+
+**Status: built and proven on localhost, as far as a laptop can.** The driver
+app now tells a driver about a new load, a changed appointment and a
+photograph that has to be taken again, and walks them through putting it on
+their Home Screen. This finishes phase 4.
+
+### What is there
+
+1. **Keys of our own.** `pnpm vapid` generates the carrier's VAPID keypair —
+   no account, no service, nothing to sign up for, which is why the spec chose
+   standard Web Push over Firebase. It refuses to overwrite an existing pair,
+   because changing them makes every driver turn alerts on again.
+2. **push_subscriptions**, one row per device, written by the driver and read
+   only by the worker. A device the push service says is gone is retired with
+   the reason rather than deleted, so a driver who stops getting alerts can be
+   told what happened.
+3. **A third kind of rule action: notify.** Not an auto action, because an auto
+   action stores what is needed to undo it and a notification that has arrived
+   on a phone cannot be unsent. It writes no audit entry either — nothing
+   about the carrier's records changed.
+4. **Three alerts**, each a rule a carrier can turn off: a load dispatched to
+   you, an appointment moved on a load you are already running, and a
+   photograph the office cannot use. Each says where and when in the body,
+   because a notification somebody has to open the app to understand is one
+   that interrupted them twice.
+5. **The install walkthrough** on Me: the browser's own offer where there is
+   one (Chromium), and the Share → Add to Home Screen steps where there is not
+   (every iPhone). It matters more than it looks: on iOS push does not work at
+   all until the app is on the Home Screen, so the walkthrough is a
+   prerequisite for the feature and not decoration.
+6. **The half-minute poll from 4b is now five minutes**, and is a backstop
+   rather than the mechanism: it catches a phone whose driver never turned
+   alerts on, or whose browser cannot do them.
+
+### Departures and false starts worth knowing about
+
+- **A seventeenth event.** docs/spec/spec.md says every automation starts from
+  one of sixteen, and none of them is "the broker moved the appointment" — but
+  the build plan asks for that notification, so `stop.rescheduled` exists. It
+  is named here rather than quietly making sixteen into seventeen.
+- **A second write surface for drivers**, after driver_facts. A push endpoint
+  is not a fact about a load, and squeezing device registration through a
+  table of facts would have made both harder to read.
+- **Three migrations to settle what a driver may do with it.** The intention
+  was that a driver could register a device and remove it while reading
+  nothing: a one-column grant, no select policy. Postgres refused the delete
+  outright without the grant, then silently matched no rows with it. The
+  purity was not worth the fight — a driver reads the devices in their own
+  pocket, and the line that matters is untouched: the office sees none of it.
+
+### What has actually been proven on localhost
+
+A test runs a push service of its own — a real HTTPS server with a certificate
+it makes — registers devices with genuine P-256 keypairs, and watches what
+arrives: the VAPID signature, the encrypted body, one notification per device,
+and a device retired with its reason when the service answers 410. Nothing is
+mocked; this is the same library and the same path a phone would be on.
+
+### What this laptop cannot check
+
+- **That a notification lands on an iPhone.** It needs a real phone with the
+  app on its Home Screen, and goes on the end-of-project list beside the
+  accounts.
+- **That the app installs and opens with no network on Android Chrome and
+  iPhone Safari**, which was already on that list from 4a.
+
+## Phase 4b — Paperwork
+
+**Status: built and proven on localhost.** Photographs of freight paperwork,
+from a phone at a dock to the office's records, with a POD that finishes the
+load. Push and the install walkthrough are 4c, which the owner approved
+splitting off on 29 November 2026.
+
+### What is there
+
+1. **A PDF writer with no library** (`src/domain/pdf.ts`). A JPEG goes in
+   under /DCTDecode exactly as it is, so the whole job is a header, three
+   objects per page and a table of byte offsets. The same reasoning as the
+   IndexedDB layer: this runs on a driver's phone, and a dependency here is a
+   dependency in the one place where a broken build means somebody in a yard
+   unable to send a POD. The test reads the file back and checks every offset
+   lands on the object it claims; a PDF built from two real JPEGs opens, and
+   macOS Quick Look renders it with the photo centred.
+2. **The camera step.** A four-megabyte photo of a flat piece of paper is
+   resized before it is anything else — which also turns an iPhone's HEIC into
+   a JPEG and gives the driver exactly the bytes that will be sent. A file
+   already a small JPEG is left alone.
+3. **Pages are written to the phone as they are taken**, not when send is
+   pressed, and nothing uploads until the driver says it is finished: half a
+   bill of lading is worse than none, because it looks like a whole one.
+4. **A resumable upload**, and the file always goes up before the fact that
+   points at it. Nothing is ever overwritten — each capture has its own name,
+   made on the phone — which is why a driver needs permission only to put a
+   file in, and not to read the folder or replace what is in it.
+5. **The worker files it.** A driver never writes the files row or the
+   documents row; those are the carrier's records, and making them is what
+   sets off the look.
+6. **Looking at a photograph** is a much smaller question than reading a rate
+   con, so it runs the cheapest model at the lowest effort through the same
+   seam phase 3b built, with the same quota and cost ledger.
+7. **One line, drawn in a pure function** (`src/domain/photo.ts`): only
+   "nobody can read it" sends a driver back to the paperwork. A wrong button
+   or an unsigned POD is kept and reported, because a driver already walking
+   away should not be sent back over a tick box.
+8. **A signed POD on the last stop delivers the load** — and never on a
+   stand-in verdict. With no API key the reader invents "readable, signed",
+   so there the rule offers the card instead and accepting it runs the same
+   service the automatic move would have run.
+9. **D5, Me**: the driver's own paperwork, read-only, with a camera for a
+   renewal. The renewal goes through driver_facts like everything else, and
+   lands with no expiry date — a driver who could type their own would make
+   the compliance rule a formality. The office gets a card to put the date on.
+
+### What this phase found
+
+- **Three bugs of mine, all caught by the end-to-end tests.** Starting a
+  capture and adding its first page in one tap read a stale closure, so the
+  page vanished. A fact dropped from the outbox the moment the office took it
+  sprang back off the screen until the worker applied it — it is now kept
+  until the office's own copy shows it. And nothing told a phone its POD was
+  no good: the app now syncs every half minute while it is open and in front
+  of somebody, until push arrives in 4c.
+- **The RLS sweep caught a policy that was too wide.** Drivers were given
+  select on their carrier's whole storage folder along with insert. "A driver
+  reaches nothing in the bucket" stopped being true, which it should not have.
+  Insert only now — and dropping the read turned out to need the upload to
+  stop asking to overwrite, which it never needed to do.
+- **Two rules asking the same question** would have cost two model calls per
+  photograph. Facts are now fetched once per event.
+- **A stale worker cost an hour, for the second time in this phase.** There is
+  a `pnpm worker:dev` now, which reloads.
+
+### What has actually been proven on localhost
+
+A driver works both stops, photographs a two-page POD, drops the bad page,
+sends it; the file reaches storage, the worker files it and looks at it, and
+the office gets the card that finishes the load. And a photograph nobody can
+read comes back to the driver on the screen they are standing in front of,
+with the office told separately that a load is waiting on it.
+
+### What 4b does not do
+
+- **No real photograph has ever been read.** The Claude reader for photos is
+  written, typechecked and unreachable without a key. Its prompt is a
+  considered guess at what a blurred POD looks like to a model; the first ten
+  real photographs will change it.
+- **A retake can take up to half a minute to reach the phone.** That is the
+  poll, and it is what there is until push lands in 4c.
+- **The office cannot look at a driver's photograph yet** on the load screen.
+  The document row is there with its file; a viewer is a small piece of office
+  work that belongs with the invoice attachments in phase 5.
+
+## Phase 4a — The driver app, offline
+
+**Status: built and proven on localhost.** The owner approved splitting phase 4
+into 4a (the offline spine) and 4b (photos, paperwork and push) on 29 November
+2026. This is 4a. Nothing here needs an account or a key.
+
+### What is there
+
+1. **driver_facts**, the driver app's entire write surface. A driver inserts,
+   the office reads, the worker applies. Three things the spec asks for follow
+   from the shape rather than from code remembering them: a phone with no
+   signal for six hours cannot overwrite a dispatcher's change, because it is
+   not updating anything; the conflict rule is true at the storage layer; and
+   the id is made by the phone, so a replayed outbox is a primary key conflict
+   rather than a duplicate somebody has to find.
+2. **api/driver/sync**, one request: the whole outbox up in the order the taps
+   happened, the office's version of the loads back down. A fact already on
+   record is ignored rather than refused, so a phone that loses the connection
+   after the insert can retry the batch quietly.
+3. **The worker applies each fact.** First fact wins. A load reassigned while
+   the phone was offline is the case the spec singles out: the facts are kept,
+   not applied, and the dispatcher gets a card. The audit entry names the
+   driver, not the automation — the worker only carried it.
+4. **Auto actions**, which `process-event.ts` had a comment promising since
+   phase 1. A rule says what should happen and the company's mode says how: an
+   auto action carries the card it becomes when a carrier sets that rule to
+   suggest. Audit with actor "automation" and an undo payload, written only
+   when something actually changed.
+5. **The first automatic action**: leaving the first pickup moves the load to
+   in transit. It is a fact, not a judgement, which is why it is allowed to be
+   automatic. Detention stays a card beside it, because the figure depends on
+   a contract TruckMates does not hold.
+6. **The phone's own copy**, in IndexedDB, written by hand rather than with a
+   library — two object stores and six operations, in the one place where a
+   broken build means a driver standing at a dock with nothing on their screen.
+7. **A service worker** that caches the shell and nothing else, scoped to /d so
+   the office app is never served stale.
+8. **D1 and D2 as one screen**, which is what the approved mockup shows. A
+   separate stop page would leave a driver in a standalone app on an iPhone —
+   no browser chrome, so no back button — with no way back to their list.
+9. **An invitation that names a driver**, which is how a login is linked to a
+   driver row at all (see below).
+
+### What this phase found
+
+- **A driver could never have used the app.** An accepted invitation made a
+  membership with no `driver_id`, so `auth_driver_ids()` returned nothing. The
+  seed script links them with the service-role key, which is why the demo
+  carrier worked and nobody noticed. Invitations now carry the driver row, and
+  the office sends one from the driver's own page in Fleet.
+- **Drivers could not read the docks on their own loads**, which is most of
+  what a driver needs at a dock. One narrow policy: a facility is readable if
+  one of this driver's own loads stops there.
+- **With exactly one driver and one truck**, the dispatch panel looked stuck in
+  testing. It was not — the panel pre-selects the only option — but the test
+  that found it wasted four minutes on a Playwright call waiting for a second
+  option that will never exist. Worth knowing when writing tests against these
+  screens.
+- **The RLS isolation sweep had a latent flake.** `oneRow()` read "some row"
+  with no ORDER BY, and an UPDATE moves a row in the heap, so an update probe
+  could read different rows before and after and report a leak that never
+  happened. The worker stamping `files.sha256` in the background was enough to
+  trigger it.
+- **A bug of my own, found by the end-to-end test:** the stops are stored as
+  instants and the driver screen wanted a wall clock at the dock. The first
+  version passed one straight through and brought the screen down. The service
+  converts it now, and the domain refuses a value that is not a wall clock
+  rather than throwing.
+
+### What has actually been proven on localhost
+
+One test does the whole spine: the office adds a driver and a truck, drops a
+rate con, saves the load and dispatches it; the driver is invited, accepts in a
+second browser, and lands in the app; the network is cut; two taps are recorded
+and shown immediately with the badge counting them; signal returns and the app
+sends them itself; the worker applies both and the load moves itself to in
+transit; and the office, untouched, shows the driver's own times on its
+history. Green against the dev server and a production build, three runs each.
+
+### What 4a does not do
+
+- **Photos, push and the install walkthrough are 4b.** Capture, My pay and Me
+  are honest placeholders — the tab bar links to them, and a driver who taps
+  one should be told rather than shown a missing page.
+- **No position reporting.** The brief lists arrived, departed and document
+  captured. A comment left in phase 3a said the driver app would report its
+  position; that was getting ahead of the spec. Check calls stay office-entered
+  unless the owner wants tracking, which is a conversation about battery and
+  about what drivers will accept.
+- **Two "done when" lines cannot be checked on this laptop**: that the app
+  installs and opens with no network on Android Chrome and on iPhone Safari.
+  Both need a real phone, and web push on iPhone only works once the app is on
+  the Home Screen. They go on the end-of-project list beside the accounts.
+- **Signing out does not clear the shell cache**, because signing out of
+  TruckMates is not possible yet at all — still the owner's call on where it
+  belongs. 4b should clear the caches when it lands.
+- **The "Navigate" button** opens Apple Maps, which hands off natively on an
+  iPhone and opens a usable map elsewhere. Which map a carrier's drivers
+  actually use is the owner's call; it is one line in `src/domain/driver.ts`.
+- **The dispatch board shows appointment times in the server's zone**, not the
+  dock's — the same class of bug fixed for load stops in 3a, spotted while
+  reading a test snapshot here. It is phase 3a's screen and is not fixed in
+  this phase.
+
 ## Phase 3b — Reading rate confirmations
 
 **Status: built and proven on localhost, with no API key involved.** The owner's

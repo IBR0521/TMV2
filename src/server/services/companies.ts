@@ -6,12 +6,16 @@ import * as audit from './audit';
 export type Company = {
   id: string;
   name: string;
+  /** Printed at the top of every invoice (phase 5b). */
+  address: string | null;
   mcNumber: string | null;
   dotNumber: string | null;
   timezone: string;
   /** Placeholders the profit estimate uses until phases 6 and 7. */
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  /** Send the owner the Monday letter. */
+  weeklyDigest: boolean;
 };
 
 export type NewCompany = {
@@ -44,7 +48,7 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
   const { data, error } = await ctx.db
     .from('companies')
     .select(
-      'id, name, mc_number, dot_number, timezone, driver_pay_cents_per_mile, fuel_cents_per_mile',
+      'id, name, address, mc_number, dot_number, timezone, driver_pay_cents_per_mile, fuel_cents_per_mile, weekly_digest',
     )
     .eq('id', ctx.companyId)
     .single();
@@ -54,21 +58,25 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
   return {
     id: data.id,
     name: data.name,
+    address: data.address,
     mcNumber: data.mc_number,
     dotNumber: data.dot_number,
     timezone: data.timezone,
     driverPayCentsPerMile: data.driver_pay_cents_per_mile,
     fuelCentsPerMile: data.fuel_cents_per_mile,
+    weeklyDigest: data.weekly_digest,
   };
 }
 
 export type CompanyEdit = {
   name: string;
+  address: string | null;
   mcNumber: string | null;
   dotNumber: string | null;
   timezone: string;
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  weeklyDigest: boolean;
 };
 
 /**
@@ -85,11 +93,13 @@ export async function updateCompany(ctx: Ctx, input: CompanyEdit): Promise<void>
     .from('companies')
     .update({
       name: input.name,
+      address: input.address,
       mc_number: input.mcNumber,
       dot_number: input.dotNumber,
       timezone: input.timezone,
       driver_pay_cents_per_mile: input.driverPayCentsPerMile,
       fuel_cents_per_mile: input.fuelCentsPerMile,
+      weekly_digest: input.weeklyDigest,
     })
     .eq('id', ctx.companyId)
     .select('id')

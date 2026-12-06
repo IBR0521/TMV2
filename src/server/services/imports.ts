@@ -70,8 +70,30 @@ async function rememberMapping(
 }
 
 /** What is already on the list, lower-cased, so a repeat import is a no-op. */
+/** Which table a kind of import fills. */
+function tableFor(kind: ImportKind): 'trucks' | 'drivers' | 'customers' | 'fuel_purchases' {
+  if (kind === 'trucks') return 'trucks';
+  if (kind === 'drivers') return 'drivers';
+  if (kind === 'fuel') return 'fuel_purchases';
+  return 'customers';
+}
+
 async function existingKeys(ctx: Ctx, kind: ImportKind): Promise<Set<string>> {
-  const table = kind === 'trucks' ? 'trucks' : kind === 'drivers' ? 'drivers' : 'customers';
+  // Fuel is deduplicated by the card's own transaction number, and a file
+  // imported twice is the commonest way a carrier doubles their fuel cost.
+  if (kind === 'fuel') {
+    const { data, error } = await ctx.db
+      .from('fuel_purchases')
+      .select('reference')
+      .eq('company_id', ctx.companyId)
+      .not('reference', 'is', null);
+
+    if (error) fail(error, 'The fuel already recorded could not be read.');
+
+    return new Set(data.map((row) => (row.reference ?? '').trim().toLowerCase()));
+  }
+
+  const table = tableFor(kind);
   const column = kind === 'trucks' ? 'unit_number' : 'name';
 
   const { data, error } = await ctx.db
@@ -90,6 +112,16 @@ async function existingKeys(ctx: Ctx, kind: ImportKind): Promise<Set<string>> {
 }
 
 function keyOf(kind: ImportKind, values: Record<string, CellValue>): string {
+  if (kind === 'fuel') {
+    // A file with no transaction numbers in it cannot be deduplicated, so
+    // every row counts as new: the date, state, gallons and amount together
+    // are what tells one purchase from another.
+    const reference = String(values.reference ?? '').trim();
+    return reference === ''
+      ? `${values.bought_on}|${values.state}|${values.gallons}|${values.amount_cents}`.toLowerCase()
+      : reference.toLowerCase();
+  }
+
   const raw = kind === 'trucks' ? values.unit_number : values.name;
   return String(raw ?? '').trim().toLowerCase();
 }
@@ -98,9 +130,21 @@ function rowFor(
   kind: ImportKind,
   companyId: string,
   values: Record<string, CellValue>,
-): Record<string, CellValue | string> {
+): Record<string, CellValue | string | null> {
   // Only the fields src/domain/spreadsheet knows about reach this point, so
   // there is nothing to filter: the domain's field list is the allowlist.
+  if (kind === 'fuel') {
+    return {
+      company_id: companyId,
+      ...values,
+      // Nothing is matched to a truck here. The file says "117" or "TRK117"
+      // or a card number, and working out which truck that is belongs to the
+      // worker, where it can also find the load that truck was on.
+      source: 'import',
+      reference: values.reference === undefined ? null : values.reference,
+    };
+  }
+
   return { company_id: companyId, ...values };
 }
 
@@ -156,7 +200,7 @@ export async function importSheet(
 
   let created = 0;
   if (fresh.length > 0) {
-    const table = kind === 'trucks' ? 'trucks' : kind === 'drivers' ? 'drivers' : 'customers';
+    const table = tableFor(kind);
     const { data, error } = await ctx.db
       .from(table)
       .insert(fresh.map((values) => rowFor(kind, ctx.companyId, values)) as never)

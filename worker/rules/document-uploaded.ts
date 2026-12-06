@@ -21,6 +21,9 @@ export const documentUploadedRule: Rule = {
   handle: (event, facts) => {
     const reading = facts?.reading ?? null;
     if (reading === null) return [];
+    // Not a rate con, or nothing happened: the photograph rules handle the
+    // rest of what a driver sends.
+    if (reading.draft === null && reading.because === null) return [];
 
     // One card per document: a re-read updates it rather than stacking another.
     const dedupeKey = `document.uploaded:${reading.documentId}`;

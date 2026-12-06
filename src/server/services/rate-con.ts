@@ -309,9 +309,9 @@ export async function createLoadFromDraft(ctx: Ctx, input: ConfirmInput): Promis
       type: 'broker',
       mcNumber: normalizeMc(draft.brokerMcNumber),
       billingEmail: null,
-      paymentTermsDays: 30,
-      // The defaults a new broker starts on; the customer screen is where
-      // somebody who knows their terms puts the real ones in.
+      // The carrier's own default answers for them until somebody types this
+      // broker's real terms on the customer screen.
+      paymentTermsDays: null,
       sendMode: 'email',
     });
   }

@@ -53,6 +53,11 @@ jobs:
         run: pnpm db:reset
       - name: Write .env.local from the local Supabase stack
         run: pnpm db:env
+      # Web Push needs no account: a keypair is generated, and these are
+      # thrown away with the runner. Without them tests/rls/push.test.ts
+      # finds alerts switched off and everything it checks is skipped.
+      - name: Generate VAPID keys for this run
+        run: pnpm vapid
       - name: Seed demo companies
         run: pnpm db:seed
       - name: RLS tests (two companies, every tenant table)

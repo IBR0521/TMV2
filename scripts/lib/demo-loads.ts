@@ -8,6 +8,7 @@
  * list, the dispatch board and the mockups all tell the same story. Dates are
  * relative to the day the seed runs, so the board always has today in it.
  */
+import { lastClosedWeek } from '../../src/domain/pay';
 import type { Clients } from './provision';
 
 type StopSeed = {
@@ -30,6 +31,14 @@ type ChargeSeed = {
 
 type LoadSeed = {
   status: 'draft' | 'booked' | 'dispatched' | 'in_transit' | 'delivered';
+  /** Paperwork already filed against it: a POD lets the load be paid. */
+  documents?: Array<'pod' | 'bol' | 'rate_con'>;
+  /**
+   * Phase 6: put this one inside the pay period that has just closed, so the
+   * Settlements screen has a real week on it however many days ago the demo
+   * was seeded.
+   */
+  lastWeek?: boolean;
   customer: string;
   brokerRef: string;
   driver?: string;
@@ -42,6 +51,65 @@ type LoadSeed = {
 };
 
 export const ALPHA_LOADS: LoadSeed[] = [
+  // The week that has just closed, so Driver pay has a real Monday on it.
+  // Three drivers on three different deals, and one load whose POD never
+  // arrived — which is the exception the Settlements screen exists to show.
+  {
+    status: 'delivered',
+    lastWeek: true,
+    customer: 'Northline Logistics',
+    brokerRef: 'NL-771903',
+    driver: 'Luis Ortega',
+    truck: '117',
+    miles: 612,
+    emptyMiles: 85,
+    documents: ['rate_con', 'bol', 'pod'],
+    stops: [
+      { facility: 'Northline Dallas DC', type: 'pickup', inDays: -2, hour: 7, arrivedHour: 6, departedHour: 8 },
+      { facility: 'Denver Retail DC', type: 'delivery', inDays: -1, hour: 14, arrivedHour: 13, departedHour: 15 },
+    ],
+    charges: [
+      { kind: 'linehaul', amount: 2_240_00 },
+      { kind: 'fuel_surcharge', amount: 183_60 },
+    ],
+  },
+  {
+    status: 'delivered',
+    lastWeek: true,
+    customer: 'Midwest Dry Goods',
+    brokerRef: 'MDG-20117',
+    driver: 'Ray Kim',
+    truck: '115',
+    miles: 538,
+    documents: ['rate_con', 'pod'],
+    stops: [
+      { facility: 'Memphis Rail Yard', type: 'pickup', inDays: -3, hour: 6, arrivedHour: 5, departedHour: 7 },
+      { facility: 'Atlanta Crossdock', type: 'delivery', inDays: -2, hour: 11, arrivedHour: 10, departedHour: 12 },
+    ],
+    charges: [
+      { kind: 'linehaul', amount: 2_750_00 },
+      { kind: 'fuel_surcharge', amount: 210_00 },
+      { kind: 'lumper', amount: 125_00, payDriver: true, description: 'Lumper at Atlanta Crossdock, paid by Ray' },
+    ],
+  },
+  {
+    status: 'delivered',
+    lastWeek: true,
+    customer: 'Gulf Coast Produce',
+    brokerRef: 'GCP-5512',
+    driver: 'Dee Baker',
+    truck: '104',
+    miles: 414,
+    emptyMiles: 40,
+    // No POD: held out of the settlement until somebody chases it or says to
+    // pay it anyway.
+    documents: ['rate_con', 'bol'],
+    stops: [
+      { facility: 'Gulf Coast Houston Cold', type: 'pickup', inDays: -4, hour: 5, arrivedHour: 4, departedHour: 6 },
+      { facility: 'Northline Dallas DC', type: 'delivery', inDays: -3, hour: 12, arrivedHour: 11, departedHour: 13 },
+    ],
+    charges: [{ kind: 'linehaul', amount: 1_690_00 }],
+  },
   {
     status: 'in_transit',
     customer: 'Northline Logistics',
@@ -166,6 +234,30 @@ export const ALPHA_LOADS: LoadSeed[] = [
  */
 const CENTRAL_OFFSET_HOURS = 6;
 
+const lastStop = (seed: LoadSeed): StopSeed => seed.stops[seed.stops.length - 1] as StopSeed;
+
+/**
+ * How many days to move a "last week" load back by.
+ *
+ * The pay period that has just closed depends on what day the demo is seeded,
+ * so a seed that says "two days ago" would land anywhere. These are placed
+ * against the middle of that week instead, and the Settlements screen has a
+ * real week on it whichever day somebody runs the seed.
+ */
+function shiftOf(seed: LoadSeed): number {
+  if (seed.lastWeek !== true) return 0;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const { periodStart } = lastClosedWeek(today, 0);
+
+  const days = Math.round(
+    (Date.parse(`${periodStart}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000,
+  );
+
+  // The middle of that week, so a two-day load still falls inside it.
+  return days + 3;
+}
+
 function at(inDays: number, hour: number): string {
   const when = new Date();
   when.setUTCDate(when.getUTCDate() + inDays);
@@ -240,6 +332,13 @@ export async function seedLoads(
         total_miles: seed.miles,
         empty_miles: seed.emptyMiles ?? null,
         notes: seed.notes ?? null,
+        // The state machine stamps these when a load moves (src/domain/load.ts).
+        // A load inserted straight into the database has none, and phase 6
+        // pays drivers by the day a load was delivered.
+        delivered_at:
+          seed.status === 'delivered'
+            ? at(shiftOf(seed) + lastStop(seed).inDays, lastStop(seed).hour + 1)
+            : null,
       })
       .select('id')
       .single();
@@ -253,10 +352,16 @@ export async function seedLoads(
         seq: index + 1,
         type: stop.type,
         facility_id: facilityId.get(stop.facility) ?? null,
-        appt_start: at(stop.inDays, stop.hour),
-        appt_end: at(stop.inDays, stop.hour + 2),
-        arrived_at: stop.arrivedHour === undefined ? null : at(stop.inDays, stop.arrivedHour),
-        departed_at: stop.departedHour === undefined ? null : at(stop.inDays, stop.departedHour),
+        appt_start: at(shiftOf(seed) + stop.inDays, stop.hour),
+        appt_end: at(shiftOf(seed) + stop.inDays, stop.hour + 2),
+        arrived_at:
+          stop.arrivedHour === undefined
+            ? null
+            : at(shiftOf(seed) + stop.inDays, stop.arrivedHour),
+        departed_at:
+          stop.departedHour === undefined
+            ? null
+            : at(shiftOf(seed) + stop.inDays, stop.departedHour),
       })),
     );
     if (stops.error) throw new Error(`stops for ${next}: ${stops.error.message}`);
@@ -293,6 +398,34 @@ export async function seedLoads(
       story.push({ action: 'load.delivered', inDays: last.inDays, hour: last.hour + 1 });
     }
 
+    // Paperwork already on the load. A file row first, because a document
+    // points at one — nothing is in storage, and nothing reads these.
+    for (const kind of seed.documents ?? []) {
+      const file = await c.admin
+        .from('files')
+        .insert({
+          company_id: companyId,
+          storage_path: `${companyId}/demo/${next}-${kind}.pdf`,
+          mime: 'application/pdf',
+          size_bytes: 24_000,
+        })
+        .select('id')
+        .single();
+
+      if (file.error) throw new Error(`file for ${next}: ${file.error.message}`);
+
+      const document = await c.admin.from('documents').insert({
+        company_id: companyId,
+        file_id: file.data.id,
+        kind,
+        load_id: load.data.id,
+        extraction_status: 'confirmed',
+        created_at: at(shiftOf(seed) + lastStop(seed).inDays, lastStop(seed).hour + 1),
+      });
+
+      if (document.error) throw new Error(`document for ${next}: ${document.error.message}`);
+    }
+
     const history = await c.admin.from('audit_log').insert(
       story.map((entry) => ({
         company_id: companyId,
@@ -301,7 +434,7 @@ export async function seedLoads(
         action: entry.action,
         subject_type: 'load',
         subject_id: load.data.id,
-        created_at: at(entry.inDays, entry.hour),
+        created_at: at(shiftOf(seed) + entry.inDays, entry.hour),
       })),
     );
     if (history.error) throw new Error(`history for ${next}: ${history.error.message}`);

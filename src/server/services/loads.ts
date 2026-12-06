@@ -13,6 +13,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { refreshDraftInvoiceFor } from './billing';
 
 /**
  * Loads: the thing the rest of the product is about.
@@ -87,6 +88,66 @@ async function ratesFor(ctx: Ctx): Promise<Rates> {
 }
 
 /**
+ * What each driver is actually paid a mile, from phase 6's pay profiles.
+ *
+ * Phase 3 estimated every load at one carrier-wide figure, because real pay
+ * did not exist yet. It does now, so a load with a driver on it is estimated
+ * at that driver's own deal and the figure changes the moment somebody is
+ * assigned — which is the honest answer, and the one a dispatcher choosing
+ * between two drivers wants to see.
+ *
+ * Only per-mile and hourly deals have a figure a mile. A percentage or a flat
+ * rate per load is worked out from the load itself in src/domain/pay.ts, and
+ * guessing it per mile here would be a worse estimate than the carrier's own
+ * average.
+ */
+async function driverRates(ctx: Ctx, today: string): Promise<Map<string, number>> {
+  const { data, error } = await ctx.db
+    .from('pay_profiles')
+    .select('driver_id, basis, rate_cents, effective_from, effective_to')
+    .eq('company_id', ctx.companyId)
+    .eq('basis', 'per_mile')
+    .lte('effective_from', today)
+    .order('effective_from', { ascending: true });
+
+  if (error) fail(error, 'Driver pay could not be read.');
+
+  const rates = new Map<string, number>();
+
+  for (const row of data) {
+    if (row.effective_to !== null && row.effective_to < today) continue;
+    // Ordered oldest first, so the last one to land is the one in force.
+    rates.set(row.driver_id, row.rate_cents);
+  }
+
+  return rates;
+}
+
+/**
+ * What the fuel on each load actually cost.
+ *
+ * Only the loads a purchase has been matched to appear here; the rest fall
+ * back to the carrier's cents-a-mile setting, as they did before phase 7a.
+ */
+async function fuelByLoad(ctx: Ctx): Promise<Map<string, number>> {
+  const { data, error } = await ctx.db
+    .from('fuel_purchases')
+    .select('load_id, amount_cents')
+    .eq('company_id', ctx.companyId)
+    .not('load_id', 'is', null);
+
+  if (error) fail(error, 'The fuel could not be read.');
+
+  const byLoad = new Map<string, number>();
+  for (const row of data) {
+    if (row.load_id === null) continue;
+    byLoad.set(row.load_id, (byLoad.get(row.load_id) ?? 0) + row.amount_cents);
+  }
+
+  return byLoad;
+}
+
+/**
  * The next load number for this carrier.
  *
  * One UPDATE ... RETURNING, which Postgres serialises on the row: two
@@ -143,7 +204,12 @@ function chargesOf(rows: { amount_cents: number; bill_customer: boolean; pay_dri
  * disambiguate that are harder to read than the joining.
  */
 export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<LoadRow[]> {
-  const rates = await ratesFor(ctx);
+  const today = new Date().toISOString().slice(0, 10);
+  const [rates, perDriver, fuelOnLoad] = await Promise.all([
+    ratesFor(ctx),
+    driverRates(ctx, today),
+    fuelByLoad(ctx),
+  ]);
 
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
@@ -233,7 +299,19 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
       firstPickupAt: firstPickup?.appt_start ?? null,
       lastDeliveryAt: lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
-      estimate: estimateProfit({ charges: ownCharges, miles: row.total_miles, ...rates }),
+      estimate: estimateProfit({
+        charges: ownCharges,
+        miles: row.total_miles,
+        ...rates,
+        // This driver's own deal where there is one; the carrier's average
+        // until somebody is on the load.
+        driverPayCentsPerMile:
+          (row.driver_id === null ? undefined : perDriver.get(row.driver_id))
+          ?? rates.driverPayCentsPerMile,
+        // And what the fuel actually cost, where a purchase has been matched
+        // to this load (phase 7a).
+        fuelCentsActual: fuelOnLoad.get(row.id) ?? null,
+      }),
     };
   });
 }
@@ -627,6 +705,34 @@ export type ChargeInput = {
   payDriver: boolean;
 };
 
+/**
+ * Put miles on a load.
+ *
+ * Its own function because three things read miles — driver pay, the fuel
+ * estimate and IFTA — and because the figure usually arrives from somewhere
+ * other than the edit form: off a rate con, or from the miles card the
+ * worker offers for a load that has none.
+ */
+export async function setLoadMiles(ctx: Ctx, loadId: string, miles: number): Promise<void> {
+  const { data, error } = await ctx.db
+    .from('loads')
+    .update({ total_miles: miles })
+    .eq('company_id', ctx.companyId)
+    .eq('id', loadId)
+    .select('id, load_number')
+    .maybeSingle();
+
+  if (error) fail(error, 'Those miles could not be saved.');
+  if (data === null) throw new ActionError('That load is no longer there.');
+
+  await audit.record(ctx, {
+    action: 'load.miles_set',
+    subjectType: 'load',
+    subjectId: loadId,
+    after: { miles },
+  });
+}
+
 export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> {
   const row = {
     company_id: ctx.companyId,
@@ -641,6 +747,9 @@ export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> 
   if (input.id === undefined) {
     const { data, error } = await ctx.db.from('load_charges').insert(row).select('id').single();
     if (error) fail(error, 'That charge could not be added.');
+    // A load may already be on a draft invoice: a lumper paid at the dock
+    // arrives after the POD did.
+    await refreshDraftInvoiceFor(ctx, input.loadId);
     return data.id;
   }
 
@@ -654,6 +763,7 @@ export async function saveCharge(ctx: Ctx, input: ChargeInput): Promise<string> 
 
   if (error) fail(error, 'That charge could not be saved.');
   if (data === null) throw new ActionError('That charge no longer exists.');
+  await refreshDraftInvoiceFor(ctx, input.loadId);
   return data.id;
 }
 
@@ -663,11 +773,13 @@ export async function removeCharge(ctx: Ctx, chargeId: string): Promise<void> {
     .delete()
     .eq('company_id', ctx.companyId)
     .eq('id', chargeId)
-    .select('id')
+    .select('id, load_id')
     .maybeSingle();
 
   if (error) fail(error, 'That charge could not be removed.');
   if (data === null) throw new ActionError('That charge no longer exists.');
+
+  await refreshDraftInvoiceFor(ctx, data.load_id);
 }
 
 // ---------------------------------------------------------------------------
@@ -684,6 +796,12 @@ const AUDIT_WORDS: Record<string, string> = {
   'load.delivered': 'Delivered',
   'load.cancelled': 'Cancelled',
   'load.assigned': 'Driver and truck assigned',
+  // Phase 4a. These come from the driver app, through driver_facts: the audit
+  // entry names the driver, so the office sees who recorded it and when they
+  // say it happened — not when the phone finally got signal.
+  'stop.arrived': 'Driver arrived',
+  'stop.departed': 'Driver left',
+  'load.created_from_rate_con': 'Made from a rate con',
 };
 
 /**

@@ -273,3 +273,35 @@ describe('reading money a person typed', () => {
     expect(parseMoneyToCents('2.712,50')).toBeNull();
   });
 });
+
+describe('fuel that is known rather than estimated', () => {
+  const charges = [
+    { kind: 'linehaul' as const, amountCents: 250_000, billCustomer: true, payDriver: false },
+  ];
+
+  it('uses what the fuel actually cost when a purchase is matched to the load', () => {
+    const estimate = estimateProfit({
+      charges,
+      miles: 500,
+      driverPayCentsPerMile: 60,
+      fuelCentsPerMile: 54,
+      fuelCentsActual: 41_200,
+    });
+
+    // $412.00 of real diesel, not 500 × 54¢.
+    expect(estimate.fuelCents).toBe(41_200);
+    expect(estimate.profitCents).toBe(250_000 - 30_000 - 41_200);
+  });
+
+  it('falls back to the carrier’s rate a mile when nothing is matched', () => {
+    const estimate = estimateProfit({
+      charges,
+      miles: 500,
+      driverPayCentsPerMile: 60,
+      fuelCentsPerMile: 54,
+      fuelCentsActual: null,
+    });
+
+    expect(estimate.fuelCents).toBe(27_000);
+  });
+});

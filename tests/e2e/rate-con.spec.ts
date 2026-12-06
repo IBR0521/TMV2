@@ -22,6 +22,13 @@ async function upload(page: Page, spec: RateConSpec): Promise<void> {
   await page.getByRole('button', { name: 'Read it' }).click();
 }
 
+/** The day the stand-in reader will have put on a stop, as the field shows it. */
+function inDays(days: number): string {
+  const when = new Date();
+  when.setUTCDate(when.getUTCDate() + days);
+  return when.toISOString().slice(0, 10);
+}
+
 test('a rate con is read, checked and saved as a booked load', async ({ page }) => {
   await createCarrier(page);
 
@@ -47,8 +54,10 @@ test('a rate con is read, checked and saved as a booked load', async ({ page }) 
     page.getByRole('option', { name: /Add Northline Logistics/ }),
   ).toBeAttached();
 
-  // The appointment came off the document as a time at that dock.
-  await expect(page.getByLabel('Appointment for stop 1')).toHaveValue('2026-12-01T08:00');
+  // The appointment came off the document as a time at that dock. The
+  // stand-in reader dates its pickup tomorrow, so that a rate con is always
+  // for a run that has not happened yet — see worker/ai/stand-in.ts.
+  await expect(page.getByLabel('Appointment for stop 1')).toHaveValue(`${inDays(1)}T08:00`);
 
   await page.getByRole('button', { name: 'Save as booked' }).click();
 

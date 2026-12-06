@@ -1,9 +1,25 @@
 import { redirect } from 'next/navigation';
-import { Button, EmptyState, ListRow, PageHeader, Panel, PanelHeader, SearchField } from '@/ui';
+import {
+  Amount,
+  Button,
+  Columns,
+  EmptyState,
+  ListRow,
+  MainColumn,
+  Metric,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  SearchField,
+  SideColumn,
+  SplitRow,
+  SummaryStrip,
+} from '@/ui';
 import { getContext } from '@/server/context';
 import { getCompany } from '@/server/services/companies';
 import { remainingSetup } from '@/server/services/setup';
 import { listOpen } from '@/server/services/suggestions';
+import { todaySummary, trucksNow } from '@/server/services/today';
 import { SuggestionList } from './suggestion-list';
 import { SuggestionsLive } from './suggestions-live';
 import { TestEventButton } from './test-event-button';
@@ -20,10 +36,12 @@ function longDate(now: Date, timeZone: string): string {
 }
 
 /**
- * The Today inbox: the ready-made next steps the worker has put there.
+ * Today, the whole of the approved screen (docs/spec/approved-mockups.md, 1).
  *
- * The approved screen also carries a summary strip and a Trucks panel; both
- * need loads, so they arrive with phase 3.
+ * Three things, in the order somebody reads them: where the week stands, what
+ * needs a decision, and what every truck is doing. The strip and the Trucks
+ * panel waited for the phases that could fill them with real rows — loads in
+ * 3, invoices in 5 — and nothing on them is an estimate.
  *
  * Above the inbox, while anything is missing, sits the short checklist the
  * signup flow promises. It is worked out from what is actually in the
@@ -34,10 +52,14 @@ export default async function TodayPage() {
   const ctx = await getContext();
   if (!ctx) redirect('/login');
 
-  const [company, suggestions, setup] = await Promise.all([
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [company, suggestions, setup, summary, trucks] = await Promise.all([
     getCompany(ctx),
     listOpen(ctx),
     remainingSetup(ctx),
+    todaySummary(ctx, today),
+    trucksNow(ctx),
   ]);
 
   return (
@@ -45,7 +67,49 @@ export default async function TodayPage() {
       <PageHeader title="Today" subtitle={longDate(new Date(), company.timezone)}>
         <SearchField action="/search" />
         <TestEventButton />
+        <Button variant="primary" href="/loads/new">
+          New load
+        </Button>
       </PageHeader>
+
+      <SummaryStrip>
+        <Metric
+          label="On the road"
+          value={String(summary.inTransit)}
+          sub={
+            summary.runningLate === 0
+              ? summary.inTransit === 0
+                ? 'Nothing out'
+                : 'All on time'
+              : `${summary.runningLate} running late`
+          }
+          tone={summary.runningLate === 0 ? 'muted' : 'warning'}
+        />
+        <Metric
+          label="Delivered this week"
+          value={String(summary.deliveredThisWeek)}
+          sub={<Amount cents={summary.deliveredRevenueCents} decimals={false} />}
+        />
+        <Metric
+          label="Ready to bill"
+          value={<Amount cents={summary.readyToBillCents} decimals={false} />}
+          sub={
+            summary.readyToBillLoads === 0
+              ? 'Nothing waiting'
+              : `${summary.readyToBillLoads} ${summary.readyToBillLoads === 1 ? 'load' : 'loads'}`
+          }
+        />
+        <Metric
+          label="Overdue"
+          value={<Amount cents={summary.overdueCents} decimals={false} />}
+          sub={
+            summary.overdueInvoices === 0
+              ? 'Nothing past due'
+              : `${summary.overdueInvoices} ${summary.overdueInvoices === 1 ? 'invoice' : 'invoices'}`
+          }
+          tone={summary.overdueCents === 0 ? 'muted' : 'warning'}
+        />
+      </SummaryStrip>
 
       {setup.length === 0 ? null : (
         <Panel label="Finish setting up">
@@ -65,17 +129,58 @@ export default async function TodayPage() {
         </Panel>
       )}
 
-      <Panel label="Needs you">
-        <PanelHeader title="Needs you" count={suggestions.length} />
-        {suggestions.length === 0 ? (
-          <EmptyState
-            title="Nothing needs you"
-            hint="New loads, invoices to send and problems to fix show up here as they happen."
-          />
-        ) : (
-          <SuggestionList rows={suggestions} />
-        )}
-      </Panel>
+      <Columns>
+        <MainColumn>
+          <Panel label="Needs you">
+            <PanelHeader
+              title="Needs you"
+              count={suggestions.length}
+              action={{ label: 'Loads', href: '/loads' }}
+            />
+            {suggestions.length === 0 ? (
+              <EmptyState
+                title="Nothing needs you"
+                hint="New loads, invoices to send and problems to fix show up here as they happen."
+              />
+            ) : (
+              <SuggestionList rows={suggestions} />
+            )}
+          </Panel>
+        </MainColumn>
+
+        <SideColumn>
+          <Panel label="Trucks">
+            <PanelHeader
+              title="Trucks"
+              count={trucks.length}
+              action={{ label: 'Dispatch board', href: '/dispatch' }}
+            />
+            {trucks.length === 0 ? (
+              <ListRow
+                label="None yet"
+                title="Add a truck and it shows here with what it is doing"
+                action={
+                  <Button size="sm" href="/fleet/units/new">
+                    Add a truck
+                  </Button>
+                }
+              />
+            ) : (
+              trucks.map((truck) => (
+                <SplitRow
+                  key={truck.truckId}
+                  title={`Unit ${truck.unit}`}
+                  subtitle={truck.driverName ?? 'No load on it'}
+                  value={truck.words}
+                  valueSub={truck.where ?? undefined}
+                  tone={truck.late ? 'warning' : undefined}
+                />
+              ))
+            )}
+          </Panel>
+
+        </SideColumn>
+      </Columns>
 
       <SuggestionsLive companyId={ctx.companyId} />
     </>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_RULES, defaultModeFor, rulesForEvent, suggestionLabelFor } from '@/domain/automation';
 import { RULES, ruleByKey, rulesListeningFor } from '../../worker/rules';
-import type { WorkerEvent } from '../../worker/rules/types';
+import { cardsIn, type WorkerEvent } from '../../worker/rules/types';
 
 /**
  * A rule is event in, actions out, so it can be tested with a plain object and
@@ -33,20 +33,32 @@ describe('the rule catalogue', () => {
   it('finds the rules listening for an event', () => {
     expect(rulesForEvent('test.ping').map((r) => r.key)).toEqual(['test.ping.acknowledge']);
     expect(rulesListeningFor('test.ping')).toHaveLength(1);
-    expect(rulesListeningFor('load.booked')).toHaveLength(1);
-    // An event nothing listens for yet returns nothing, rather than guessing.
-    expect(rulesListeningFor('invoice.overdue')).toHaveLength(0);
+    // Two now: ranking drivers, and offering the miles a load has none of.
+    expect(rulesListeningFor('load.booked')).toHaveLength(2);
+    expect(rulesListeningFor('invoice.overdue')).toHaveLength(1);
+    expect(rulesListeningFor('week.closed')).toHaveLength(1);
+    expect(rulesListeningFor('quarter.closed')).toHaveLength(1);
+    // The twentieth and last event in the catalogue, from phase 8a.
+    expect(rulesListeningFor('maintenance.due')).toHaveLength(1);
+    // An event nothing listens for returns nothing rather than guessing.
+    expect(rulesListeningFor('load.cancelled')).toHaveLength(0);
   });
 
   it('labels a card with words, not an event type', () => {
     expect(suggestionLabelFor('test.ping')).toBe('Test event');
-    expect(suggestionLabelFor('load.delivered')).toBe('load.delivered');
+    expect(suggestionLabelFor('load.delivered')).toBe('Invoicing');
+    expect(suggestionLabelFor('week.closed')).toBe('Weekly pay');
+    expect(suggestionLabelFor('quarter.closed')).toBe('IFTA');
+    expect(suggestionLabelFor('maintenance.due')).toBe('Service due');
+
+    // An event no rule listens for shows as itself rather than as nothing.
+    expect(suggestionLabelFor('load.cancelled')).toBe('load.cancelled');
   });
 });
 
 describe('the test.ping rule', () => {
   it('turns a ping into one suggestion keyed to that ping', () => {
-    const actions = rulesListeningFor('test.ping')[0]!.handle(event);
+    const actions = cardsIn(rulesListeningFor('test.ping')[0]!.handle(event));
 
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({
@@ -59,7 +71,7 @@ describe('the test.ping rule', () => {
   });
 
   it('copes with a ping that carries no note', () => {
-    const actions = rulesListeningFor('test.ping')[0]!.handle({ ...event, payload: {} });
+    const actions = cardsIn(rulesListeningFor('test.ping')[0]!.handle({ ...event, payload: {} }));
     expect(actions[0]?.title).toBe('A test event arrived');
   });
 });

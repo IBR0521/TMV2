@@ -17,7 +17,8 @@ export type CustomerRow = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
-  paymentTermsDays: number;
+  /** Empty when this customer uses the carrier's own default. */
+  paymentTermsDays: number | null;
   sendMode: SendMode;
   contactCount: number;
 };
@@ -90,7 +91,7 @@ export type CustomerInput = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
-  paymentTermsDays: number;
+  paymentTermsDays: number | null;
   sendMode: SendMode;
 };
 

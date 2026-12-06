@@ -1,4 +1,6 @@
+import type { PhotoKind, PhotoVerdict } from '../../src/domain/photo';
 import type { RateConDraft } from '../../src/domain/rate-con';
+import type { ReceiptDraft } from '../../src/domain/receipt';
 
 /**
  * The seam between TruckMates and whatever reads a document.
@@ -39,10 +41,38 @@ export type Reading =
       costMicros: number;
     };
 
+/**
+ * A photograph of paperwork, looked at rather than read.
+ *
+ * A much smaller question than a rate con asks: is this the kind of document
+ * the driver said it was, can the writing be made out, and — for a POD — did
+ * anybody sign it. What to do about the answer is decided in
+ * src/domain/photo.ts, not here and not by the model.
+ */
+export type Look =
+  | { ok: true; verdict: PhotoVerdict; raw: unknown; model: string; costMicros: number }
+  | { ok: false; because: string; raw: unknown; model: string; costMicros: number };
+
+/**
+ * A receipt, as the figures printed on it.
+ *
+ * Smaller than a rate con and less forgiving: a till roll is crumpled, thermal
+ * and photographed at a pump. What comes back is checked by
+ * src/domain/receipt.ts and never saved without somebody accepting it.
+ */
+export type ReceiptReading =
+  | { ok: true; draft: ReceiptDraft; raw: unknown; model: string; costMicros: number }
+  | { ok: false; because: string; raw: unknown; model: string; costMicros: number };
+
 export type Reader = {
   /** Goes into documents.extracted_by. */
   readonly name: string;
+  /** A rate confirmation, as a draft load. */
   read(source: Source, model: string): Promise<Reading>;
+  /** A photograph the driver sent, as a verdict on it. */
+  look(source: Source, model: string, expected: PhotoKind): Promise<Look>;
+  /** A receipt, as a cost or a tank of fuel. */
+  readReceipt(source: Source, model: string): Promise<ReceiptReading>;
 };
 
 /**

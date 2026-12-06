@@ -1,20 +1,108 @@
-import { EmptyState, PageHeader, Panel, PanelHeader, SearchField } from '@/ui';
+import {
+  Amount,
+  Metric,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  SearchField,
+  SummaryStrip,
+} from '@/ui';
 import { requireSection } from '@/server/guard';
+import { canApprove, listSettlements } from '@/server/services/settlements';
+import { PayActions } from './pay-actions';
+import {
+  isPayView,
+  settlementsIn,
+  SettlementsList,
+  SettlementViews,
+  type PayView,
+} from './settlements-list';
 
 export const metadata = { title: 'Driver pay' };
 
-export default async function Page() {
-  await requireSection('pay');
+/**
+ * Settlements (docs/spec/screens.md, row 10).
+ *
+ * The week builds itself when it closes; this is where somebody looks at the
+ * two that need a decision and approves the rest. Nothing on this screen pays
+ * anybody — the money leaves the bank outside TruckMates — so "Mark paid" is
+ * a record of what the carrier did, not an instruction to anyone.
+ */
+export default async function PayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; period?: string }>;
+}) {
+  const ctx = await requireSection('pay');
+  const { view: asked, period } = await searchParams;
+  const view: PayView = asked !== undefined && isPayView(asked) ? asked : 'drafts';
+
+  const [rows, mayApprove] = await Promise.all([listSettlements(ctx), canApprove(ctx)]);
+
+  // The week the card led here for, or the most recent one there is.
+  const periodStart =
+    period ?? rows.find((row) => row.status === 'draft')?.periodStart ?? null;
+
+  const thisWeek = periodStart === null ? [] : rows.filter((row) => row.periodStart === periodStart);
+  const drafts = thisWeek.filter((row) => row.status === 'draft');
+  const readyToApprove = drafts.filter((row) => row.exceptions.length === 0).length;
+  const needALook = drafts.length - readyToApprove;
+  const owed = drafts.reduce((total, row) => total + row.netCents, 0);
+
+  const approvedIds = rows.filter((row) => row.status === 'approved').map((row) => row.id);
+
+  const counts = {
+    drafts: settlementsIn(rows, 'drafts').length,
+    approved: settlementsIn(rows, 'approved').length,
+    paid: settlementsIn(rows, 'paid').length,
+    all: rows.length,
+  };
 
   return (
     <>
-      <PageHeader title="Driver pay" subtitle="Settlements for each pay period">
+      <PageHeader
+        title="Driver pay"
+        subtitle={
+          periodStart === null
+            ? 'Settlements for each pay period'
+            : `Week of ${thisWeek[0]?.periodLabel ?? periodStart}`
+        }
+      >
         <SearchField action="/search" />
       </PageHeader>
 
-      <Panel>
-        <PanelHeader title="Settlements" />
-        <EmptyState title="Nothing here yet" hint="Settlements arrive in phase 6." />
+      <SummaryStrip>
+        <Metric
+          label="To approve"
+          value={String(drafts.length)}
+          sub={drafts.length === 0 ? 'Nothing waiting' : 'Drafted and waiting'}
+        />
+        <Metric label="Net this week" value={<Amount cents={owed} decimals={false} />} />
+        <Metric
+          label="Need a look"
+          value={String(needALook)}
+          sub={needALook === 0 ? 'Nothing to decide' : 'Open them before approving'}
+          tone={needALook === 0 ? 'muted' : 'warning'}
+        />
+        <Metric
+          label="Approved, not paid"
+          value={String(approvedIds.length)}
+          sub={approvedIds.length === 0 ? 'Nothing outstanding' : 'Waiting on the bank'}
+        />
+      </SummaryStrip>
+
+      <PayActions
+        periodStart={periodStart}
+        readyToApprove={readyToApprove}
+        approvedIds={approvedIds}
+        canApprove={mayApprove}
+      />
+
+      <SettlementViews view={view} counts={counts} />
+
+      <Panel label="Settlements">
+        <PanelHeader title="Settlements" count={counts[view]} />
+        <SettlementsList rows={rows} view={view} />
       </Panel>
     </>
   );

@@ -221,24 +221,33 @@ export type ProfitEstimate = {
 /**
  * What a load looks like it will make.
  *
- * An estimate, and called one everywhere it is shown. Real driver pay arrives
- * with settlements in phase 6 and real miles with the routing server in phase
- * 7; until then this is a rate per mile from company settings and a fuel
- * figure from the same place. Rounding is to the cent, away from zero, so the
- * estimate never flatters itself by a penny.
+ * An estimate, and called one everywhere it is shown. From phase 6b the rate
+ * a mile is the driver's own, where they are on a per-mile deal and somebody
+ * has been assigned; the carrier's average stands in until then, and real
+ * miles arrive with the routing server in phase 7. Rounding is to the cent,
+ * away from zero, so the estimate never flatters itself by a penny.
  */
 export function estimateProfit(args: {
   charges: readonly Charge[];
   miles: number | null;
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
+  /**
+   * What the fuel on this load actually cost, where a card purchase or a
+   * photographed receipt has been matched to it (phase 7a). A real figure
+   * beats a rate per mile: it is the money that left the account.
+   */
+  fuelCentsActual?: number | null;
 }): ProfitEstimate {
   const revenueCents = rateCents(args.charges);
   const miles = args.miles ?? 0;
 
   const driverCents =
     Math.round(miles * args.driverPayCentsPerMile) + driverChargesCents(args.charges);
-  const fuelCents = Math.round(miles * args.fuelCentsPerMile);
+  const fuelCents =
+    args.fuelCentsActual != null && args.fuelCentsActual > 0
+      ? args.fuelCentsActual
+      : Math.round(miles * args.fuelCentsPerMile);
   const profitCents = revenueCents - driverCents - fuelCents;
 
   return {

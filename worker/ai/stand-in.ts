@@ -43,8 +43,8 @@ const CLEAN: RateConDraft = {
       city: 'Memphis',
       state: 'TN',
       zip: '38113',
-      apptStart: '2026-12-01T08:00',
-      apptEnd: '2026-12-01T10:00',
+      apptStart: 'D+1T08:00',
+      apptEnd: 'D+1T10:00',
       reference: 'PO 44182',
     },
     {
@@ -54,8 +54,8 @@ const CLEAN: RateConDraft = {
       city: 'Atlanta',
       state: 'GA',
       zip: '30336',
-      apptStart: '2026-12-02T13:00',
-      apptEnd: '2026-12-02T15:00',
+      apptStart: 'D+2T13:00',
+      apptEnd: 'D+2T15:00',
       reference: null,
     },
   ],
@@ -110,14 +110,52 @@ const ASKED_FOR: Record<string, RateConDraft> = {
   mismatch: DOES_NOT_ADD_UP,
 };
 
+/**
+ * Turn the templates' "D+1T08:00" into a real appointment, counted from
+ * today.
+ *
+ * The dates used to be written out — 1 and 2 December 2026, the week this
+ * was built — and a rate con is for a run that has not happened yet. Once
+ * those days passed, the load landed behind the dispatch board's four-day
+ * window, so it never reached the "needs a driver" list and the two driver
+ * end-to-end tests waited for an Assign button that was never going to come.
+ * They had passed every day until they didn't.
+ *
+ * Counted when the draft is handed over rather than when this module loads,
+ * because the worker is a long-running process and would otherwise serve
+ * yesterday's dates after midnight.
+ */
+function onDay(slot: string | null): string | null {
+  if (slot === null) return null;
+
+  const offset = slot.match(/^D\+(\d+)T(.+)$/);
+  if (offset === null) return slot;
+
+  const when = new Date();
+  when.setUTCDate(when.getUTCDate() + Number(offset[1]));
+
+  return `${when.toISOString().slice(0, 10)}T${offset[2]!}`;
+}
+
+function dated(draft: RateConDraft): RateConDraft {
+  return {
+    ...draft,
+    stops: draft.stops.map((stop) => ({
+      ...stop,
+      apptStart: onDay(stop.apptStart),
+      apptEnd: onDay(stop.apptEnd),
+    })),
+  };
+}
+
 function draftFor(source: Source): RateConDraft {
   // latin1 so a PDF's binary stretches cannot throw off the search.
   const marker = source.bytes.toString('latin1').match(/TM-STANDIN:(clean|question|mismatch)/);
   const asked = marker === null ? undefined : ASKED_FOR[marker[1]!];
-  if (asked !== undefined) return asked;
+  if (asked !== undefined) return dated(asked);
 
   const digest = createHash('sha256').update(source.bytes).digest();
-  return DRAFTS[digest[0]! % DRAFTS.length]!;
+  return dated(DRAFTS[digest[0]! % DRAFTS.length]!);
 }
 
 /**

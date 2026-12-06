@@ -2,6 +2,7 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { assign, saveCharge } from './loads';
 
 /**
  * The Today inbox. The worker writes these rows; the office resolves them.
@@ -18,23 +19,67 @@ export type Suggestion = {
   subjectType: string | null;
   subjectId: string | null;
   actionName: string | null;
+  actionParams: Record<string, unknown>;
   createdAt: string;
 };
 
 type AcceptHandler = (ctx: Ctx, params: Record<string, unknown>) => Promise<void>;
 
 /**
- * Phase 1: acknowledging a card only resolves it. Every later phase adds its
- * real action here, pointing at the service its screen already calls.
+ * Accepting a card runs the same service the manual screen runs, with the
+ * clicking user's ctx, so roles and RLS still apply (CLAUDE.md rule 4). Every
+ * phase adds its own, pointing at a service that already exists.
  */
 const ACCEPT_HANDLERS: Record<string, AcceptHandler> = {
   acknowledge: async () => {},
+
+  /**
+   * The dispatch suggestion. It puts the driver on the load and stops there:
+   * dispatching is telling somebody to go, and that stays a decision a person
+   * makes on purpose rather than a side effect of clearing a card.
+   */
+  assign_suggested_driver: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    const driverId = typeof params.driverId === 'string' ? params.driverId : null;
+    const truckId = typeof params.truckId === 'string' ? params.truckId : null;
+
+    if (loadId === null || driverId === null || truckId === null) {
+      throw new ActionError('That suggestion is missing the driver or the truck.');
+    }
+
+    await assign(ctx, loadId, driverId, truckId, null);
+  },
+
+  /**
+   * The detention suggestion. It adds the line with the hours in its
+   * description and no amount: the hours are what nobody can reconstruct a
+   * week later, and the figure depends on a contract TruckMates does not hold.
+   */
+  add_detention_charge: async (ctx, params) => {
+    const loadId = typeof params.loadId === 'string' ? params.loadId : null;
+    if (loadId === null) throw new ActionError('That suggestion is missing the load.');
+
+    const over = typeof params.overMinutes === 'number' ? params.overMinutes : 0;
+    const where = typeof params.where === 'string' ? params.where : 'the dock';
+    const hours = Math.floor(over / 60);
+    const minutes = over % 60;
+    const spelled = hours === 0 ? `${minutes} min` : minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+
+    await saveCharge(ctx, {
+      loadId,
+      kind: 'detention',
+      description: `${spelled} over free time at ${where}`,
+      amountCents: 0,
+      billCustomer: true,
+      payDriver: false,
+    });
+  },
 };
 
 export async function listOpen(ctx: Ctx): Promise<Suggestion[]> {
   const { data, error } = await ctx.db
     .from('suggestions')
-    .select('id, type, title, detail, subject_type, subject_id, action_name, created_at')
+    .select('id, type, title, detail, subject_type, subject_id, action_name, action_params, created_at')
     .eq('company_id', ctx.companyId)
     .eq('status', 'open')
     .order('created_at', { ascending: false });
@@ -49,6 +94,7 @@ export async function listOpen(ctx: Ctx): Promise<Suggestion[]> {
     subjectType: row.subject_type,
     subjectId: row.subject_id,
     actionName: row.action_name,
+    actionParams: (row.action_params ?? {}) as Record<string, unknown>,
     createdAt: row.created_at,
   }));
 }
@@ -75,7 +121,7 @@ async function resolve(
     .eq('company_id', ctx.companyId)
     .eq('id', suggestionId)
     .eq('status', 'open')
-    .select('id, type, title, detail, subject_type, subject_id, action_name, created_at')
+    .select('id, type, title, detail, subject_type, subject_id, action_name, action_params, created_at')
     .maybeSingle();
 
   if (error) fail(error, 'That card could not be updated.');
@@ -89,8 +135,29 @@ async function resolve(
     subjectType: data.subject_type,
     subjectId: data.subject_id,
     actionName: data.action_name,
+    actionParams: (data.action_params ?? {}) as Record<string, unknown>,
     createdAt: data.created_at,
   };
+}
+
+/**
+ * Take down the card for something that has now been done on its own screen.
+ *
+ * Some cards are not accepted, they are followed: a rate con card leads to the
+ * review screen, because creating a load from a draft nobody looked at is
+ * exactly what the review step exists to prevent. Once the load is made the
+ * card has no job left, and the office should not have to tidy up after
+ * itself.
+ */
+export async function clearCardFor(ctx: Ctx, dedupeKey: string): Promise<void> {
+  const { error } = await ctx.db
+    .from('suggestions')
+    .update({ status: 'accepted', resolved_at: new Date().toISOString(), resolved_by: ctx.userId })
+    .eq('company_id', ctx.companyId)
+    .eq('dedupe_key', dedupeKey)
+    .eq('status', 'open');
+
+  if (error) fail(error, 'That card could not be updated.');
 }
 
 export async function dismiss(ctx: Ctx, suggestionId: string): Promise<void> {

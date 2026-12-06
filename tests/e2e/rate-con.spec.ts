@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+import { createCarrier } from './support/accounts';
+import { CLEAN, DOES_NOT_ADD_UP, rateConPdf, type RateConSpec } from './support/rate-con';
+
+/**
+ * Phase 3b: a rate confirmation becomes a load, through the review step.
+ *
+ * The whole path is under test — the browser asks where to put the file and
+ * uploads it, the document row's trigger queues the worker's job, the worker
+ * reads the document and leaves a draft, a card appears on Today, and the
+ * review screen writes the load with the same services the manual form uses.
+ *
+ * With no ANTHROPIC_API_KEY the worker uses the stand-in reader, so each
+ * document carries a TM-STANDIN marker saying which of its three answers it
+ * wants. That is what makes the test deterministic without spending money, and
+ * it is also why the test asserts the stand-in warning is on the screen: a
+ * draft nobody read must never look like one that was read.
+ */
+async function upload(page: Page, spec: RateConSpec): Promise<void> {
+  await page.goto('/loads/new');
+  await page.getByLabel('Rate confirmation').setInputFiles(rateConPdf(spec));
+  await page.getByRole('button', { name: 'Read it' }).click();
+}
+
+test('a rate con is read, checked and saved as a booked load', async ({ page }) => {
+  await createCarrier(page);
+
+  await upload(page, CLEAN);
+
+  // The review screen, once the worker has had its few seconds.
+  await expect(page.getByText('What the rate con says', { exact: false })).toBeVisible({
+    timeout: 60_000,
+  });
+
+  // Nothing read it, and the screen says so in as many words.
+  await expect(page.getByText(/No reading key is set up yet/)).toBeVisible();
+
+  // What it claims: the rate off the document, and both stops.
+  await expect(page.getByText('$2,712.00').first()).toBeVisible();
+  await expect(page.getByText('Memphis Rail Yard').first()).toBeVisible();
+  await expect(page.getByText('Atlanta Crossdock').first()).toBeVisible();
+
+  // The broker is not on this carrier's list, so the choice is to add it —
+  // never a silent new customer.
+  await expect(page.getByLabel('Customer')).toHaveValue('');
+  await expect(
+    page.getByRole('option', { name: /Add Northline Logistics/ }),
+  ).toBeAttached();
+
+  // The appointment came off the document as a time at that dock.
+  await expect(page.getByLabel('Appointment for stop 1')).toHaveValue('2026-12-01T08:00');
+
+  await page.getByRole('button', { name: 'Save as booked' }).click();
+
+  // It lands on the load it made, booked, with the money and the stops on it.
+  await expect(page).toHaveURL(/\/loads\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  await expect(page.getByText('Booked').first()).toBeVisible();
+  await expect(page.getByText('Northline Logistics').first()).toBeVisible();
+  await expect(page.getByText('$2,712.00').first()).toBeVisible();
+  await expect(page.getByText('Memphis Rail Yard').first()).toBeVisible();
+
+  // The same rate con again: read for free off the first reading, and the
+  // screen warns that the job is already a load rather than letting somebody
+  // make a second one.
+  await upload(page, CLEAN);
+  await expect(page.getByText(/already carries the reference NL-774120/)).toBeVisible({
+    timeout: 60_000,
+  });
+});
+
+test('a reading that does not add up is refused, and the load can be typed in', async ({
+  page,
+}) => {
+  await createCarrier(page);
+
+  await upload(page, DOES_NOT_ADD_UP);
+
+  // The lines come to $2,220 and the document prints $2,400. Arithmetic can
+  // prove that is wrong, so no draft is offered at all.
+  await expect(page.getByText(/does not hold up/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/222000 cents, not the 240000 printed/)).toBeVisible();
+
+  // And the form is right there, which is the whole point of refusing.
+  await expect(page.getByRole('button', { name: 'Create load' })).toBeVisible();
+});

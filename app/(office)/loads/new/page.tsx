@@ -1,0 +1,121 @@
+import { notFound } from 'next/navigation';
+import { Breadcrumb, Button, EmptyState, Notice, PageHeader, Panel, PanelHeader } from '@/ui';
+import { requireRole } from '@/server/guard';
+import { getCompany } from '@/server/services/companies';
+import { listCustomers } from '@/server/services/customers';
+import { getRateCon } from '@/server/services/rate-con';
+import { LoadForm } from '../load-form';
+import { RateConDrop } from './rate-con-drop';
+import { ReadingPoll } from './reading-poll';
+import { ReviewDraft } from './review-draft';
+
+export const metadata = { title: 'New load' };
+
+/**
+ * New load (docs/spec/screens.md, row 3): "Drop a rate con for an AI draft, or
+ * type it in."
+ *
+ * One screen, both halves. With no document it offers the drop zone and the
+ * form; with ?document= it is the review step for what was read off that rate
+ * con — which is the same screen because it is the same thing being made, and
+ * a dispatcher who abandons the draft types the load in without going anywhere.
+ */
+export default async function NewLoadPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ document?: string }>;
+}) {
+  const ctx = await requireRole('loads', ['owner', 'dispatcher']);
+  const { document: documentId } = await searchParams;
+
+  const [company, customers] = await Promise.all([getCompany(ctx), listCustomers(ctx)]);
+  const forForm = customers.map((customer) => ({ id: customer.id, name: customer.name }));
+
+  const view = documentId === undefined ? null : await getRateCon(ctx, documentId);
+  if (documentId !== undefined && view === null) notFound();
+
+  const crumbs = [{ label: 'Loads', href: '/loads' }, { label: 'New load' }];
+
+  // Still being read. The poll refreshes this page when the worker is done.
+  if (view !== null && (view.status === 'uploaded' || view.status === 'extracting')) {
+    return (
+      <>
+        <Breadcrumb items={crumbs} />
+        <PageHeader title="New load" subtitle="Reading the rate con" />
+
+        <Panel label="Reading the rate con">
+          <EmptyState
+            title="Reading it now"
+            hint="This takes a few seconds. Everything it finds is yours to check before anything is saved."
+          />
+        </Panel>
+
+        <ReadingPoll documentId={view.documentId} />
+      </>
+    );
+  }
+
+  // Already a load: there is nothing left to confirm.
+  if (view !== null && view.loadId !== null) {
+    return (
+      <>
+        <Breadcrumb items={crumbs} />
+        <PageHeader title="New load" />
+
+        <Panel label="Already saved">
+          <EmptyState
+            title="That rate con is already a load"
+            hint="It was confirmed, so there is nothing left to check here."
+            action={
+              <Button variant="primary" href={`/loads/${view.loadId}`}>
+                Open the load
+              </Button>
+            }
+          />
+        </Panel>
+      </>
+    );
+  }
+
+  if (view !== null && view.draft !== null) {
+    return (
+      <>
+        <Breadcrumb items={crumbs} />
+        <PageHeader
+          title="New load"
+          subtitle="What the rate con says. Check it, fix what is marked, then save."
+        />
+
+        <ReviewDraft view={view} companyTimezone={company.timezone} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Breadcrumb items={crumbs} />
+
+      <PageHeader
+        title="New load"
+        subtitle="Stops and charges are added on the load itself, once it exists."
+      />
+
+      {view === null ? null : (
+        <Notice tone="warning" label="Not read">
+          {view.problem ?? 'Nothing could be read from that document.'} The file is saved on the
+          load once you have typed it in.
+        </Notice>
+      )}
+
+      <Panel label="Drop a rate con">
+        <PanelHeader title="Drop a rate con" />
+        <RateConDrop />
+      </Panel>
+
+      <Panel label="Load">
+        <PanelHeader title="Details" />
+        <LoadForm customers={forForm} />
+      </Panel>
+    </>
+  );
+}

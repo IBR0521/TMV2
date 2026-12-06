@@ -36,6 +36,33 @@ export const AUTOMATION_RULES: readonly AutomationRule[] = [
     defaultMode: 'suggest',
   },
   {
+    key: 'load.booked.assign',
+    event: 'load.booked',
+    label: 'Needs a driver',
+    description:
+      'When a load is booked, ranks the drivers who are free and suggests the '
+      + 'one closest to the pickup.',
+    defaultMode: 'suggest',
+  },
+  {
+    key: 'stop.departed.detention',
+    event: 'stop.departed',
+    label: 'Detention',
+    description:
+      'When a truck sat at a dock longer than the dock allows, offers to put a '
+      + 'detention line on the load.',
+    defaultMode: 'suggest',
+  },
+  {
+    key: 'document.uploaded.review',
+    event: 'document.uploaded',
+    label: 'Rate cons',
+    description:
+      'When a rate confirmation is uploaded, reads it and offers the load it '
+      + 'describes for checking. Nothing is saved until somebody confirms it.',
+    defaultMode: 'suggest',
+  },
+  {
     key: 'compliance.expiring.alert',
     event: 'compliance.expiring',
     label: 'Expiring paperwork',
@@ -64,4 +91,31 @@ export function defaultModeFor(key: string): AutomationMode {
  */
 export function suggestionLabelFor(type: string): string {
   return AUTOMATION_RULES.find((rule) => rule.event === type || rule.key === type)?.label ?? type;
+}
+
+/**
+ * A card that is followed rather than accepted.
+ *
+ * Most cards do something when you accept them: they put a driver on a load,
+ * they add a charge. A rate con card cannot, because the whole point of the
+ * review step is that a person looks at the draft before a load exists. So the
+ * card carries a link to the screen instead, and the button says what it does.
+ */
+export type SuggestionLink = { href: string; label: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function suggestionLink(
+  actionName: string | null,
+  params: Record<string, unknown>,
+): SuggestionLink | null {
+  if (actionName !== 'review_rate_con' && actionName !== 'open_document') return null;
+
+  const documentId = typeof params.documentId === 'string' ? params.documentId : null;
+  if (documentId === null || !UUID.test(documentId)) return null;
+
+  return {
+    href: `/loads/new?document=${documentId}`,
+    label: actionName === 'review_rate_con' ? 'Check it' : 'Open it',
+  };
 }

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { suggestionLabelFor } from '@/domain/automation';
+import { suggestionLabelFor, suggestionLink } from '@/domain/automation';
 import { Button, ListRow } from '@/ui';
 import { acceptSuggestion, dismissSuggestion } from '@/server/actions/suggestions';
 import type { Suggestion } from '@/server/services/suggestions';
@@ -10,6 +10,11 @@ import type { Suggestion } from '@/server/services/suggestions';
 /**
  * The "Needs you" rows. Only the first row's button is primary: it is the next
  * step on this screen.
+ *
+ * A card either does something or goes somewhere. The ones that do something
+ * run the service the manual screen would run; the ones that go somewhere — a
+ * rate con waiting to be checked — are a link, because a draft read off a
+ * scanned page should not turn into a load by way of a button on an inbox.
  */
 export function SuggestionList({ rows }: { rows: Suggestion[] }) {
   const router = useRouter();
@@ -32,35 +37,43 @@ export function SuggestionList({ rows }: { rows: Suggestion[] }) {
     <>
       {error ? <ListRow label="Problem" title={error} /> : null}
 
-      {rows.map((row, index) => (
-        <ListRow
-          key={row.id}
-          label={suggestionLabelFor(row.type)}
-          title={row.detail ? `${row.title} · ${row.detail}` : row.title}
-          action={
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => run(() => dismissSuggestion({ suggestionId: row.id }))}
-              >
-                Dismiss
-              </Button>
-              {row.actionName ? (
+      {rows.map((row, index) => {
+        const link = suggestionLink(row.actionName, row.actionParams);
+
+        return (
+          <ListRow
+            key={row.id}
+            label={suggestionLabelFor(row.type)}
+            title={row.detail ? `${row.title} · ${row.detail}` : row.title}
+            action={
+              <>
                 <Button
                   size="sm"
-                  variant={index === 0 ? 'primary' : 'secondary'}
+                  variant="ghost"
                   disabled={pending}
-                  onClick={() => run(() => acceptSuggestion({ suggestionId: row.id }))}
+                  onClick={() => run(() => dismissSuggestion({ suggestionId: row.id }))}
                 >
-                  Accept
+                  Dismiss
                 </Button>
-              ) : null}
-            </>
-          }
-        />
-      ))}
+                {link !== null ? (
+                  <Button size="sm" variant={index === 0 ? 'primary' : 'secondary'} href={link.href}>
+                    {link.label}
+                  </Button>
+                ) : row.actionName ? (
+                  <Button
+                    size="sm"
+                    variant={index === 0 ? 'primary' : 'secondary'}
+                    disabled={pending}
+                    onClick={() => run(() => acceptSuggestion({ suggestionId: row.id }))}
+                  >
+                    Accept
+                  </Button>
+                ) : null}
+              </>
+            }
+          />
+        );
+      })}
     </>
   );
 }

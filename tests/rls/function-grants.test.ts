@@ -58,6 +58,35 @@ afterAll(async () => {
 
 const reachable = (): Routine[] => routines.filter((routine) => routine.callers.length > 0);
 
+/**
+ * Every function a signed-in browser can call, by name.
+ *
+ * This list is the one that matters, and it is here because the first version
+ * of this file did not have it. That version checked for the shapes of a
+ * mistake — a company_id argument, a trigger function, the policy writer —
+ * and passed happily while the very next migration added a function that anon
+ * and authenticated could both call, because Supabase grants EXECUTE on a new
+ * function to both by default and the migration that was supposed to have
+ * stopped that had only revoked PUBLIC.
+ *
+ * So: not the shapes. The set. A migration that opens a door has to come here
+ * and say which door and why, which is the whole point of writing a list down.
+ */
+const AGREED: Record<string, string> = {
+  auth_company_ids: 'Every RLS policy is built on it.',
+  auth_driver_ids: 'The driver app policies are built on it.',
+  auth_member_company_ids: 'Memberships, drivers included.',
+  auth_user_id: 'Who is asking.',
+  create_invoice_for_load: 'Invoicing a load: INVOKER, so RLS still decides.',
+  question_settlement_line: 'A driver asking about one line of their pay.',
+  request_fuel_match: 'The office asking for fuel to be matched up.',
+  request_week_build: 'The office asking for a pay week to be built.',
+  tm_accept_invitation: 'Accepting an invitation, for auth.uid() only.',
+  tm_charge_words: 'What to call a charge with no description. Reads nothing.',
+  tm_create_company_with_owner: 'Signup, and it refuses a null auth_user_id().',
+  tm_rate_take: 'The rate limiter. Takes no subject, so only its caller pays.',
+};
+
 describe('what a browser can call', () => {
   it('found the functions to check', () => {
     expect(routines.length).toBeGreaterThan(20);
@@ -112,6 +141,7 @@ describe('what a browser can call', () => {
       'request_week_build',
       'tm_accept_invitation',
       'tm_create_company_with_owner',
+      'tm_rate_take',
     ];
 
     const found = reachable()
@@ -120,5 +150,33 @@ describe('what a browser can call', () => {
       .sort();
 
     expect(found).toEqual(agreed.sort());
+  });
+
+  /**
+   * The list, against the catalogue. A function added by a later migration is
+   * either on this list with a reason or it is not callable from a browser,
+   * and there is no third option that does not fail here.
+   */
+  it('opens no door that is not on the list', () => {
+    const open = reachable()
+      .map((routine) => routine.name)
+      .sort();
+
+    expect(open).toEqual(Object.keys(AGREED).sort());
+  });
+
+  /**
+   * anon is the role a browser holds before anybody signs in. Nothing in this
+   * schema has anything to say to it: every policy in the database is `to
+   * authenticated`, so an anonymous request is refused by RLS without a policy
+   * expression ever being evaluated, and no part of the app calls an RPC
+   * before sign-in.
+   */
+  it('is shut to anyone who has not signed in', () => {
+    const open = routines
+      .filter((routine) => routine.callers.includes('anon'))
+      .map((routine) => routine.name);
+
+    expect(open).toEqual([]);
   });
 });

@@ -45,6 +45,7 @@ export const requestRateConUpload = action(
   z.object({ mime }),
   DISPATCH,
   async (ctx, input) => ({ path: rateCon.uploadPath(ctx, input.mime) }),
+  { limit: 'upload' },
 );
 
 export const startRateCon = action(

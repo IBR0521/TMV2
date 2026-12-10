@@ -1125,6 +1125,34 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"rate_limit_rules": {
+                  Row: {
+                    "allowance": number,"because": string,"bucket": string,"per_seconds": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allowance": number,"because": string,"bucket": string,"per_seconds": number
+                  }
+                  Update: {
+                    "allowance"?: number,"because"?: string,"bucket"?: string,"per_seconds"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "bucket": string,"hits": number,"subject": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bucket": string,"hits": number,"subject": string,"window_start": string
+                  }
+                  Update: {
+                    "bucket"?: string,"hits"?: number,"subject"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"recurring_deductions": {
                   Row: {
                     "amount_cents": number,"company_id": string,"created_at": string,"description": string | null,"driver_id": string,"ends_on": string | null,"frequency": Database["public"]['Enums']["deduction_frequency"],"id": string,"kind": string,"starts_on": string,"updated_at": string
@@ -1432,6 +1460,11 @@ isOneToOne: false
                            },
 "tm_next_settlement_number":
 { Args: { "p_company_id": string }; Returns: string
+                           },
+"tm_rate_take":
+{ Args: { "p_bucket": string }; Returns: {
+              "allowed": boolean,"remaining": number,"retry_after": number
+            }[]
                            },
 "tm_record_ai_cost":
 { Args: { "p_company_id": string,"p_cost_micros": number,"p_month": string }; Returns: undefined

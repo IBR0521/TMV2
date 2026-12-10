@@ -4,6 +4,7 @@ import { z } from 'zod';
 const requireContext = vi.fn();
 const requireSession = vi.fn();
 const accessFor = vi.fn();
+const takeToken = vi.fn();
 
 vi.mock('@/server/context', () => ({
   requireContext: () => requireContext(),
@@ -15,6 +16,16 @@ vi.mock('@/server/context', () => ({
 vi.mock('@/server/services/access', () => ({
   accessFor: () => accessFor(),
 }));
+
+// And whether they have asked for too much too fast. The counting itself is
+// in the database and tested against it in tests/rls/rate-limits.test.ts;
+// what is tested here is that the wrapper stops when told to.
+vi.mock('@/server/services/limits', () => ({
+  takeToken: (db: unknown, bucket: string) => takeToken(db, bucket),
+}));
+
+const PLENTY = { allowed: true, remaining: 99, retryAfter: 0 };
+const NONE_LEFT = { allowed: false, remaining: 0, retryAfter: 240 };
 
 const CAN_WRITE = { state: 'active', canWrite: true, daysLeft: 0, banner: null };
 const READ_ONLY = {
@@ -41,9 +52,11 @@ beforeEach(() => {
   requireContext.mockReset();
   requireSession.mockReset();
   accessFor.mockReset();
+  takeToken.mockReset();
   requireContext.mockResolvedValue(ctx);
   requireSession.mockResolvedValue(ctx);
   accessFor.mockResolvedValue(CAN_WRITE);
+  takeToken.mockResolvedValue(PLENTY);
 });
 
 describe('action()', () => {
@@ -182,5 +195,78 @@ describe('a read-only account', () => {
     const ownersOnly = action(z.object({}), ['owner'], async () => 'saved');
 
     expect(await ownersOnly({})).toEqual({ ok: false, error: 'Dispatcher cannot do this.' });
+  });
+});
+
+describe('a ceiling on what one person can ask for', () => {
+  it('asks nothing of the limiter for an action that carries no limit', async () => {
+    const plain = action(z.object({}), ['dispatcher'], async () => 'saved');
+
+    expect(await plain({})).toEqual({ ok: true, data: 'saved' });
+    expect(takeToken).not.toHaveBeenCalled();
+  });
+
+  it('spends one, from the named bucket, with the session own client', async () => {
+    const upload = action(z.object({}), ['dispatcher'], async () => 'a path', {
+      limit: 'upload',
+    });
+
+    expect(await upload({})).toEqual({ ok: true, data: 'a path' });
+    expect(takeToken).toHaveBeenCalledWith(ctx.db, 'upload');
+  });
+
+  it('refuses in words a person can act on, and does not run the handler', async () => {
+    takeToken.mockResolvedValue(NONE_LEFT);
+    const handler = vi.fn(async () => 'a path');
+
+    const upload = action(z.object({}), ['dispatcher'], handler, { limit: 'upload' });
+
+    expect(await upload({})).toEqual({
+      ok: false,
+      error: 'That is a lot of files at once. Try again in 4 minutes.',
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The point of the order: hammering an action costs one cheap write, not a
+   * plan lookup and a handler, and the ceiling is the outermost gate on
+   * anything that spends.
+   */
+  it('counts before it asks about the plan', async () => {
+    takeToken.mockResolvedValue(NONE_LEFT);
+    accessFor.mockResolvedValue(READ_ONLY);
+
+    const send = action(z.object({}), ['dispatcher'], async () => 'sent', { limit: 'email' });
+
+    expect(await send({})).toEqual({
+      ok: false,
+      error: 'That is a lot of email at once. Try again in 4 minutes.',
+    });
+    expect(accessFor).not.toHaveBeenCalled();
+  });
+
+  it('checks the role first, so the wrong person is told that and not to wait', async () => {
+    takeToken.mockResolvedValue(NONE_LEFT);
+
+    const ownersOnly = action(z.object({}), ['owner'], async () => 'sent', { limit: 'email' });
+
+    expect(await ownersOnly({})).toEqual({ ok: false, error: 'Dispatcher cannot do this.' });
+    expect(takeToken).not.toHaveBeenCalled();
+  });
+
+  /** The two pre-company doors: creating a carrier and accepting an invite. */
+  it('holds for a session action too', async () => {
+    takeToken.mockResolvedValue(NONE_LEFT);
+    const handler = vi.fn(async () => ({ companyId: 'c9' }));
+
+    const join = sessionAction(z.object({ token: z.string() }), handler, { limit: 'join' });
+
+    expect(await join({ token: 'a'.repeat(40) })).toEqual({
+      ok: false,
+      error: 'That is too many tries. Try again in 4 minutes.',
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(takeToken).toHaveBeenCalledWith(ctx.db, 'join');
   });
 });

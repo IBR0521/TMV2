@@ -24,15 +24,20 @@ const sheet = z.object({
     .max(imports.MAX_ROWS, `Import at most ${imports.MAX_ROWS} rows at a time.`),
 });
 
-export const importSheet = action(sheet, OFFICE, async (ctx, input) => {
-  const outcome = await imports.importSheet(ctx, input.kind, input.mapping, input.rows);
+export const importSheet = action(
+  sheet,
+  OFFICE,
+  async (ctx, input) => {
+    const outcome = await imports.importSheet(ctx, input.kind, input.mapping, input.rows);
 
-  revalidatePath('/fleet');
-  revalidatePath('/fleet/units');
-  revalidatePath('/customers');
+    revalidatePath('/fleet');
+    revalidatePath('/fleet/units');
+    revalidatePath('/customers');
 
-  return outcome;
-});
+    return outcome;
+  },
+  { limit: 'import' },
+);
 
 export const rememberedColumns = action(
   z.object({ kind: z.enum(IMPORT_KINDS) }),

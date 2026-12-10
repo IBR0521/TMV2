@@ -35,6 +35,35 @@ const READS_ONLY = new Set([
   'rateConState',
 ]);
 
+/**
+ * Which allowance each action spends.
+ *
+ * Here as well as in the action file, for the same reason the readsOnly list
+ * is: a ceiling on what one person can ask for is a security control, and a
+ * control that can be removed by deleting one option in one file is a control
+ * that will be. Taking one off has to be done twice, on purpose.
+ *
+ * Every action that sends mail, hands out a path into Storage, or chews
+ * through a spreadsheet belongs here. The rest do not: a limit on saving a
+ * customer protects nothing and refuses a dispatcher having a busy morning.
+ */
+const LIMITED = new Map<string, string>([
+  // Paths into Storage, and the rows that make an uploaded file real.
+  ['requestUpload', 'upload'],
+  ['attachDocument', 'upload'],
+  ['requestRateConUpload', 'upload'],
+  // Anything that puts our Resend key to work.
+  ['sendInvoice', 'email'],
+  ['submitToFactor', 'email'],
+  ['inviteMember', 'invite'],
+  ['inviteDriverToApp', 'invite'],
+  // The two doors that are nearest to being auth, and ours.
+  ['acceptInvitation', 'join'],
+  ['createCompany', 'company'],
+  // One spreadsheet, parsed row by row.
+  ['importSheet', 'import'],
+]);
+
 describe('every exported server action', () => {
   it('has action files to check', () => {
     expect(files.length).toBeGreaterThan(0);
@@ -64,6 +93,16 @@ describe('every exported server action', () => {
         } else {
           expect(READS_ONLY.has(name), `${file}: ${name} is on the readsOnly list but is not marked readsOnly`).toBe(false);
         }
+
+        // An action that spends money or mail has to carry a ceiling, and
+        // one that carries a ceiling has to be on the list above.
+        const expected = LIMITED.get(name) ?? null;
+        expect(
+          meta?.limit ?? null,
+          expected === null
+            ? `${file}: ${name} is rate limited but is not on the list in this test`
+            : `${file}: ${name} is on the rate-limit list but carries no limit`,
+        ).toBe(expected);
 
         // Either a list of roles, or the two onboarding actions that run before
         // the account belongs to a company.

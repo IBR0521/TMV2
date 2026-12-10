@@ -16,13 +16,17 @@ const newCompany = z.object({
   timezone: z.string().trim().min(3, 'Choose a time zone.').max(60),
 });
 
-export const createCompany = sessionAction(newCompany, async (session, input) => {
-  const companyId = await companies.createCompany(session, {
-    name: input.name,
-    mcNumber: input.mcNumber === '' ? null : input.mcNumber,
-    dotNumber: input.dotNumber === '' ? null : input.dotNumber,
-    timezone: input.timezone,
-  });
-  revalidatePath('/', 'layout');
-  return { companyId };
-});
+export const createCompany = sessionAction(
+  newCompany,
+  async (session, input) => {
+    const companyId = await companies.createCompany(session, {
+      name: input.name,
+      mcNumber: input.mcNumber === '' ? null : input.mcNumber,
+      dotNumber: input.dotNumber === '' ? null : input.dotNumber,
+      timezone: input.timezone,
+    });
+    revalidatePath('/', 'layout');
+    return { companyId };
+  },
+  { limit: 'company' },
+);

@@ -15,6 +15,7 @@ import {
   SplitRow,
   SummaryStrip,
 } from '@/ui';
+import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
 import { getCompany } from '@/server/services/companies';
 import { remainingSetup } from '@/server/services/setup';
@@ -50,7 +51,7 @@ function longDate(now: Date, timeZone: string): string {
  */
 export default async function TodayPage() {
   const ctx = await getContext();
-  if (!ctx) redirect('/login');
+  if (!ctx) redirect(await wherever());
 
   const today = new Date().toISOString().slice(0, 10);
 

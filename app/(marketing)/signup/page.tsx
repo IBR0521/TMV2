@@ -70,8 +70,28 @@ export default function SignupPage() {
       <Panel>
         <PanelHeader title="Check your email" />
         <EmptyState
-          title={`We sent a confirmation link to ${email}`}
-          hint="Open it to finish creating your account, then set up your carrier."
+          title={`If ${email} is new here, a confirmation link is on its way`}
+          /*
+           * Carefully worded, because the screen genuinely does not know.
+           * Supabase will not say whether an address already has an account —
+           * a signup form that answers that is a tool for finding out who
+           * banks somewhere — so an address that is already registered gets
+           * this same screen and no email at all.
+           *
+           * Saying "we sent you a link" was therefore a lie half the time,
+           * and it left somebody waiting for a message that was never coming.
+           * This says what to do in both cases without revealing which.
+           */
+          hint={
+            'Open it to finish creating your account, then set up your carrier. '
+            + 'If this address already has an account, nothing was sent — sign in instead.'
+          }
+          action={
+            <FormActions>
+              <TextLink href="/forgot-password">Forgot your password?</TextLink>
+              <TextLink href="/login">Sign in</TextLink>
+            </FormActions>
+          }
         />
       </Panel>
     );

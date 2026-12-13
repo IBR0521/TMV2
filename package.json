@@ -28,6 +28,8 @@
     "db:env": "tsx scripts/write-env-local.ts",
     "vapid": "tsx scripts/vapid.ts",
     "worker:migrate": "tsx scripts/worker-migrate.ts",
+    "worker:live": "bash scripts/worker-live.sh run",
+    "worker:live:migrate": "bash scripts/worker-live.sh migrate",
     "check:ui": "node scripts/check-ui.mjs",
     "test:visual": "playwright test tests/visual",
     "apk": "bash scripts/apk.sh",

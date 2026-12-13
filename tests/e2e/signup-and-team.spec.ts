@@ -65,3 +65,35 @@ test('an account with no carrier is sent to set one up', async ({ page }) => {
   await expect(page).toHaveURL(/\/onboarding$/);
   expect(PASSWORD.length).toBeGreaterThan(8);
 });
+
+/**
+ * The redirect loop the first real person hit on the live site.
+ *
+ * Somebody who has just confirmed their account is signed in and has no
+ * carrier. getContext() returns null for them — the same as for a stranger —
+ * and the office sent both to /login. The proxy then saw their session and
+ * forwarded them to /today, which had no context either. Twenty bounces and
+ * the browser gave up.
+ *
+ * They had done nothing wrong. Having no carrier is the normal state of
+ * somebody who has just signed up.
+ */
+test('somebody with an account and no carrier lands on setup, not in a loop', async ({ page }) => {
+  const person = uniqueAccount('loop');
+  await signUp(page, person.email, person.name);
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  // The test above stops here, which is why this was never caught: signing up
+  // lands on setup by itself and nothing asks for an office page. Typing one
+  // in is what a person does after clicking a link in an email.
+  await page.goto('/today');
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  // And the other direction. The proxy sends a signed-in person away from
+  // /login, so wherever it sends them has to be somewhere they can be.
+  await page.goto('/login');
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  await page.goto('/search?q=anything');
+  await expect(page).toHaveURL(/\/onboarding$/);
+});

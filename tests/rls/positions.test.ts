@@ -181,6 +181,18 @@ describe('arriving without anybody saying so', () => {
   });
 
   it('does not record arriving twice when the phone keeps talking', async () => {
+    // The fact from the test above is written and still waiting for the
+    // worker, which is the state this has to survive: a parked truck repeats
+    // its position every ninety seconds, and arrived_at does not reach the
+    // stop row until the queue is drained. CI caught this because its worker
+    // is idle; a laptop with one running hid it.
+    const { data: stop } = await admin
+      .from('load_stops')
+      .select('arrived_at')
+      .eq('id', stopId)
+      .single();
+    expect(stop?.arrived_at, 'the stop row has not caught up yet').toBeNull();
+
     await record(asDriver(ctx), approach([north(52), north(47), north(50)]));
 
     const arrivals = (await factsOnTheStop()).filter((fact) => fact.kind === 'arrived');

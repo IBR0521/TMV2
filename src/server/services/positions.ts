@@ -120,6 +120,36 @@ async function noticeArrivals(ctx: DriverCtx): Promise<string[]> {
   );
   if (places.size === 0) return [];
 
+  /*
+   * A fact that is written but not yet applied already counts.
+   *
+   * arrived_at lands on the stop only when the worker applies the fact, and
+   * the phone goes on talking in the meantime — every ninety seconds now that
+   * a parked truck repeats its last position, which is the whole reason the
+   * geofence sees a dwell at all. Reading only the stop row meant a truck
+   * standing at a dock wrote a fresh arrival every time it spoke until the
+   * queue caught up. Nobody would have seen a wrong time, because applying
+   * them is idempotent, but the driver's history would have filled with the
+   * same arrival over and over, and the queue with work to undo it.
+   *
+   * CI found this and a laptop did not: locally the worker is usually already
+   * draining the queue between one call and the next.
+   */
+  const { data: pending, error: pendingError } = await ctx.db
+    .from('driver_facts')
+    .select('stop_id, kind')
+    .eq('company_id', ctx.companyId)
+    .eq('driver_id', ctx.driverId)
+    .in('kind', ['arrived', 'departed'])
+    .in(
+      'stop_id',
+      open.map((stop) => stop.id),
+    );
+
+  if (pendingError) fail(pendingError, 'The stops could not be read.');
+
+  const told = new Set((pending ?? []).map((fact) => `${fact.stop_id}:${fact.kind}`));
+
   const since = new Date(Date.now() - WINDOW_HOURS * 3_600_000).toISOString();
 
   const { data: track, error: trackError } = await ctx.db
@@ -150,7 +180,9 @@ async function noticeArrivals(ctx: DriverCtx): Promise<string[]> {
 
     const visit = visitFrom(seen, place);
 
-    if (stop.arrived_at === null && visit.arrivedAt !== null) {
+    const arrivalKnown = stop.arrived_at !== null || told.has(`${stop.id}:arrived`);
+
+    if (!arrivalKnown && visit.arrivedAt !== null) {
       facts.push({
         id: randomUUID(),
         kind: 'arrived' as const,
@@ -163,9 +195,9 @@ async function noticeArrivals(ctx: DriverCtx): Promise<string[]> {
 
     // Leaving is only recorded once arriving is on the row, or an out-of-order
     // batch could close a stop that was never opened.
-    const arrived = stop.arrived_at !== null || visit.arrivedAt !== null;
+    const arrived = arrivalKnown || visit.arrivedAt !== null;
 
-    if (arrived && visit.departedAt !== null) {
+    if (arrived && visit.departedAt !== null && !told.has(`${stop.id}:departed`)) {
       facts.push({
         id: randomUUID(),
         kind: 'departed' as const,

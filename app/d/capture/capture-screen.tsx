@@ -17,6 +17,7 @@ import { PHOTO_KINDS, photoKindLabel, type PhotoKind } from '@/domain/photo';
 import { photoFrom } from '@/driver/camera';
 import { useDriver } from '@/driver/use-driver';
 import { useHydrated } from '@/client/use-hydrated';
+import { accepts, PHOTO_TYPES } from '@/domain/uploads';
 
 /**
  * D3, Capture: photograph the paperwork and send it.
@@ -164,7 +165,7 @@ export function CaptureScreen({
           >
             <Input
               type="file"
-              accept="image/*"
+              accept={accepts(PHOTO_TYPES)}
               capture="environment"
               // The control says what it does now, not what it did when the
               // screen was empty: a label that goes stale is one a screen

@@ -27,7 +27,18 @@ export type DriverDraft = {
   homeLocation: string | null;
 };
 
-export function DriverForm({ driver }: { driver?: DriverDraft }) {
+export function DriverForm({
+  driver,
+  andAnother,
+}: {
+  driver?: DriverDraft;
+  /**
+   * Setup adds several in a row, so there it clears the fields and stays put
+   * instead of opening the driver that was just made. Everywhere else a new
+   * driver opens, because the next thing you do is their paperwork.
+   */
+  andAnother?: () => void;
+}) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
@@ -53,10 +64,17 @@ export function DriverForm({ driver }: { driver?: DriverDraft }) {
         return;
       }
 
-      if (driver === undefined) {
-        router.push(`/fleet/drivers/${result.data.driverId}`);
-      } else {
+      if (driver !== undefined) {
         router.refresh();
+      } else if (andAnother !== undefined) {
+        setName('');
+        setPhone('');
+        setType('company');
+        setStatus('active');
+        setHomeLocation('');
+        andAnother();
+      } else {
+        router.push(`/fleet/drivers/${result.data.driverId}`);
       }
     });
   }
@@ -130,8 +148,16 @@ export function DriverForm({ driver }: { driver?: DriverDraft }) {
       </FormGrid>
 
       <FormActions>
-        <Button href="/fleet">Cancel</Button>
-        <Button variant="primary" disabled={pending || !ready} onClick={save}>
+      {/* In setup there is nothing to cancel back to — Cancel here would
+          walk somebody out of the wizard into Fleet — and the one primary
+          button on that screen is the step forward, not this (CLAUDE.md
+          rule 7). */}
+        {andAnother === undefined ? <Button href="/fleet">Cancel</Button> : null}
+        <Button
+          variant={andAnother === undefined ? 'primary' : undefined}
+          disabled={pending || !ready}
+          onClick={save}
+        >
           {pending ? 'Saving' : driver === undefined ? 'Add driver' : 'Save'}
         </Button>
       </FormActions>

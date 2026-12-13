@@ -1973,3 +1973,32 @@ To run the checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:rls`,
 Then the review list in `docs/owner-setup.md`. The owner gave the go-ahead for
 phase 2 on 26 November 2026, conditional on this pull request being merged.
 **The plan is shown and approved before any phase 2 code is written.**
+
+## 13 December 2026 — the half of setup that was never built
+
+Found by the owner on the live site, the evening it went up: step three
+of signup said "Import your trucks and your drivers", and the only thing
+on it was a spreadsheet importer. The spec for that step reads "Upload a
+spreadsheet of trucks and drivers, **or type a few rows**". A carrier
+with five trucks does not keep a spreadsheet of them, so the first
+screen after naming their company had nothing on it they could use.
+
+Both halves now. The forms are the ones Fleet uses, not copies — one
+rule about what a unit number may be, wherever you are standing. Two
+things about them were wrong in a wizard, and both are fixed behind the
+same flag: Cancel went to Fleet, which walks somebody out of setup they
+have not finished, and a second primary button broke rule 7. In setup
+the forms clear and stay, because somebody adding a fleet has five more
+to add.
+
+Also this day: the redirect loop a confirmed account with no carrier hit
+(getContext() returns null for a stranger and for somebody mid-signup,
+and the office sent both to /login, where the proxy sent them back); a
+signup screen that claimed to have sent an email to an address that
+already had an account; a parked truck re-announcing its arrival every
+ninety seconds because arrived_at only lands when the worker catches up;
+and four upload screens that each guessed a different list of file
+types, one of them excluding the format an iPhone writes.
+
+Next: Paddle is the last unbuilt thing in the plan. The worker still
+runs on the owner's laptop.

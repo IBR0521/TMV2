@@ -24,7 +24,7 @@ test('an owner walks every step of the wizard and lands on Today', async ({
 
   // Step 2: the fleet.
   await expect(page).toHaveURL(/\/onboarding\/fleet$/);
-  await expect(page.getByText('Import a spreadsheet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Import a spreadsheet' })).toBeVisible();
   await page.getByRole('link', { name: 'Next: customers' }).click();
 
   // Step 3: the customers.
@@ -68,4 +68,77 @@ test('a carrier that skipped every step is told what is left, and can finish it 
 test('setup is not somewhere a signed-out visitor can wander into', async ({ page }) => {
   await page.goto('/onboarding/fleet');
   await expect(page).toHaveURL(/\/login\?next=%2Fonboarding%2Ffleet$/);
+});
+
+/**
+ * The half of step three that was never built.
+ *
+ * The spec reads "Upload a spreadsheet of trucks and drivers, or type a few
+ * rows", and only the spreadsheet existed. A carrier with five trucks does
+ * not keep a spreadsheet of them, so the first screen after naming their
+ * company had nothing on it they could use.
+ *
+ * Found by the owner, on the live site, on the evening it went up.
+ */
+test('an owner types in a driver and a truck during setup', async ({ page }) => {
+  const owner = uniqueAccount('byhand');
+  await signUp(page, owner.email, owner.name);
+
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByLabel('Carrier name').fill(`By Hand Freight ${owner.tag}`);
+  await page.getByRole('button', { name: 'Next: your fleet' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/fleet$/);
+
+  const sofar = page.getByRole('region', { name: 'Your fleet so far' });
+  await expect(sofar).toContainText('Nothing added yet');
+
+  // A driver.
+  await page.getByLabel('Driver name').fill('Luis Ortega');
+  await page.getByLabel('Phone').fill('(214) 555-0142');
+  await page.getByRole('button', { name: 'Add driver' }).click();
+  await expect(sofar).toContainText('Luis Ortega');
+
+  // The form clears and stays put, because somebody setting up has more to
+  // add. Going to the driver's own page, which is right everywhere else,
+  // would throw them out of the wizard after the first one.
+  await expect(page).toHaveURL(/\/onboarding\/fleet$/);
+  await expect(page.getByLabel('Driver name')).toHaveValue('');
+
+  // A second one, to prove the first was not a one-off.
+  await page.getByLabel('Driver name').fill('Dana Whitfield');
+  await page.getByRole('button', { name: 'Add driver' }).click();
+  await expect(sofar).toContainText('Dana Whitfield');
+
+  // And a truck, which can be owned by a driver added a moment ago.
+  await page.getByLabel('Unit number').fill('104');
+  await page.getByRole('button', { name: 'Add truck' }).click();
+  await expect(sofar).toContainText('104');
+
+  // The spreadsheet half is still there for somebody who has one.
+  await expect(page.getByRole('region', { name: 'Import a spreadsheet' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Next: customers' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/customers$/);
+});
+
+/**
+ * The forms are borrowed from Fleet, and two things about them are wrong when
+ * they are standing in a wizard rather than on their own page.
+ */
+test('the borrowed forms do not walk an owner out of setup', async ({ page }) => {
+  const owner = uniqueAccount('noexit');
+  await signUp(page, owner.email, owner.name);
+  await page.getByLabel('Carrier name').fill(`No Exit Freight ${owner.tag}`);
+  await page.getByRole('button', { name: 'Next: your fleet' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/fleet$/);
+
+  // Cancel on the Fleet screens goes back to Fleet. Here there is nothing to
+  // go back to, and following it would drop somebody out of setup into an app
+  // they have not finished setting up.
+  await expect(page.getByRole('link', { name: 'Cancel' })).toHaveCount(0);
+
+  // One primary button, and it is the step forward (CLAUDE.md rule 7). The
+  // two add buttons are real actions but they are not what this screen is
+  // for; somebody with no trucks to type in should still see the way on.
+  await expect(page.getByRole('link', { name: 'Next: customers' })).toBeVisible();
 });

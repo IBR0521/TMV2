@@ -38,7 +38,8 @@ describe('what a carrier may upload', () => {
 
   it('agrees with the bucket about how big a file may be', () => {
     const sql = readFileSync(MIGRATION, 'utf8');
-    const bytes = Number(/^\s*(\d[\d_]*),\s*$/m.exec(sql)?.[1].replaceAll('_', '') ?? 0);
+    const digits = /^\s*(\d[\d_]*),\s*$/m.exec(sql)?.[1];
+    const bytes = Number((digits ?? '0').replaceAll('_', ''));
     expect(bytes).toBe(MOST_BYTES);
   });
 

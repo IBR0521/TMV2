@@ -36,7 +36,7 @@ export type TrailerDraft = {
   status: UnitStatus;
 };
 
-type DriverOption = { id: string; name: string };
+export type DriverOption = { id: string; name: string };
 
 function statusOptions() {
   return UNIT_STATUSES.map((value) => (
@@ -49,9 +49,12 @@ function statusOptions() {
 export function TruckForm({
   truck,
   drivers,
+  andAnother,
 }: {
   truck?: TruckDraft;
   drivers: DriverOption[];
+  /** See DriverForm: setup adds several in a row and stays where it is. */
+  andAnother?: () => void;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -91,7 +94,15 @@ export function TruckForm({
         return;
       }
 
-      if (truck === undefined) {
+      if (truck === undefined && andAnother !== undefined) {
+        setUnitNumber('');
+        setVin('');
+        setPlate('');
+        setStatus('active');
+        setOdometerMiles('');
+        setOwnerDriverId('');
+        andAnother();
+      } else if (truck === undefined) {
         router.push(`/fleet/units/${result.data.truckId}`);
       } else {
         router.refresh();
@@ -172,8 +183,16 @@ export function TruckForm({
       </FormGrid>
 
       <FormActions>
-        <Button href="/fleet/units">Cancel</Button>
-        <Button variant="primary" disabled={pending || !ready} onClick={save}>
+        {/* In setup there is nothing to cancel back to — Cancel here would
+            walk somebody out of the wizard into Fleet — and the one primary
+            button on that screen is the step forward, not this (CLAUDE.md
+            rule 7). */}
+        {andAnother === undefined ? <Button href="/fleet/units">Cancel</Button> : null}
+        <Button
+          variant={andAnother === undefined ? 'primary' : undefined}
+          disabled={pending || !ready}
+          onClick={save}
+        >
           {pending ? 'Saving' : truck === undefined ? 'Add truck' : 'Save'}
         </Button>
       </FormActions>

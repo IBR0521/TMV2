@@ -34,6 +34,22 @@ const MOVED_METRES = 25;
 /** Hold readings this long before sending, so a drive is one request a minute. */
 const HOLD_MS = 60_000;
 
+/**
+ * How often to say "still here" when the phone has stopped moving.
+ *
+ * The plugin only speaks when the truck has moved, which is the right way to
+ * spend a battery and exactly wrong for this: a truck at a dock does not
+ * move, so the phone goes quiet at the one moment anybody wants to hear from
+ * it. The geofence needs readings spanning several minutes in one place
+ * before it will believe an arrival, and it was never going to get them.
+ *
+ * So a standing truck repeats its last known position on a timer. Nothing is
+ * invented — if it had moved 25 metres the plugin would have said so — and
+ * the reading carries the time it was repeated, because "still here now" is
+ * the fact being recorded.
+ */
+const STILL_HERE_MS = 90_000;
+
 /** And send anyway at this many, so a fast road does not build a backlog. */
 const HOLD_MOST = 20;
 
@@ -97,10 +113,25 @@ export async function watchWhereIAm(
     }
   }
 
+  /** The last thing the phone actually saw, for repeating while it stands. */
+  let latest: Fix | null = null;
+
   function take(fix: Fix): void {
+    latest = fix;
     held.push(fix);
     void flush(false);
   }
+
+  const stillHere = setInterval(() => {
+    if (stopped || latest === null) return;
+
+    // Only when nothing fresh has come in: a moving truck says where it is
+    // on its own and does not need telling twice.
+    const quiet = Date.now() - Date.parse(latest.at) >= STILL_HERE_MS;
+    if (!quiet) return;
+
+    take({ ...latest, at: new Date().toISOString() });
+  }, STILL_HERE_MS);
 
   if (native()) {
     const id = await BackgroundGeolocation.addWatcher(
@@ -132,6 +163,7 @@ export async function watchWhereIAm(
     return {
       stop: () => {
         stopped = true;
+        clearInterval(stillHere);
         // Swallowed on purpose: the only way this fails is the watcher
         // already being gone, and Capacitor logs a rejected plugin call to
         // the console whether anybody cares or not — which in development
@@ -145,6 +177,7 @@ export async function watchWhereIAm(
   // is allowed; the driver app is open at a dock, which is where it matters
   // most.
   if (typeof navigator === 'undefined' || navigator.geolocation === undefined) {
+    clearInterval(stillHere);
     return { stop: () => undefined };
   }
 
@@ -171,6 +204,7 @@ export async function watchWhereIAm(
   return {
     stop: () => {
       stopped = true;
+      clearInterval(stillHere);
       navigator.geolocation.clearWatch(id);
       document.removeEventListener('visibilitychange', onHidden);
     },

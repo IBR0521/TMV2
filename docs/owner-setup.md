@@ -15,6 +15,20 @@ The owner creates accounts and keys; Claude Code only reads them from `.env.loca
 | Resend + domain DNS | Phase 5 | Sends invoices and reminders |
 | Paddle | Phase 8 | Seller verification takes time; start early; use the sandbox until launch |
 
+Two of these have to change plan before the first paying customer, not at some
+point after: **Supabase to Pro**, because the Free plan takes no backups at
+all, and **Vercel to Pro**, because Hobby is non-commercial. Both are in the
+pre-launch list below.
+
+### Before the first paying customer
+
+`docs/owner-checklist.md` is the list: backups, the Supabase auth rate limits
+(the only thing standing in front of sign-in, since the browser talks to
+Supabase Auth directly), the email trap that breaks signup if it is missed, a
+spend limit on every account that can bill, the alerts worth having, and what
+is knowingly left open. Everything on it is a setting in somebody else's
+dashboard, so none of it can be done from the code.
+
 ### Owner's review after each phase
 
 - [ ] Every "Done when" item is true, seen working in the browser.

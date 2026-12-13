@@ -1,5 +1,188 @@
 # Progress
 
+## Phase 8b — The pre-launch pass
+
+**Status: the half that needs no accounts is done and proven on localhost.**
+Phase 8 item 11: "rerun every RLS test, review every SECURITY INVOKER
+function, rate-limit auth and uploads, confirm daily database backups, Sentry
+alerts on, a spend limit on every paid account." The owner said on 10 December
+2026 to start it while the Paddle account waits.
+
+The other half of 8b — Paddle itself — is still waiting on a sandbox account.
+
+### What this pass found
+
+1. **Rule 1 was holding, and now it is held by a test.** Every function in the
+   database was read, with its grants. The three that take a `company_id`
+   (`tm_next_settlement_number`, `tm_record_ai_cost`, `tm_reserve_ai_document`)
+   are service-role only. The SECURITY DEFINER functions a browser can call all
+   derive the carrier from the session, and `tm_create_company_with_owner`
+   refuses when `auth_user_id()` is null. That was true by care; it is now true
+   by `tests/rls/function-grants.test.ts`, which reads `pg_proc` rather than
+   anybody's memory.
+2. **Every trigger function, and the helper that writes the RLS policies, were
+   callable over the API by anyone with a login** — since the day each was
+   written. Postgres grants EXECUTE on a new function to PUBLIC by default.
+   Neither was exploitable: a trigger function refuses to run outside a
+   trigger, and `tm_apply_tenant_rls` is SECURITY INVOKER, so a browser's role
+   cannot create a policy with it. Shut anyway, because "not exploitable today"
+   is a statement about today: the day somebody makes that helper DEFINER to
+   fix something in a hurry, it becomes a way for any account to rewrite tenant
+   isolation. Revoking does not stop a trigger firing — Postgres checks that
+   privilege when the trigger is created, not each time it runs — and the whole
+   RLS suite passing afterwards exercises every one of them.
+3. **The migration that shut those doors claimed to shut the next one too, and
+   was wrong.** It said a function added later would start out shut. There are
+   two layers of default grant on functions in `public`, not one: Postgres's
+   own to PUBLIC, and Supabase's to `anon`, `authenticated` and `service_role`.
+   Only the first had been revoked. The very next function written — the rate
+   limiter — arrived callable by `anon` and `authenticated`, which is precisely
+   what the migration before it had set out to prevent, demonstrated one
+   migration later. Found by reading `pg_proc` after applying it rather than by
+   reading the SQL.
+
+   The first version of `function-grants.test.ts` did not catch it either,
+   because it checked for the *shapes* of a mistake — a `company_id` argument,
+   a trigger function, the policy writer — and a new INVOKER function reachable
+   by `anon` is none of those shapes. It now checks the *set*: every function a
+   browser can reach against a list with a reason per entry, and nothing in
+   `public` reachable by `anon` at all. A migration that opens a door has to
+   come and say which door and why.
+
+4. **Two clicks arriving together billed a broker twice.**
+   `create_invoice_for_load` is the only SECURITY INVOKER function a browser
+   can call that writes money, so it got the closest reading, and this is what
+   the reading found. It asks "is this load already on an invoice?" and
+   refuses if it is — which works sequentially, and has been tested since
+   phase 5. Two calls arriving together each answer that question from a
+   snapshot taken before the other committed, so both find nothing and both
+   carry on. The update to `number_sequences` does make them queue, but by
+   then each has already decided it is the first.
+
+   The result was two invoices for one load, each with the same charges. Both
+   drafts, so nothing was wrong with the money itself — but a carrier who
+   sends both has billed a broker twice, and hearing about that from the
+   broker is not how any of this is meant to go. A double-click was all it
+   took. Fixed by locking the load row for the length of the decision
+   (`for no key update`), so the second caller waits at the first statement
+   instead of the fourth and then finds the invoice the first one made. The
+   test that proves it fails without the line is in
+   `tests/rls/billing.test.ts`.
+
+### What is there
+
+1. **A rate limiter, counted in Postgres** — `rate_limit_rules` and
+   `rate_limits`, with one function, `tm_rate_take(bucket)`. Not in Node
+   memory, because Vercel runs many instances and recycles them, so each would
+   hand out the whole allowance and then forget it. Not in Redis, which rule 5
+   forbids.
+
+   It is safe to hand to a browser because of what it does not take. No subject
+   argument: the subject is `auth_user_id()`, so a session can only spend its
+   own budget — had the subject been an argument, any account could have locked
+   any other out, a rate limiter turned into a denial of service. No allowance
+   argument either: the numbers come from a table no session can read. The
+   counter table has RLS on and no policy at all, so the person being counted
+   cannot clear their own count, and `tests/rls/rate-limits.test.ts` proves
+   each of those by trying.
+
+2. **Applied where the money actually leaves**: uploads (the path, and the row
+   that makes the file real), outbound mail, invitations, imports, creating a
+   carrier, accepting an invitation, and the driver sync endpoint. Declared
+   next to each action as one option, the way `readsOnly` is, with the list of
+   which action spends which allowance pinned in
+   `tests/actions/wrapped.test.ts` — so adding a way to spend money without a
+   ceiling fails a test rather than a bill.
+
+   The allowances are sized from real work, with the reasoning stored in the
+   row beside each number: 300 upload calls in five minutes is a whole
+   fifty-truck fleet's paperwork, past what hands can do and well short of
+   what a loop can; 60 emails an hour is a week of invoices for fifty trucks,
+   sent twice.
+
+3. **It fails open.** If it cannot count — database unreachable, or a bucket
+   with no rule — the request goes through and Sentry is told, under a
+   `limiter` tag. A limiter that shuts the product when it cannot count has
+   turned one carrier's bad afternoon into everybody's, and what it guards
+   against is survivable for the minutes it is broken. That makes the Sentry
+   alert part of the control, which is why it is in the checklist below.
+
+4. **`docs/owner-checklist.md`** — the pre-launch list, which is entirely
+   settings in other people's dashboards: backups first (Supabase's Free plan
+   takes none at all, so the first real customer must not be on it), the auth
+   rate limits, the email trap, a spend limit on every account that can bill,
+   the alerts worth having, and what is knowingly left open.
+
+### Two things sign-in does not get, and why
+
+Sign-in and sign-up never reach TruckMates' own code: the browser talks to
+Supabase Auth directly. So no limiter written here can bind them, and a check
+that can be skipped by not calling it is not a check.
+
+1. **Per-IP limits are Supabase's**, set in `[auth.rate_limit]` locally and in
+   the dashboard in production. The local number for sign-ins is raised to 300
+   on purpose — one full run of the suite signs in about thirty times in a few
+   minutes — and production keeps the default of 30 per five minutes.
+2. **There is no lockout on a single account after repeated wrong passwords.**
+   That wants Supabase's Password Verification Attempt auth hook, which runs a
+   Postgres function on every attempt and which Supabase sells on Teams and
+   above only. Not worth the plan on its own today. What is in place instead: a
+   10-character minimum to be set at launch, leaked-password protection where
+   it is offered, and a sign-in page that does not reveal whether an email
+   exists. It is written down in the checklist rather than left to be noticed.
+
+A third was considered and left alone: the Before User Created hook, which is
+available on Pro and could cap signups in Postgres. A junk auth user costs
+nothing — no carrier, no storage, no AI, until somebody onboards — and the
+confirmation emails it would send are already capped by the email limit. A
+global signup cap would be a real risk of refusing real customers on a good
+day, to prevent something that is already bounded. Not built.
+
+### What has actually been proven on localhost
+
+- Every migration applies from an empty database, and the seed runs: the demo
+  carrier is back with its 72 loads.
+- 575 RLS tests, 643 domain and action tests, 21 end-to-end tests, the four
+  visual baselines, typecheck, lint and the UI guard all pass. The end-to-end
+  run matters more than usual here: it drives every limited path — the import,
+  the rate con upload, signing up, inviting, accepting, and a driver's phone
+  syncing — through the real limiter, and nothing legitimate trips it.
+- The limiter counts, refuses, counts the refusals, keeps each bucket and each
+  person apart, cannot be read, cleared or raised by the person it counts, and
+  gives an anonymous caller nothing. A driver — who belongs to no company the
+  auth helpers can see — is counted correctly.
+- `takeToken` reads what the database actually returns, tested against the real
+  database rather than a mock, because a mock would have agreed with whatever
+  was written.
+- Nothing in `public` is callable before sign-in.
+
+### What 8b does not do yet
+
+1. **Paddle.** The whole billing half of the phase: checkout, the webhook,
+   `subscriptions` as the one source of plan and quota. It needs a sandbox
+   account, which is the owner's to create.
+2. **A byte budget per carrier.** Uploaded bytes go straight from the browser
+   to Storage, so the only things in that path are the bucket's 25 MB file
+   limit, its allowed types, and the policy keeping a session inside its own
+   carrier's folder. A real quota wants a figure in the storage policy itself
+   or a nightly job totalling each carrier's folder against their plan. Open
+   question, not code.
+3. **Anything about the accounts themselves.** Every item in
+   `docs/owner-checklist.md` is still unticked, because the accounts do not
+   exist yet. That is the agreed order: build it all on localhost first.
+
+### Waiting on the owner
+
+1. **A Paddle sandbox account**, for the rest of 8b.
+2. **The legal entity** — the four placeholders in `app/(site)/legal.ts`. The
+   terms and the privacy notice show a Draft notice until all four are filled
+   in, and both need a lawyer before launch.
+3. **A Hetzner server**, for 7b and Valhalla.
+4. **Still open from earlier phases**: the unused `fmcsa_carriers` table, the
+   basemap choice, dispatch showing appointment times in the server's zone
+   rather than the dock's, "Navigate" opening Apple Maps, the PageHeader wrap
+   at laptop width, and main-branch protection on GitHub.
+
 ## Phase 8a — Launch, minus the money
 
 **Status: built and proven on localhost.** Maintenance, reports, the

@@ -157,6 +157,62 @@ describe('drafting an invoice from a load', () => {
     await expect(invoiceLoad(ctx, load!.id)).rejects.toThrow(/already on an invoice/);
   });
 
+  /**
+   * The same two clicks, arriving together.
+   *
+   * Found while reviewing every SECURITY INVOKER function for phase 8 item
+   * 11. The sequential case above has always been covered; this one was not,
+   * and it is the one that actually happens — a double-click sends two server
+   * actions, and "is this load already invoiced?" is answered by each of them
+   * from a snapshot taken before the other had committed. The guard reads as
+   * though it settles the question, and on its own it does not.
+   */
+  it('refuses the second of two clicks that arrive together', async () => {
+    const { data: load } = await admin
+      .from('loads')
+      .insert({
+        company_id: carrier.companyId,
+        load_number: `RACE-${Math.random().toString(36).slice(2, 8)}`,
+        status: 'delivered',
+        customer_id: customerId,
+        driver_id: carrier.fleet.driverId,
+        truck_id: truckId,
+      })
+      .select('id')
+      .single();
+
+    await admin.from('load_charges').insert({
+      company_id: carrier.companyId,
+      load_id: load!.id,
+      kind: 'linehaul',
+      amount_cents: 140_000,
+      bill_customer: true,
+    });
+
+    const both = await Promise.allSettled([
+      invoiceLoad(ctx, load!.id),
+      invoiceLoad(ctx, load!.id),
+    ]);
+
+    const made = both.filter((outcome) => outcome.status === 'fulfilled');
+    const refused = both.filter((outcome) => outcome.status === 'rejected');
+
+    expect(made).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+
+    // And what matters more than which call won: one invoice, not two. A
+    // carrier who sends both has billed a broker twice for one load.
+    const { data: lines } = await admin
+      .from('invoice_lines')
+      .select('invoice_id, invoices!inner(status)')
+      .eq('load_id', load!.id);
+
+    const live = (lines ?? []).filter(
+      (line) => (line.invoices as unknown as { status: string }).status !== 'void',
+    );
+    expect(new Set(live.map((line) => line.invoice_id)).size).toBe(1);
+  });
+
   it('refuses a load that has not been delivered', async () => {
     const { data: load } = await admin
       .from('loads')

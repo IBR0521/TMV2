@@ -1,5 +1,392 @@
 # Progress
 
+## The driver app, as a real Android app
+
+**Status: it builds, and installs from a file.** Started 13 December 2026,
+after the owner asked why the driver app cannot track a truck the way Life360
+tracks a phone.
+
+### Why this exists
+
+Because the honest answer to that question is that it cannot, and never will
+as a web page. A page may read its position only while it is visible — the
+specification says a hidden page waits until it is shown again, the service
+worker (the one part that keeps running) has no access to geolocation at all,
+and the W3C request to change that has been open for years with nothing
+shipped. A driver's phone spends the day face-down in a cradle. So the web
+version cannot know where a truck is, cannot notice it arriving at a dock, and
+cannot save anybody from typing that in.
+
+That is a limit of what a web page is allowed to do, not a thing to engineer
+around.
+
+### What was built
+
+Capacitor, not a rewrite. The same screens, the same offline store, the same
+outbox and sync, loaded into a native shell that can keep a location service
+running with the screen off. A driver who never installs it keeps the web
+version exactly as it is — one codebase, two ways of delivering it.
+
+- `capacitor.config.ts` is the whole configuration; `scripts/apk.sh` is the
+  whole build. `pnpm apk` makes the file; `pnpm apk:install` puts it on a
+  plugged-in phone.
+- `server.url` rather than bundled files, because the driver app is served by
+  Next.js and that is where its session lives. The service worker installs
+  inside the shell, so what worked offline before works offline here.
+- The address is baked in at build time from `CAP_SERVER_URL`, so a build made
+  for a laptop cannot be mistaken for one made for production. The default
+  reaches the laptop through `adb reverse`, and localhost counts as a secure
+  origin, so the service worker behaves exactly as it will in production.
+- `android/` is committed. It is generated, but it is where Android settings
+  live and regenerating them from memory is how they get lost.
+
+### Arriving without anybody saying so
+
+The point of the native app, finished. A phone that reports where it is, and
+a stop that closes itself when the truck stands at the dock.
+
+- **`api/driver/position`**, its own endpoint rather than part of the outbox
+  sync. The two have nothing in common but the phone: the outbox is a handful
+  of taps that must all arrive and must not arrive twice, this is a drip of
+  readings where losing one costs nothing. Sharing a request would mean a
+  failed position holding up a POD.
+- **`src/driver/position.ts`** collects them. In the installed Android app
+  from Android's own location service, which keeps going with the screen off;
+  in a browser from the page, which may only read a position while it is
+  visible. The browser half is partial and says so — still worth having,
+  because a driver at a dock has the app open to photograph paperwork.
+- **The geofence closes the stop**, and the fact it writes is the one a thumb
+  writes. Same row in driver_facts, same event, so detention, in transit and
+  the board work afterwards without knowing which it was. The only difference
+  is a note on the row saying what noticed it, for whoever later asks why the
+  time is what it is.
+- **Dispatch says when**, not just where: "Marcus Hill · seen 14 minutes ago".
+  A position with no age on it is not an answer to "where is it".
+
+### What stops it being wrong
+
+Two numbers, and they are the whole design. Two radii rather than one, because
+a truck parked at the edge of a yard sits on any single boundary and GPS
+jitter alone would have it arriving and leaving every few minutes. And a
+dwell, because passing a Costco at sixty puts you inside 250 metres for about
+twenty seconds — that gap is the difference between "went there" and "drove
+past", and a single distance check cannot see it.
+
+Eighteen tests on the maths with no database, including a track sent out of
+order by a phone that had no signal. Ten against the real thing: a real track,
+a real session, through RLS, closing a real stop.
+
+### What it does not do
+
+1. **Decide anything about money.** Detention is still a suggestion, as it
+   was. This only records when the wheels stopped.
+2. **Work with the app shut, in a browser.** No web page may; that is what the
+   Android app is for, and why an iPhone driver is still tapping until there
+   is an App Store build or an ELD feeding the same table.
+3. **Come from the truck.** `driver_positions.source` is `'app'` today and
+   `'eld'` from 9b. The office never has to care which spoke, which is the
+   reason the column exists before the second source does.
+
+### Two things worth knowing next time
+
+1. **Capacitor 9 will not compile below SDK 37**, and that platform is
+   published as `android-37.2` on the beta channel rather than as a bare 37 on
+   stable. The first build failed on exactly this. `android/variables.gradle`
+   now says so where somebody will read it.
+2. **The location plugin asks for a foreground service with a visible
+   notification**, not the background-location permission. That is the pattern
+   Google prefers, and it skips the written justification and review video
+   that the other one needs at publishing time. One hurdle removed before
+   meeting it.
+
+### What it does not do yet
+
+1. **Report its position.** This is the shell only. The location work is the
+   next piece and the reason for all of it.
+2. **Push notifications.** An Android app cannot use web push; the alternative
+   is Firebase Cloud Messaging, which CLAUDE.md rule 5 bans by name. FCM is
+   free and is the only route on Android, so the ban may have been written
+   against a bigger thing than this — but it is explicit, so it is the owner's
+   call and the app ships without notifications until it is made.
+3. **iPhone.** Installing from a file is not realistic on iOS. It needs a Mac
+   with Xcode and re-signing every seven days, or a paid Apple account and
+   TestFlight. iPhone drivers stay on the web version, with the limits above.
+4. **An icon of its own.** It wears Capacitor's default.
+
+### Two decisions this reverses
+
+`docs/spec/spec.md` says the driver app is a PWA, and that app store listings
+happen "only if customers ask". The owner reversed both on 13 December 2026.
+The PWA is still there and still the default way in; the native app is the
+second route, for the carriers who want their trucks tracked.
+
+## Clocks that name their zone
+
+**Status: done and seen in the browser.** The oldest open question in
+`docs/progress.md` — "dispatch shows appointment times in the server's zone
+rather than the dock's" — closed on 13 December 2026, and it turned out to be
+four places rather than one.
+
+### What was wrong
+
+`new Intl.DateTimeFormat('en-US', { hour: '2-digit' })` does not fail, does
+not warn, and renders in whatever zone the machine is set to. On a laptop in
+the carrier's own state it looks right; on Vercel it is UTC. Four screens did
+it: the dispatch board's pickup time, the Pickup column in the loads list, and
+the two event times on a load's page. On dispatch it was worse than a wrong
+number, because the day columns beside it were already being worked out in the
+carrier's zone — so the time and the column it sat in disagreed, on the one
+screen where somebody decides whether a truck can make an appointment.
+
+`src/domain/time.ts` had existed since phase 3 for exactly this, and the load
+page's stops already used it. The four that did not were the ones nobody had
+had to think about.
+
+### What is there
+
+1. **`apptWords(instant, dockZone, officeZone)`** — the appointment in the
+   clock on the wall of the dock, and whose clock it is whenever that is not
+   the office's: "Tue 08:00" at home, "Tue 08:00 MDT" when the dock is in
+   Denver and the office is in Memphis.
+
+   The marker is decided by rendering both clocks and comparing what they
+   read, not by comparing the names of the zones. Two names for one zone
+   (`America/New_York`, `US/Eastern`) read the same and get no marker; two
+   zones that agree today because one has not yet changed for daylight saving
+   also read the same, and a marker then would be noise. The question is
+   "would this mislead them", and the honest way to answer it is to render
+   both and look.
+
+   A zone the database should never have held falls back to the office's
+   rather than throwing, because one bad string in one facility row should not
+   take the dispatch board down.
+
+2. **Events read in the carrier's own clock.** A check call and a timeline
+   entry are things that happened, not appointments, so they are the office's
+   business and read in the office's zone.
+
+3. **A test that catches the fifth one.**
+   `tests/actions/clocks-name-their-zone.test.ts` scans `app/` and `src/` for
+   every `Intl.DateTimeFormat` and fails on any that does not name a zone.
+   There are no exceptions: a formatter that only renders a date still names
+   one, usually `'UTC'`, because "which day is 2026-12-14T00:00:00Z" is also a
+   question with a wrong answer. Four occurrences of one mistake is not four
+   mistakes, it is one easy mistake — so the guard is the fix, and the four
+   edits are the cleanup.
+
+### Two things the demo carrier was getting wrong
+
+Found while trying to see the change work, and both of them the same bug one
+layer down. The demo could not show a dock in another zone because it did not
+believe it had any.
+
+1. **Every facility was on Central time**, including Atlanta and Denver,
+   because the seed never set a zone and the column defaults to
+   `America/Chicago`. Nine of the ten being genuinely Central is what made it
+   look right.
+2. **Every appointment was 08:00 UTC**, which is 03:00 in Memphis — so the
+   demo showed a fleet collecting freight in the middle of the night. The seed
+   had the same bug the app had, and now uses `instantFromWallClock` the way a
+   dispatcher's form does.
+
+The demo carrier now runs across three zones, which is the ordinary day of a
+US carrier and the thing the owner asked to be able to see.
+
+### What has actually been proven on localhost
+
+- The loads list shows `Oct 5, 08:00 MDT` for a Denver pickup and
+  `Oct 3, 08:00` for a Houston one — the same 08:00 at each dock, marked only
+  where the office's clock would disagree.
+- A check call recorded at 21:30 UTC reads `Oct 5, 16:30` to a Memphis office.
+- Every `Intl.DateTimeFormat` in `app/` and `src/` names a zone: zero
+  exceptions, enforced by a test.
+- 652 domain and action tests, 575 RLS tests, the end-to-end suite and the
+  four visual baselines all pass.
+
+## Phase 8b — The pre-launch pass
+
+**Status: the half that needs no accounts is done and proven on localhost.**
+Phase 8 item 11: "rerun every RLS test, review every SECURITY INVOKER
+function, rate-limit auth and uploads, confirm daily database backups, Sentry
+alerts on, a spend limit on every paid account." The owner said on 10 December
+2026 to start it while the Paddle account waits.
+
+The other half of 8b — Paddle itself — is still waiting on a sandbox account.
+
+### What this pass found
+
+1. **Rule 1 was holding, and now it is held by a test.** Every function in the
+   database was read, with its grants. The three that take a `company_id`
+   (`tm_next_settlement_number`, `tm_record_ai_cost`, `tm_reserve_ai_document`)
+   are service-role only. The SECURITY DEFINER functions a browser can call all
+   derive the carrier from the session, and `tm_create_company_with_owner`
+   refuses when `auth_user_id()` is null. That was true by care; it is now true
+   by `tests/rls/function-grants.test.ts`, which reads `pg_proc` rather than
+   anybody's memory.
+2. **Every trigger function, and the helper that writes the RLS policies, were
+   callable over the API by anyone with a login** — since the day each was
+   written. Postgres grants EXECUTE on a new function to PUBLIC by default.
+   Neither was exploitable: a trigger function refuses to run outside a
+   trigger, and `tm_apply_tenant_rls` is SECURITY INVOKER, so a browser's role
+   cannot create a policy with it. Shut anyway, because "not exploitable today"
+   is a statement about today: the day somebody makes that helper DEFINER to
+   fix something in a hurry, it becomes a way for any account to rewrite tenant
+   isolation. Revoking does not stop a trigger firing — Postgres checks that
+   privilege when the trigger is created, not each time it runs — and the whole
+   RLS suite passing afterwards exercises every one of them.
+3. **The migration that shut those doors claimed to shut the next one too, and
+   was wrong.** It said a function added later would start out shut. There are
+   two layers of default grant on functions in `public`, not one: Postgres's
+   own to PUBLIC, and Supabase's to `anon`, `authenticated` and `service_role`.
+   Only the first had been revoked. The very next function written — the rate
+   limiter — arrived callable by `anon` and `authenticated`, which is precisely
+   what the migration before it had set out to prevent, demonstrated one
+   migration later. Found by reading `pg_proc` after applying it rather than by
+   reading the SQL.
+
+   The first version of `function-grants.test.ts` did not catch it either,
+   because it checked for the *shapes* of a mistake — a `company_id` argument,
+   a trigger function, the policy writer — and a new INVOKER function reachable
+   by `anon` is none of those shapes. It now checks the *set*: every function a
+   browser can reach against a list with a reason per entry, and nothing in
+   `public` reachable by `anon` at all. A migration that opens a door has to
+   come and say which door and why.
+
+4. **Two clicks arriving together billed a broker twice.**
+   `create_invoice_for_load` is the only SECURITY INVOKER function a browser
+   can call that writes money, so it got the closest reading, and this is what
+   the reading found. It asks "is this load already on an invoice?" and
+   refuses if it is — which works sequentially, and has been tested since
+   phase 5. Two calls arriving together each answer that question from a
+   snapshot taken before the other committed, so both find nothing and both
+   carry on. The update to `number_sequences` does make them queue, but by
+   then each has already decided it is the first.
+
+   The result was two invoices for one load, each with the same charges. Both
+   drafts, so nothing was wrong with the money itself — but a carrier who
+   sends both has billed a broker twice, and hearing about that from the
+   broker is not how any of this is meant to go. A double-click was all it
+   took. Fixed by locking the load row for the length of the decision
+   (`for no key update`), so the second caller waits at the first statement
+   instead of the fourth and then finds the invoice the first one made. The
+   test that proves it fails without the line is in
+   `tests/rls/billing.test.ts`.
+
+### What is there
+
+1. **A rate limiter, counted in Postgres** — `rate_limit_rules` and
+   `rate_limits`, with one function, `tm_rate_take(bucket)`. Not in Node
+   memory, because Vercel runs many instances and recycles them, so each would
+   hand out the whole allowance and then forget it. Not in Redis, which rule 5
+   forbids.
+
+   It is safe to hand to a browser because of what it does not take. No subject
+   argument: the subject is `auth_user_id()`, so a session can only spend its
+   own budget — had the subject been an argument, any account could have locked
+   any other out, a rate limiter turned into a denial of service. No allowance
+   argument either: the numbers come from a table no session can read. The
+   counter table has RLS on and no policy at all, so the person being counted
+   cannot clear their own count, and `tests/rls/rate-limits.test.ts` proves
+   each of those by trying.
+
+2. **Applied where the money actually leaves**: uploads (the path, and the row
+   that makes the file real), outbound mail, invitations, imports, creating a
+   carrier, accepting an invitation, and the driver sync endpoint. Declared
+   next to each action as one option, the way `readsOnly` is, with the list of
+   which action spends which allowance pinned in
+   `tests/actions/wrapped.test.ts` — so adding a way to spend money without a
+   ceiling fails a test rather than a bill.
+
+   The allowances are sized from real work, with the reasoning stored in the
+   row beside each number: 300 upload calls in five minutes is a whole
+   fifty-truck fleet's paperwork, past what hands can do and well short of
+   what a loop can; 60 emails an hour is a week of invoices for fifty trucks,
+   sent twice.
+
+3. **It fails open.** If it cannot count — database unreachable, or a bucket
+   with no rule — the request goes through and Sentry is told, under a
+   `limiter` tag. A limiter that shuts the product when it cannot count has
+   turned one carrier's bad afternoon into everybody's, and what it guards
+   against is survivable for the minutes it is broken. That makes the Sentry
+   alert part of the control, which is why it is in the checklist below.
+
+4. **`docs/owner-checklist.md`** — the pre-launch list, which is entirely
+   settings in other people's dashboards: backups first (Supabase's Free plan
+   takes none at all, so the first real customer must not be on it), the auth
+   rate limits, the email trap, a spend limit on every account that can bill,
+   the alerts worth having, and what is knowingly left open.
+
+### Two things sign-in does not get, and why
+
+Sign-in and sign-up never reach TruckMates' own code: the browser talks to
+Supabase Auth directly. So no limiter written here can bind them, and a check
+that can be skipped by not calling it is not a check.
+
+1. **Per-IP limits are Supabase's**, set in `[auth.rate_limit]` locally and in
+   the dashboard in production. The local number for sign-ins is raised to 300
+   on purpose — one full run of the suite signs in about thirty times in a few
+   minutes — and production keeps the default of 30 per five minutes.
+2. **There is no lockout on a single account after repeated wrong passwords.**
+   That wants Supabase's Password Verification Attempt auth hook, which runs a
+   Postgres function on every attempt and which Supabase sells on Teams and
+   above only. Not worth the plan on its own today. What is in place instead: a
+   10-character minimum to be set at launch, leaked-password protection where
+   it is offered, and a sign-in page that does not reveal whether an email
+   exists. It is written down in the checklist rather than left to be noticed.
+
+A third was considered and left alone: the Before User Created hook, which is
+available on Pro and could cap signups in Postgres. A junk auth user costs
+nothing — no carrier, no storage, no AI, until somebody onboards — and the
+confirmation emails it would send are already capped by the email limit. A
+global signup cap would be a real risk of refusing real customers on a good
+day, to prevent something that is already bounded. Not built.
+
+### What has actually been proven on localhost
+
+- Every migration applies from an empty database, and the seed runs: the demo
+  carrier is back with its 72 loads.
+- 575 RLS tests, 643 domain and action tests, 21 end-to-end tests, the four
+  visual baselines, typecheck, lint and the UI guard all pass. The end-to-end
+  run matters more than usual here: it drives every limited path — the import,
+  the rate con upload, signing up, inviting, accepting, and a driver's phone
+  syncing — through the real limiter, and nothing legitimate trips it.
+- The limiter counts, refuses, counts the refusals, keeps each bucket and each
+  person apart, cannot be read, cleared or raised by the person it counts, and
+  gives an anonymous caller nothing. A driver — who belongs to no company the
+  auth helpers can see — is counted correctly.
+- `takeToken` reads what the database actually returns, tested against the real
+  database rather than a mock, because a mock would have agreed with whatever
+  was written.
+- Nothing in `public` is callable before sign-in.
+
+### What 8b does not do yet
+
+1. **Paddle.** The whole billing half of the phase: checkout, the webhook,
+   `subscriptions` as the one source of plan and quota. It needs a sandbox
+   account, which is the owner's to create.
+2. **A byte budget per carrier.** Uploaded bytes go straight from the browser
+   to Storage, so the only things in that path are the bucket's 25 MB file
+   limit, its allowed types, and the policy keeping a session inside its own
+   carrier's folder. A real quota wants a figure in the storage policy itself
+   or a nightly job totalling each carrier's folder against their plan. Open
+   question, not code.
+3. **Anything about the accounts themselves.** Every item in
+   `docs/owner-checklist.md` is still unticked, because the accounts do not
+   exist yet. That is the agreed order: build it all on localhost first.
+
+### Waiting on the owner
+
+1. **A Paddle sandbox account**, for the rest of 8b.
+2. **The legal entity** — the four placeholders in `app/(site)/legal.ts`. The
+   terms and the privacy notice show a Draft notice until all four are filled
+   in, and both need a lawyer before launch.
+3. **A Hetzner server**, for 7b and Valhalla.
+4. **Still open from earlier phases**: the unused `fmcsa_carriers` table, the
+   basemap choice, "Navigate" opening Apple Maps, the PageHeader wrap at
+   laptop width, and main-branch protection on GitHub. The appointment times
+   on dispatch are no longer among them — see "Clocks that name their zone" at
+   the top of this file.
+
 ## Phase 8a — Launch, minus the money
 
 **Status: built and proven on localhost.** Maintenance, reports, the

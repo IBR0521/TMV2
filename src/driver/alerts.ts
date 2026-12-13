@@ -35,6 +35,18 @@ function onAnIPhone(): boolean {
 
 export async function alertState(): Promise<AlertState> {
   if (typeof window === 'undefined') return 'unsupported';
+
+  // The installed Android app answers for itself. It has no PushManager —
+  // there is no browser here — so the check below would call it unsupported
+  // when it is the one phone that supports this best.
+  if (native()) {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    const asked = await PushNotifications.checkPermissions();
+
+    if (asked.receive === 'denied') return 'refused';
+    return asked.receive === 'granted' ? 'on' : 'off';
+  }
+
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     // An iPhone that has not been installed yet has no PushManager at all,
     // which is a different thing to tell somebody than "your phone cannot".
@@ -61,7 +73,79 @@ function keyBytes(base64url: string): Uint8Array {
 
 export type TurnedOn = { ok: true } | { ok: false; because: string };
 
+
+/**
+ * Turning alerts on inside the installed Android app.
+ *
+ * A different road to the same place. There is no browser here to hand out
+ * an address, so Android gives a token through Firebase instead, and the row
+ * it writes says kind 'fcm' with no keys — the sender reads the row and knows
+ * which way to post. Nothing above this function cares.
+ *
+ * Firebase is banned by CLAUDE.md rule 5 everywhere but here, agreed on
+ * 13 December 2026: an Android app cannot receive web push, and this is the
+ * only route there is.
+ */
+async function turnOnNativeAlerts(
+  companyId: string,
+  driverId: string,
+): Promise<TurnedOn> {
+  const { PushNotifications } = await import('@capacitor/push-notifications');
+
+  const asked = await PushNotifications.requestPermissions();
+  if (asked.receive !== 'granted') {
+    return { ok: false, because: 'Your phone refused. Turn notifications on in its settings.' };
+  }
+
+  // register() answers through an event rather than a promise, so this waits
+  // for whichever of the two arrives first.
+  const token = await new Promise<string | null>((settle) => {
+    let answered = false;
+    const once = (value: string | null): void => {
+      if (answered) return;
+      answered = true;
+      settle(value);
+    };
+
+    void PushNotifications.addListener('registration', (value) => once(value.value));
+    void PushNotifications.addListener('registrationError', () => once(null));
+    void PushNotifications.register();
+
+    // Firebase not being set up looks exactly like Firebase being slow, until
+    // it does not come back at all.
+    setTimeout(() => once(null), 15_000);
+  });
+
+  if (token === null) {
+    return { ok: false, because: 'This phone could not be registered for alerts.' };
+  }
+
+  const db = browserDb();
+  await db.from('push_subscriptions').delete().eq('endpoint', token);
+
+  const { error } = await db.from('push_subscriptions').insert({
+    company_id: companyId,
+    driver_id: driverId,
+    kind: 'fcm',
+    endpoint: token,
+    p256dh: null,
+    auth: null,
+  });
+
+  if (error) return { ok: false, because: 'That could not be saved. Try again.' };
+
+  return { ok: true };
+}
+
+/** True inside the installed Android app, false in a browser. */
+function native(): boolean {
+  const capacitor = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return capacitor?.isNativePlatform?.() === true;
+}
+
 export async function turnOnAlerts(companyId: string, driverId: string): Promise<TurnedOn> {
+  if (native()) return turnOnNativeAlerts(companyId, driverId);
+
   const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!key) return { ok: false, because: 'Alerts are not set up for this carrier yet.' };
 
@@ -110,6 +194,16 @@ export async function turnOnAlerts(companyId: string, driverId: string): Promise
 }
 
 export async function turnOffAlerts(): Promise<void> {
+  if (native()) {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    // There is no address to delete by here — the token is Firebase's, not
+    // ours — so the rows for this driver's apps go, and the next time they
+    // turn alerts on a fresh token takes their place.
+    await PushNotifications.removeAllListeners();
+    await browserDb().from('push_subscriptions').delete().eq('kind', 'fcm');
+    return;
+  }
+
   const registration = await navigator.serviceWorker.getRegistration('/d');
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return;

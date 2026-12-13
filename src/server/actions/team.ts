@@ -11,11 +11,16 @@ const invited = z.object({
   role: z.enum(['dispatcher', 'accounting', 'driver']),
 });
 
-export const inviteMember = action(invited, ['owner'], async (ctx, input) => {
-  const invitation = await team.invite(ctx, input, new Date());
-  revalidatePath('/settings/team');
-  return invitation;
-});
+export const inviteMember = action(
+  invited,
+  ['owner'],
+  async (ctx, input) => {
+    const invitation = await team.invite(ctx, input, new Date());
+    revalidatePath('/settings/team');
+    return invitation;
+  },
+  { limit: 'invite' },
+);
 
 /**
  * Invite a driver to the app from their own page in Fleet, which is where the
@@ -39,6 +44,7 @@ export const inviteDriverToApp = action(
     revalidatePath('/settings/team');
     return invitation;
   },
+  { limit: 'invite' },
 );
 
 export const revokeInvitation = action(
@@ -58,4 +64,5 @@ export const acceptInvitation = sessionAction(
     revalidatePath('/', 'layout');
     return { companyId };
   },
+  { limit: 'join' },
 );

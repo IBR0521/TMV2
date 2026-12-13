@@ -32,6 +32,10 @@ const config = [
       'supabase/.temp/**',
       'playwright-report/**',
       'test-results/**',
+      // The generated Android project: Java, Gradle and Capacitor's own
+      // bridge script. None of it is ours to lint, and its build output
+      // reappears every time the app is compiled.
+      'android/**',
       // Fixtures are deliberately broken; tests/actions lint them on purpose.
       'tests/**/fixtures/**',
     ],

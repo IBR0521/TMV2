@@ -3,6 +3,7 @@ import { Notice, TextLink } from '@/ui';
 import { isOfficeRole } from '@/domain/roles';
 import { trialLabel } from '@/domain/trial';
 import { OfficeShell } from '@/client/office-shell';
+import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
 import { accessFor } from '@/server/services/access';
 import { getCompany } from '@/server/services/companies';
@@ -16,7 +17,7 @@ import { countOpen } from '@/server/services/suggestions';
  */
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
-  if (!ctx) redirect('/login');
+  if (!ctx) redirect(await wherever());
   if (!isOfficeRole(ctx.role)) redirect('/d');
 
   const [company, entitlements, openCount, access] = await Promise.all([

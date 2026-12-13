@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The primary colour token from src/ui/theme.css. See scripts/icons.mjs.
+     Written out because an Android resource cannot read a stylesheet, and
+     spelled without the CSS prefix because two dashes end an XML comment. -->
+<resources>
+    <color name="ic_launcher_background">#1767d2</color>
+</resources>

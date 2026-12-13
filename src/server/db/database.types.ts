@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "address": string | null,"archived_at": string | null,"company_id": string,"created_at": string,"default_payment_terms_days": number,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"invoice_requires": (string)[],"mc_number": string | null,"name": string,"pay_percent_base": string,"settlement_approvers": string,"tax_enabled": boolean,"tax_inclusive": boolean,"tax_name": string,"tax_rate_bp": number,"timezone": string,"updated_at": string,"week_closes_at_hour": number,"week_ends_on": number,"weekly_digest": boolean,"weekly_digest_sent_for": string | null
+                    "address": string | null,"archived_at": string | null,"auto_arrive": boolean,"company_id": string,"created_at": string,"default_payment_terms_days": number,"dot_number": string | null,"driver_pay_cents_per_mile": number,"fuel_cents_per_mile": number,"id": string,"invoice_requires": (string)[],"mc_number": string | null,"name": string,"pay_percent_base": string,"settlement_approvers": string,"tax_enabled": boolean,"tax_inclusive": boolean,"tax_name": string,"tax_rate_bp": number,"timezone": string,"updated_at": string,"week_closes_at_hour": number,"week_ends_on": number,"weekly_digest": boolean,"weekly_digest_sent_for": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name": string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number,"weekly_digest"?: boolean,"weekly_digest_sent_for"?: string | null
+                    "address"?: string | null,"archived_at"?: string | null,"auto_arrive"?: boolean,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name": string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number,"weekly_digest"?: boolean,"weekly_digest_sent_for"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"archived_at"?: string | null,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name"?: string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number,"weekly_digest"?: boolean,"weekly_digest_sent_for"?: string | null
+                    "address"?: string | null,"archived_at"?: string | null,"auto_arrive"?: boolean,"company_id"?: never,"created_at"?: string,"default_payment_terms_days"?: number,"dot_number"?: string | null,"driver_pay_cents_per_mile"?: number,"fuel_cents_per_mile"?: number,"id"?: string,"invoice_requires"?: (string)[],"mc_number"?: string | null,"name"?: string,"pay_percent_base"?: string,"settlement_approvers"?: string,"tax_enabled"?: boolean,"tax_inclusive"?: boolean,"tax_name"?: string,"tax_rate_bp"?: number,"timezone"?: string,"updated_at"?: string,"week_closes_at_hour"?: number,"week_ends_on"?: number,"weekly_digest"?: boolean,"weekly_digest_sent_for"?: string | null
                   }
                   Relationships: [
                     
@@ -356,6 +356,38 @@ isOneToOne: false
       columns: ["company_id","stop_id"]
 isOneToOne: false
       referencedRelation: "load_stops"
+      referencedColumns: ["company_id","id"]
+    }
+                  ]
+                },"driver_positions": {
+                  Row: {
+                    "accuracy_m": number | null,"at": string,"company_id": string,"created_at": string,"driver_id": string,"heading_deg": number | null,"id": string,"lat": number,"lng": number,"load_id": string | null,"source": string,"speed_mps": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_m"?: number | null,"at": string,"company_id": string,"created_at"?: string,"driver_id": string,"heading_deg"?: number | null,"id"?: string,"lat": number,"lng": number,"load_id"?: string | null,"source"?: string,"speed_mps"?: number | null
+                  }
+                  Update: {
+                    "accuracy_m"?: number | null,"at"?: string,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"heading_deg"?: number | null,"id"?: string,"lat"?: number,"lng"?: number,"load_id"?: string | null,"source"?: string,"speed_mps"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_positions_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_positions_driver_fkey"
+      columns: ["company_id","driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["company_id","id"]
+    },{
+      foreignKeyName: "driver_positions_load_fkey"
+      columns: ["company_id","load_id"]
+isOneToOne: false
+      referencedRelation: "loads"
       referencedColumns: ["company_id","id"]
     }
                   ]
@@ -1101,14 +1133,14 @@ isOneToOne: false
                   ]
                 },"push_subscriptions": {
                   Row: {
-                    "auth": string,"company_id": string,"created_at": string,"driver_id": string,"endpoint": string,"gone_at": string | null,"gone_reason": string | null,"id": string,"last_sent_at": string | null,"p256dh": string
+                    "auth": string | null,"company_id": string,"created_at": string,"driver_id": string,"endpoint": string,"gone_at": string | null,"gone_reason": string | null,"id": string,"kind": string,"last_sent_at": string | null,"p256dh": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"company_id": string,"created_at"?: string,"driver_id": string,"endpoint": string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh": string
+                    "auth"?: string | null,"company_id": string,"created_at"?: string,"driver_id": string,"endpoint": string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"kind"?: string,"last_sent_at"?: string | null,"p256dh"?: string | null
                   }
                   Update: {
-                    "auth"?: string,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"endpoint"?: string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh"?: string
+                    "auth"?: string | null,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"endpoint"?: string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"kind"?: string,"last_sent_at"?: string | null,"p256dh"?: string | null
                   }
                   Relationships: [
                     {
@@ -1124,6 +1156,34 @@ isOneToOne: false
       referencedRelation: "companies"
       referencedColumns: ["id"]
     }
+                  ]
+                },"rate_limit_rules": {
+                  Row: {
+                    "allowance": number,"because": string,"bucket": string,"per_seconds": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allowance": number,"because": string,"bucket": string,"per_seconds": number
+                  }
+                  Update: {
+                    "allowance"?: number,"because"?: string,"bucket"?: string,"per_seconds"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"rate_limits": {
+                  Row: {
+                    "bucket": string,"hits": number,"subject": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bucket": string,"hits": number,"subject": string,"window_start": string
+                  }
+                  Update: {
+                    "bucket"?: string,"hits"?: number,"subject"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"recurring_deductions": {
                   Row: {
@@ -1432,6 +1492,11 @@ isOneToOne: false
                            },
 "tm_next_settlement_number":
 { Args: { "p_company_id": string }; Returns: string
+                           },
+"tm_rate_take":
+{ Args: { "p_bucket": string }; Returns: {
+              "allowed": boolean,"remaining": number,"retry_after": number
+            }[]
                            },
 "tm_record_ai_cost":
 { Args: { "p_company_id": string,"p_cost_micros": number,"p_month": string }; Returns: undefined

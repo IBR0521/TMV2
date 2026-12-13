@@ -85,6 +85,7 @@ export const submitToFactor = action(
     revalidatePath(`/billing/invoices/${input.invoiceId}`);
     return submission;
   },
+  { limit: 'email' },
 );
 
 export const moveSubmission = action(

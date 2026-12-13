@@ -12,6 +12,7 @@ import {
   TextLink,
 } from '@/ui';
 import { loadStatusLabel } from '@/domain/load';
+import { apptWords } from '@/domain/time';
 import type { LoadRow } from '@/server/services/loads';
 
 /**
@@ -24,18 +25,18 @@ function lane(load: LoadRow): string {
   return `${load.from ?? '—'} → ${load.to ?? '—'}`;
 }
 
-function day(iso: string | null): string {
-  if (iso === null) return '—';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(iso));
+/**
+ * The appointment in the dock's own clock, saying whose clock when it is not
+ * the office's. This used to be formatted with no zone named, which meant
+ * whichever zone the server was set to — UTC in production — so a 08:00
+ * appointment in Memphis read as 14:00 in the Pickup column.
+ */
+function pickupWords(load: LoadRow, officeZone: string): string {
+  if (load.firstPickupAt === null) return '—';
+  return apptWords(load.firstPickupAt, load.firstPickupZone ?? officeZone, officeZone, 'date');
 }
 
-const COLUMNS: Column<LoadRow>[] = [
+const columnsFor = (officeZone: string): Column<LoadRow>[] => [
   {
     key: 'number',
     header: 'Load',
@@ -55,7 +56,12 @@ const COLUMNS: Column<LoadRow>[] = [
   },
   { key: 'customer', header: 'Customer', sortable: true, render: (load) => load.customerName ?? '—' },
   { key: 'lane', header: 'Lane', render: lane },
-  { key: 'pickup', header: 'Pickup', sortable: true, render: (load) => day(load.firstPickupAt) },
+  {
+    key: 'pickup',
+    header: 'Pickup',
+    sortable: true,
+    render: (load) => pickupWords(load, officeZone),
+  },
   {
     key: 'driver',
     header: 'Driver',
@@ -89,8 +95,18 @@ const COLUMNS: Column<LoadRow>[] = [
   },
 ];
 
-export function LoadsList({ rows, title }: { rows: LoadRow[]; title: string }) {
+export function LoadsList({
+  rows,
+  title,
+  timezone,
+}: {
+  rows: LoadRow[];
+  title: string;
+  /** The carrier's own zone, so a dock in another one can be marked as such. */
+  timezone: string;
+}) {
   const [sort, setSort] = useState<Sort>({ key: 'pickup', direction: 'asc' });
+  const columns = useMemo(() => columnsFor(timezone), [timezone]);
 
   const sorted = useMemo(() => {
     const factor = sort.direction === 'asc' ? 1 : -1;
@@ -122,7 +138,7 @@ export function LoadsList({ rows, title }: { rows: LoadRow[]; title: string }) {
     <Panel label="Loads">
       <PanelHeader title={title} count={rows.length} />
       <DataTable
-        columns={COLUMNS}
+        columns={columns}
         rows={sorted}
         rowKey={(load) => load.id}
         sort={sort}

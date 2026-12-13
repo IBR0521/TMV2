@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { FACT_KINDS } from '@/domain/driver';
+import { limitWords } from '@/domain/limits';
 import { getContext } from '@/server/context';
 import { ActionError } from '@/server/errors';
 import { asDriver, myLoads, recordFacts } from '@/server/services/driver';
+import { takeToken } from '@/server/services/limits';
 
 /**
  * The driver app's one endpoint: here is what I did, give me the latest.
@@ -52,6 +54,31 @@ const Body = z.object({
     .max(200),
 });
 
+/**
+ * The ceiling on how often one phone may ask.
+ *
+ * This endpoint is not wrapped by action(), so the limit it would have got
+ * from there is applied by hand. It is the only door on the public internet
+ * that a logged-in phone can knock on as fast as it likes, and a phone in a
+ * retry loop on the edge of a dead spot is not a hypothetical: it is the
+ * ordinary failure of the thing this app does.
+ *
+ * 429 with Retry-After, because that is the answer that means "later, not
+ * never". The outbox keeps what it was carrying either way — nothing a driver
+ * recorded is ever dropped because of this.
+ */
+async function tooMuch(ctx: Awaited<ReturnType<typeof getContext>>): Promise<Response | null> {
+  if (ctx === null) return null;
+
+  const verdict = await takeToken(ctx.db, 'sync');
+  if (verdict.allowed) return null;
+
+  return NextResponse.json(
+    { error: limitWords('sync', verdict.retryAfter) },
+    { status: 429, headers: { 'Retry-After': String(verdict.retryAfter) } },
+  );
+}
+
 export async function POST(request: Request): Promise<Response> {
   const ctx = await getContext();
   if (ctx === null) {
@@ -60,6 +87,9 @@ export async function POST(request: Request): Promise<Response> {
   if (ctx.driverId === null) {
     return NextResponse.json({ error: 'This account is not a driver.' }, { status: 403 });
   }
+
+  const slowDown = await tooMuch(ctx);
+  if (slowDown !== null) return slowDown;
 
   let body: unknown;
   try {
@@ -101,6 +131,9 @@ export async function GET(): Promise<Response> {
   if (ctx.driverId === null) {
     return NextResponse.json({ error: 'This account is not a driver.' }, { status: 403 });
   }
+
+  const slowDown = await tooMuch(ctx);
+  if (slowDown !== null) return slowDown;
 
   return NextResponse.json({ applied: [], loads: await myLoads(asDriver(ctx)) });
 }

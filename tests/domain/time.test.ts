@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { instantFromWallClock, wallClockOf } from '@/domain/time';
+import { apptWords, instantFromWallClock, wallClockOf } from '@/domain/time';
 
 /**
  * The bug this module was written for: a dispatcher typed 08:00 for a Memphis
@@ -79,5 +79,61 @@ describe('putting an appointment back in a form', () => {
 
   it('is nothing at all for something that is not an instant', () => {
     expect(wallClockOf('not a date', 'America/Chicago')).toBeNull();
+  });
+});
+
+/**
+ * The appointment as a dispatcher reads it.
+ *
+ * The dispatch board formatted this with no zone named at all, which means
+ * the server's — UTC in production. A 08:00 appointment in Memphis appeared
+ * as 14:00, on the screen where somebody decides whether a truck can make it,
+ * while the day columns beside it were already being worked out in the
+ * carrier's zone. The loads list had the same hole in the Pickup column.
+ */
+describe('an appointment, read by the office', () => {
+  // 08:00 in Memphis on a winter Monday.
+  const memphisEight = '2026-12-14T14:00:00Z';
+
+  it('shows the clock on the wall of the dock', () => {
+    expect(apptWords(memphisEight, 'America/Chicago', 'America/Chicago')).toBe('Mon 08:00');
+  });
+
+  it('says whose clock it is when it is not the office own', () => {
+    // The same instant, read by an office in New York: the dock says 08:00
+    // and the office says 09:00, so the dock's hour is named.
+    expect(apptWords(memphisEight, 'America/Chicago', 'America/New_York')).toBe('Mon 08:00 CST');
+  });
+
+  it('stays quiet when both clocks read the same', () => {
+    // Two names for one zone. Comparing the names would have marked this;
+    // comparing what they read does not.
+    expect(apptWords(memphisEight, 'America/New_York', 'US/Eastern')).toBe('Mon 09:00');
+  });
+
+  it('renders a date instead of a weekday where a list needs one', () => {
+    expect(apptWords(memphisEight, 'America/Chicago', 'America/Chicago', 'date')).toBe(
+      'Dec 14, 08:00',
+    );
+  });
+
+  it('writes midnight as 00:00, never 24:00', () => {
+    // Midnight in Chicago.
+    expect(apptWords('2026-12-14T06:00:00Z', 'America/Chicago', 'America/Chicago')).toBe(
+      'Mon 00:00',
+    );
+  });
+
+  /**
+   * A zone the database should never have held. Taking the whole dispatch
+   * board down because one facility has a bad string in it would be a worse
+   * failure than showing that one row in the office's clock.
+   */
+  it('falls back to the office clock rather than throwing', () => {
+    expect(apptWords(memphisEight, 'Mars/Olympus_Mons', 'America/Chicago')).toBe('Mon 08:00');
+  });
+
+  it('says nothing at all for something that is not a time', () => {
+    expect(apptWords('not a time', 'America/Chicago', 'America/Chicago')).toBe('');
   });
 });

@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Button, EmptyState, ListRow, PageHeader, Panel, PanelHeader, SearchField, TextLink } from '@/ui';
+import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
 import { search, type SearchHit } from '@/server/services/search';
 
@@ -28,7 +29,7 @@ export default async function SearchPage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const ctx = await getContext();
-  if (ctx === null) redirect('/login');
+  if (ctx === null) redirect(await wherever());
 
   const { q } = await searchParams;
   const results = await search(ctx, q ?? '');

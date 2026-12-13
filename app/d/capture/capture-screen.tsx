@@ -88,7 +88,36 @@ export function CaptureScreen({
   const sending = (driver.capture?.subject === 'load' ? driver.capture.kind : kind) as PhotoKind;
 
   return (
-    <DriverScreen title="Paperwork" sync={driver.sync} tab="capture">
+    <DriverScreen
+      title="Paperwork"
+      sync={driver.sync}
+      tab="capture"
+      /**
+       * Pinned above the tabs rather than sitting under the pages. Four
+       * photographs used to push Send off the bottom of the screen, which is
+       * a poor place for the only thing this screen is for.
+       */
+      actions={
+        pages.length === 0 ? undefined : (
+          <>
+            <Button
+              variant="primary"
+              size="xl"
+              disabled={busy || !ready || driver.working}
+              onClick={() => void driver.sendCapture()}
+            >
+              {driver.working
+                ? 'Sending'
+                : `Send ${pages.length === 1 ? 'it' : `${pages.length} pages`}`}
+            </Button>
+
+            <Button size="field" disabled={busy || !ready} onClick={() => void driver.discardCapture()}>
+              Start again
+            </Button>
+          </>
+        )
+      }
+    >
       <DriverCaption>
         {photoKindLabel(sending)} · Load #{load.loadNumber}
       </DriverCaption>
@@ -171,22 +200,6 @@ export function CaptureScreen({
         )}
       </DriverCard>
 
-      {pages.length === 0 ? null : (
-        <>
-          <Button
-            variant="primary"
-            size="xl"
-            disabled={busy || !ready || driver.working}
-            onClick={() => void driver.sendCapture()}
-          >
-            {driver.working ? 'Sending' : `Send ${pages.length === 1 ? 'it' : `${pages.length} pages`}`}
-          </Button>
-
-          <Button size="field" disabled={busy || !ready} onClick={() => void driver.discardCapture()}>
-            Start again
-          </Button>
-        </>
-      )}
     </DriverScreen>
   );
 }

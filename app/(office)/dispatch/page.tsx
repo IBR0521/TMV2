@@ -12,6 +12,7 @@ import {
   PanelHeader,
   SideColumn,
 } from '@/ui';
+import { apptWords } from '@/domain/time';
 import { requireSection } from '@/server/guard';
 import { board, BOARD_DAYS } from '@/server/services/board';
 import { AssignPanel } from './assign-panel';
@@ -54,12 +55,7 @@ export default async function DispatchPage() {
     meta: [
       load.firstPickupAt === null
         ? 'No pickup time'
-        : new Intl.DateTimeFormat('en-US', {
-            weekday: 'short',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          }).format(new Date(load.firstPickupAt)),
+        : apptWords(load.firstPickupAt, load.firstPickupZone ?? data.timezone, data.timezone),
       load.totalMiles === null ? null : `${load.totalMiles.toLocaleString('en-US')} mi`,
     ]
       .filter((part): part is string => part !== null)
@@ -101,7 +97,10 @@ export default async function DispatchPage() {
                     key={truck.truckId}
                     days={BOARD_DAYS}
                     unit={truck.unit}
-                    driver={truck.driver}
+                    // The phone's last word, beside whose phone it is. A
+                    // dispatcher asking "where is 117" is really asking "and
+                    // how long ago was that true".
+                    driver={truck.seen === null ? truck.driver : `${truck.driver} · seen ${truck.seen}`}
                   >
                     {truck.blocks.map((block) => (
                       <LoadBlock

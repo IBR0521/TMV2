@@ -1,10 +1,12 @@
 import * as Sentry from '@sentry/nextjs';
 import { z } from 'zod';
+import { type RateBucket, limitWords } from '@/domain/limits';
 import { type Role, roleLabel } from '@/domain/roles';
 import { requireContext, requireSession } from './context';
 import type { Ctx, Session } from './context';
 import { ActionError, NoCompanyError, NotSignedInError } from './errors';
 import { accessFor } from './services/access';
+import { takeToken } from './services/limits';
 
 /**
  * The only way a server action reaches the outside world.
@@ -29,6 +31,8 @@ export type ActionMeta = {
   schemaKeys: readonly string[];
   /** True for the few actions that still run when the account is read-only. */
   readsOnly: boolean;
+  /** Which allowance this action spends, for the ones that cost us money. */
+  limit: RateBucket | null;
 };
 
 /**
@@ -40,7 +44,15 @@ export type ActionMeta = {
  * in the terms, and an export that refuses because the card expired makes a
  * liar of it.
  */
-export type ActionOptions = { readsOnly?: boolean };
+/**
+ * `limit` names the allowance an action spends. It belongs here and not in the
+ * services for the same reason readsOnly does: declared next to the action, it
+ * is one line a reviewer can see, and an action added later cannot forget a
+ * rule it never had to write. tests/actions/wrapped.test.ts holds the list of
+ * which actions carry which, so adding a way to spend money without a ceiling
+ * fails a test rather than a bill.
+ */
+export type ActionOptions = { readsOnly?: boolean; limit?: RateBucket };
 
 const ACTION_BRAND = Symbol.for('truckmates.action');
 
@@ -113,6 +125,7 @@ export function action<S extends z.ZodType, T>(
   const keys = schemaKeys(schema);
   assertNoTenantKey(keys);
   const readsOnly = options.readsOnly === true;
+  const limit = options.limit ?? null;
 
   const run = async (input: z.input<S>): Promise<ActionResult<T>> => {
     const parsed = schema.safeParse(input);
@@ -126,8 +139,26 @@ export function action<S extends z.ZodType, T>(
 
     try {
       const ctx = await requireContext();
-      if (!allowedRoles.includes(ctx.role)) {
+
+      // "driver" in a role list means somebody who drives, not somebody whose
+      // only job is driving. At five to ten trucks the owner is often in one
+      // of them, and asking about their own pay statement is a thing a person
+      // with a driver row may do whatever else they are. The database agrees:
+      // auth_driver_ids() counts any membership carrying a driver_id.
+      const drives = ctx.driverId !== null && allowedRoles.includes('driver');
+
+      if (!allowedRoles.includes(ctx.role) && !drives) {
         return { ok: false, error: `${roleLabel(ctx.role)} cannot do this.` };
+      }
+
+      // The ceiling, outside everything else it could spend. Uploads, email
+      // and imports all cost somebody something, and the cheapest place to
+      // refuse is before the work starts.
+      if (limit !== null) {
+        const verdict = await takeToken(ctx.db, limit);
+        if (!verdict.allowed) {
+          return { ok: false, error: limitWords(limit, verdict.retryAfter) };
+        }
       }
 
       // Read-only, because the trial ended or a payment failed. Checked here
@@ -152,7 +183,7 @@ export function action<S extends z.ZodType, T>(
   };
 
   return Object.defineProperty(run, ACTION_BRAND, {
-    value: { roles: allowedRoles, schemaKeys: keys, readsOnly } satisfies ActionMeta,
+    value: { roles: allowedRoles, schemaKeys: keys, readsOnly, limit } satisfies ActionMeta,
     enumerable: false,
   }) as WrappedAction<z.input<S>, T>;
 }
@@ -166,9 +197,11 @@ export function action<S extends z.ZodType, T>(
 export function sessionAction<S extends z.ZodType, T>(
   schema: S,
   handler: (session: Session, input: z.output<S>) => Promise<T>,
+  options: ActionOptions = {},
 ): WrappedAction<z.input<S>, T> {
   const keys = schemaKeys(schema);
   assertNoTenantKey(keys);
+  const limit = options.limit ?? null;
 
   const run = async (input: z.input<S>): Promise<ActionResult<T>> => {
     const parsed = schema.safeParse(input);
@@ -182,6 +215,19 @@ export function sessionAction<S extends z.ZodType, T>(
 
     try {
       const session = await requireSession();
+
+      // These two are the nearest thing this codebase has to an auth endpoint
+      // it owns: creating a carrier and accepting an invitation. Sign-in and
+      // sign-up go to Supabase Auth without passing through here at all, so
+      // their limits are its own, per IP — docs/owner-checklist.md records
+      // what to set and what that still leaves open.
+      if (limit !== null) {
+        const verdict = await takeToken(session.db, limit);
+        if (!verdict.allowed) {
+          return { ok: false, error: limitWords(limit, verdict.retryAfter) };
+        }
+      }
+
       return { ok: true, data: await handler(session, parsed.data as z.output<S>) };
     } catch (error) {
       return present(error);
@@ -189,7 +235,7 @@ export function sessionAction<S extends z.ZodType, T>(
   };
 
   return Object.defineProperty(run, ACTION_BRAND, {
-    value: { roles: 'session', schemaKeys: keys, readsOnly: false } satisfies ActionMeta,
+    value: { roles: 'session', schemaKeys: keys, readsOnly: false, limit } satisfies ActionMeta,
     enumerable: false,
   }) as WrappedAction<z.input<S>, T>;
 }

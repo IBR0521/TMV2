@@ -21,6 +21,7 @@ export const requestUpload = action(
   z.object({ mime, sizeBytes }),
   OFFICE,
   async (ctx, input) => documents.requestUpload(ctx, input.mime, input.sizeBytes),
+  { limit: 'upload' },
 );
 
 export const attachDocument = action(
@@ -62,6 +63,9 @@ export const attachDocument = action(
     revalidatePath('/fleet');
     return { documentId };
   },
+  // The same allowance as the path it was given: one file costs two, which is
+  // what the rule's allowance is sized for.
+  { limit: 'upload' },
 );
 
 /** A link good for five minutes, signed through the caller's own client. */

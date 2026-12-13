@@ -19,6 +19,7 @@ import {
 import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
 import { wallClockOf } from '@/domain/time';
 import { requireSection } from '@/server/guard';
+import { getCompany } from '@/server/services/companies';
 import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
 import { LoadHeader } from './load-header';
@@ -84,11 +85,27 @@ export default async function LoadPage({
   if (detail === null) notFound();
 
   const { load, stops, charges } = detail;
-  const [history, facilities, calls] = await Promise.all([
+  const [history, facilities, calls, company] = await Promise.all([
     timeline(ctx, loadId),
     listFacilities(ctx),
     listCheckCalls(ctx, loadId),
+    getCompany(ctx),
   ]);
+
+  /**
+   * A check call and a timeline entry are things that happened, not
+   * appointments, so they read in the carrier's own clock rather than a
+   * dock's. They used to read in no clock at all, which meant the server's.
+   */
+  const office = (iso: string): string =>
+    new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: company.timezone,
+    }).format(new Date(iso));
 
   // A delivered or cancelled load is a record, not a plan: its stops stay as
   // they were run.
@@ -140,13 +157,7 @@ export default async function LoadPage({
   const callViews: CheckCallView[] = calls.map((call) => ({
     id: call.id,
     at: call.at,
-    shown: new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(call.at)),
+    shown: office(call.at),
     location: call.location,
     note: call.note,
   }));
@@ -267,13 +278,7 @@ export default async function LoadPage({
               ) : (
                 <Timeline
                   items={history.map((entry) => ({
-                    time: new Intl.DateTimeFormat('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: false,
-                    }).format(new Date(entry.at)),
+                    time: office(entry.at),
                     text: entry.what,
                   }))}
                 />

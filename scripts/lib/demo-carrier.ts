@@ -15,6 +15,7 @@
  */
 import { buildDraft, type PaidLoad, type PayProfile } from '../../src/domain/pay';
 import { quarterOf, quarterRange } from '../../src/domain/ifta';
+import { instantFromWallClock } from '../../src/domain/time';
 import { paperFor } from './demo-paperwork';
 import type { Clients } from './provision';
 
@@ -100,17 +101,27 @@ const CUSTOMERS = [
   { name: 'Sunbelt Freight Co', type: 'broker' as const, mc: '662044', email: 'ap@sunbeltfc.test', terms: 60 },
 ];
 
+/**
+ * The docks, each in the zone it is actually in.
+ *
+ * The zone used to be left to the column default, which is America/Chicago —
+ * so the Atlanta dock claimed to be on Central time and the Denver one too.
+ * Nine of these ten being Central is what made it look right. It mattered
+ * because a carrier that never crosses a zone boundary cannot show what
+ * crossing one looks like, and crossing one is the ordinary day of a US
+ * carrier: this seed exists so the owner can see the real thing.
+ */
 const FACILITIES = [
-  { name: 'Northline Dallas DC', address: '4200 Mountain Creek Parkway, Dallas, TX 75236', free: 120 },
-  { name: 'Memphis Rail Yard', address: '4100 Lamar Avenue, Memphis, TN 38118', free: 60 },
-  { name: 'Atlanta Crossdock', address: '3400 Bolton Road, Atlanta, GA 30331', free: 120 },
-  { name: 'Gulf Coast Houston Cold', address: '8800 Clinton Drive, Houston, TX 77029', free: 180 },
-  { name: 'Denver Retail DC', address: '5600 East 56th Avenue, Denver, CO 80216', free: 90 },
-  { name: 'Tulsa Paper Mill', address: '2100 North Mingo Road, Tulsa, OK 74116', free: 120 },
-  { name: 'Nashville Grocery DC', address: '1300 Massman Drive, Nashville, TN 37217', free: 90 },
-  { name: 'New Orleans Port Dock', address: '3600 Tchoupitoulas Street, New Orleans, LA 70115', free: 120 },
-  { name: 'Birmingham Steel Yard', address: '1500 Pinson Valley Parkway, Birmingham, AL 35217', free: 60 },
-  { name: 'Oklahoma City Crossdock', address: '7000 South Portland Avenue, Oklahoma City, OK 73159', free: 90 },
+  { name: 'Northline Dallas DC', address: '4200 Mountain Creek Parkway, Dallas, TX 75236', free: 120, tz: 'America/Chicago' },
+  { name: 'Memphis Rail Yard', address: '4100 Lamar Avenue, Memphis, TN 38118', free: 60, tz: 'America/Chicago' },
+  { name: 'Atlanta Crossdock', address: '3400 Bolton Road, Atlanta, GA 30331', free: 120, tz: 'America/New_York' },
+  { name: 'Gulf Coast Houston Cold', address: '8800 Clinton Drive, Houston, TX 77029', free: 180, tz: 'America/Chicago' },
+  { name: 'Denver Retail DC', address: '5600 East 56th Avenue, Denver, CO 80216', free: 90, tz: 'America/Denver' },
+  { name: 'Tulsa Paper Mill', address: '2100 North Mingo Road, Tulsa, OK 74116', free: 120, tz: 'America/Chicago' },
+  { name: 'Nashville Grocery DC', address: '1300 Massman Drive, Nashville, TN 37217', free: 90, tz: 'America/Chicago' },
+  { name: 'New Orleans Port Dock', address: '3600 Tchoupitoulas Street, New Orleans, LA 70115', free: 120, tz: 'America/Chicago' },
+  { name: 'Birmingham Steel Yard', address: '1500 Pinson Valley Parkway, Birmingham, AL 35217', free: 60, tz: 'America/Chicago' },
+  { name: 'Oklahoma City Crossdock', address: '7000 South Portland Avenue, Oklahoma City, OK 73159', free: 90, tz: 'America/Chicago' },
 ];
 
 /** Where each dock is, roughly, for the state a load's miles fall in. */
@@ -233,12 +244,15 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
         name: facility.name,
         address: facility.address,
         detention_free_minutes: facility.free,
+        timezone: facility.tz,
       })),
     )
     .select('id, name');
   if (facilities.error) throw new Error(`facilities: ${facilities.error.message}`);
 
   const facilityId = new Map(facilities.data.map((row) => [row.name, row.id] as const));
+  /** A stop is in its dock's zone, not the office's (CLAUDE.md, rule 2). */
+  const facilityZone = new Map(FACILITIES.map((facility) => [facility.name, facility.tz] as const));
 
   // -------------------------------------------------------------------------
   // How everybody is paid
@@ -371,8 +385,32 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
 
     const [pickDays, dropDays] = aheadBy[status] ?? [back + 1, back];
 
-    const pickedUpAt = status === 'delivered' ? daysAgo(back + 1, 8) : daysAgo(pickDays, 8);
-    const dropOff = status === 'delivered' ? daysAgo(back, 14) : daysAgo(dropDays, 14);
+    /**
+     * Eight in the morning at the dock, not eight in the morning UTC.
+     *
+     * This used to be daysAgo(days, 8), which sets 08:00 UTC — so every
+     * appointment in the demo was really 03:00 in Memphis, and the screens
+     * dutifully showed a fleet collecting freight in the middle of the night.
+     * The seed had the same bug the app had, which is why neither showed it
+     * up: src/domain/time.ts exists for exactly this, and now the seed uses
+     * it, the same way a dispatcher's form does.
+     */
+    const atTheDock = (days: number, wallHour: string, zone: string): Date => {
+      const date = daysAgo(days).toISOString().slice(0, 10);
+      const instant = instantFromWallClock(`${date}T${wallHour}`, zone);
+      // instantFromWallClock only returns null for a malformed time, and these
+      // are literals; the fallback keeps the type honest rather than guarding
+      // against anything that can happen.
+      return new Date(instant ?? daysAgo(days, 13).toISOString());
+    };
+
+    const fromZone = facilityZone.get(fromDock.name) ?? 'America/Chicago';
+    const toZone = facilityZone.get(toDock.name) ?? 'America/Chicago';
+
+    const pickedUpAt =
+      status === 'delivered' ? atTheDock(back + 1, '08:00', fromZone) : atTheDock(pickDays, '08:00', fromZone);
+    const dropOff =
+      status === 'delivered' ? atTheDock(back, '14:00', toZone) : atTheDock(dropDays, '14:00', toZone);
 
     const assigned = status !== 'draft' && status !== 'booked';
 
@@ -404,6 +442,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
         seq: 1,
         type: 'pickup' as const,
         facility_id: facilityId.get(fromDock.name) ?? null,
+        timezone: fromZone,
         appt_start: pickedUpAt.toISOString(),
         appt_end: new Date(pickedUpAt.getTime() + 2 * 3_600_000).toISOString(),
         arrived_at:
@@ -421,6 +460,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
         seq: 2,
         type: 'delivery' as const,
         facility_id: facilityId.get(toDock.name) ?? null,
+        timezone: toZone,
         appt_start: dropOff.toISOString(),
         appt_end: new Date(dropOff.getTime() + 2 * 3_600_000).toISOString(),
         arrived_at: status === 'delivered' ? daysAgo(back, 13).toISOString() : null,

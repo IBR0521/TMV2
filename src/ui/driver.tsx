@@ -8,15 +8,27 @@ import { UiLink } from "./link";
  * Driver app pieces. Built for one thumb, a glance at a dock, and no signal.
  * Text is 15px; touch targets are at least 44px; the main action is Button size="xl" variant="primary".
  */
-export function DriverScreen({ title, sync, children, tab }: {
+export function DriverScreen({ title, sync, children, actions, tab }: {
   title: string;
   /** Pending outbox items; when offline or > 0 the badge shows. */
   sync?: { offline: boolean; waiting: number };
+  /**
+   * The thing to do on this screen, pinned above the tabs where a thumb is.
+   *
+   * A driver reads a screen holding a phone in one hand, often in the rain,
+   * and the one action that matters must not be somewhere they have to go
+   * looking for. Before this, Send sat under however many pages had been
+   * photographed, so four pages put it off the bottom of the screen.
+   */
+  actions?: ReactNode;
   tab: "loads" | "capture" | "pay" | "me";
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[430px] min-h-dvh box-border bg-bg text-text font-sans text-15 flex flex-col">
+    // h-dvh and not min-h-dvh: the screen is a frame, not a document. The
+    // middle scrolls; the title, the action and the tabs stay where the
+    // driver last saw them. The tab bar used to scroll away too.
+    <div className="mx-auto w-full max-w-[430px] h-dvh box-border bg-bg text-text font-sans text-15 flex flex-col">
       <div className="flex justify-between items-center px-5 pt-5 pb-3">
         <div className="text-16 font-semibold">{title}</div>
         {sync && (sync.offline || sync.waiting > 0) ? (
@@ -26,7 +38,15 @@ export function DriverScreen({ title, sync, children, tab }: {
           </StatusChip>
         ) : null}
       </div>
-      <div className="flex-1 px-5 pt-1 pb-4 flex flex-col gap-4">{children}</div>
+      {/* min-h-0, or a flex child refuses to shrink and nothing scrolls. */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-1 pb-4 flex flex-col gap-4">
+        {children}
+      </div>
+      {actions ? (
+        <div className="px-5 pt-3 pb-1 border-t border-border bg-bg flex flex-col gap-2">
+          {actions}
+        </div>
+      ) : null}
       <DriverTabBar active={tab} />
     </div>
   );

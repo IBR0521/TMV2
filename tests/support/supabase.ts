@@ -395,6 +395,16 @@ async function fillEveryTenantTable(
       name: 'Fixture Dock',
       address: '1 Main Street, Dallas, TX 75201',
     }),
+    // Phase 9a. Somewhere the truck has been, so the isolation sweep has a
+    // position to try to reach across the fence for.
+    admin.from('driver_positions').insert({
+      company_id: companyId,
+      driver_id: driver.data.id,
+      at: '2026-12-13T08:00:00Z',
+      lat: 32.7767,
+      lng: -96.797,
+      accuracy_m: 12,
+    }),
     admin.from('compliance_documents').insert({
       company_id: companyId,
       driver_id: driver.data.id,

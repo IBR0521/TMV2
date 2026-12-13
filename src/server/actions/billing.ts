@@ -60,6 +60,7 @@ export const sendInvoice = action(
     revalidatePath('/today');
     return sent;
   },
+  { limit: 'email' },
 );
 
 /** Build it again, for when a missing document has turned up since. */

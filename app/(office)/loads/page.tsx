@@ -1,5 +1,6 @@
 import { Button, EmptyState, PageHeader, Panel, PanelHeader, SearchField, Tabs } from '@/ui';
 import { requireSection } from '@/server/guard';
+import { getCompany } from '@/server/services/companies';
 import { listLoads, type LoadRow } from '@/server/services/loads';
 import { LoadsList } from './loads-list';
 
@@ -37,7 +38,7 @@ export default async function LoadsPage({
   searchParams: Promise<{ view?: string }>;
 }) {
   const ctx = await requireSection('loads');
-  const loads = await listLoads(ctx);
+  const [loads, company] = await Promise.all([listLoads(ctx), getCompany(ctx)]);
 
   const { view } = await searchParams;
   const active = VIEWS.find((v) => v.key === view) ?? VIEWS[0]!;
@@ -82,7 +83,7 @@ export default async function LoadsPage({
             }))}
           />
 
-          <LoadsList rows={rows} title={active.label} />
+          <LoadsList rows={rows} title={active.label} timezone={company.timezone} />
         </>
       )}
     </>

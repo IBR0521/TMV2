@@ -96,3 +96,71 @@ export function wallClockOf(instant: string, timeZone: string): string | null {
 
   return `${get('year')}-${get('month')}-${get('day')}T${hour}:${get('minute')}`;
 }
+
+/**
+ * An appointment as a dispatcher should read it: the clock on the wall of the
+ * dock, and whose clock it is whenever that is not their own.
+ *
+ * The dispatch board used to format this with no zone named at all, which
+ * meant the server's — UTC in production. A 08:00 appointment in Memphis
+ * appeared as 14:00, on the one screen where somebody decides whether a truck
+ * can make it. The board's day columns were already worked out in the
+ * carrier's zone, so the time and the column it sat in disagreed.
+ *
+ * The marker is added by comparing what the two clocks actually read at that
+ * instant rather than by comparing the names of the zones. Two names for one
+ * zone (America/New_York and US/Eastern) read the same and get no marker;
+ * two zones that happen to agree today because one of them has not changed
+ * for daylight saving yet also read the same, and a marker then would be
+ * noise. What is being asked is "would this mislead them", and the honest way
+ * to answer it is to render both and look.
+ *
+ * A zone the database should never have held would make Intl throw and take
+ * the whole board down with it, so a bad one falls back to the office's.
+ */
+export function apptWords(
+  instant: string,
+  zone: string,
+  officeZone: string,
+  /**
+   * "Mon 08:00" for the dispatch board, whose columns are already days, or
+   * "Dec 14 08:00" for a list that can run further than a week.
+   */
+  style: 'weekday' | 'date' = 'weekday',
+): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return '';
+
+  const shape =
+    style === 'weekday'
+      ? ({ weekday: 'short' } as const)
+      : ({ month: 'short', day: 'numeric' } as const);
+
+  // hourCycle rather than hour12: false, which some engines have read as h24
+  // and rendered midnight as "24:00".
+  const clock = (timeZone: string): string =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      ...shape,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(at);
+
+  let dock: string;
+  let dockZone = zone;
+  try {
+    dock = clock(zone);
+  } catch {
+    dockZone = officeZone;
+    dock = clock(officeZone);
+  }
+
+  if (dock === clock(officeZone)) return dock;
+
+  const named = new Intl.DateTimeFormat('en-US', { timeZone: dockZone, timeZoneName: 'short' })
+    .formatToParts(at)
+    .find((part) => part.type === 'timeZoneName')?.value;
+
+  return named === undefined ? dock : `${dock} ${named}`;
+}

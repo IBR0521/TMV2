@@ -26,3 +26,11 @@ supabase/.temp/
 *.log
 .sentryclirc
 .vercel
+
+# Generated from docs/handover-brief.md; the markdown is the source.
+docs/*.pdf
+
+# Firebase's Android config, downloaded per project. Not a secret the way a
+# password is — it ships inside every copy of the app — but it is one
+# owner's project and does not belong in a public repository.
+android/app/google-services.json

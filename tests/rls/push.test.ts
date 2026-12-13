@@ -187,3 +187,85 @@ describe('a device that is gone', () => {
     expect(after).toEqual({ sent: 0, gone: 0 });
   });
 });
+
+/**
+ * Two kinds of device, one table.
+ *
+ * A browser hands out an address and a pair of keys; the installed Android
+ * app hands out a Firebase token and no keys at all. Both are a row here, and
+ * the database refuses the two ways of getting that wrong — because a web row
+ * with no keys cannot be encrypted to, and an FCM row carrying keys is
+ * somebody who has confused the two.
+ */
+describe('a browser and an app', () => {
+  it('takes a browser subscription with its keys', async () => {
+    const { error } = await admin.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: carrier.fleet.driverId,
+      kind: 'web',
+      endpoint: `https://push.test/${randomUUID()}`,
+      p256dh: 'a-key',
+      auth: 'an-auth',
+    });
+
+    expect(error).toBeNull();
+  });
+
+  it('takes an app token with none', async () => {
+    const { error } = await admin.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: carrier.fleet.driverId,
+      kind: 'fcm',
+      endpoint: `fcm-token-${randomUUID()}`,
+      p256dh: null,
+      auth: null,
+    });
+
+    expect(error).toBeNull();
+  });
+
+  it('refuses a browser subscription with no keys', async () => {
+    const { error } = await admin.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: carrier.fleet.driverId,
+      kind: 'web',
+      endpoint: `https://push.test/${randomUUID()}`,
+      p256dh: null,
+      auth: null,
+    });
+
+    expect(error, 'a browser row was accepted with nothing to encrypt to').not.toBeNull();
+  });
+
+  it('refuses an app token carrying keys it cannot have', async () => {
+    const { error } = await admin.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: carrier.fleet.driverId,
+      kind: 'fcm',
+      endpoint: `fcm-token-${randomUUID()}`,
+      p256dh: 'a-key',
+      auth: 'an-auth',
+    });
+
+    expect(error, 'an app token was accepted with browser keys on it').not.toBeNull();
+  });
+
+  it('calls a device a browser unless told otherwise', async () => {
+    const endpoint = `https://push.test/${randomUUID()}`;
+    await admin.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: carrier.fleet.driverId,
+      endpoint,
+      p256dh: 'a-key',
+      auth: 'an-auth',
+    });
+
+    const { data } = await admin
+      .from('push_subscriptions')
+      .select('kind')
+      .eq('endpoint', endpoint)
+      .single();
+
+    expect(data?.kind).toBe('web');
+  });
+});

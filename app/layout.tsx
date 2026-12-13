@@ -20,7 +20,22 @@ export const viewport: Viewport = {
 /** Dark is the default and, in v2, the only theme (CLAUDE.md, rule 7). */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable}`}
+      /**
+       * Phones write on this element before React gets to it. A Samsung puts
+       * --device-posture and the viewport-segment variables on <html> for
+       * foldables, and extensions add their own; React then finds attributes
+       * the server never sent and reports a hydration mismatch on every page
+       * load. In the driver app that is a red error badge sitting over the
+       * screen all day, hiding the mismatches that would matter.
+       *
+       * It covers this element's attributes only, not its children, so a real
+       * mismatch inside the app is still reported.
+       */
+      suppressHydrationWarning
+    >
       <body>{children}</body>
     </html>
   );

@@ -17,6 +17,13 @@ const noWorkerImports = {
     { group: ['**/worker/*', '**/worker'], message: serviceRoleMessage },
     { group: ['graphile-worker', 'graphile-worker/*'], message: serviceRoleMessage },
     { group: ['pg', 'pg/*'], message: serviceRoleMessage },
+    {
+      group: ['@anthropic-ai/sdk', '@anthropic-ai/sdk/*'],
+      message:
+        'Claude is called from worker/ai only. A key on the website is a key the '
+        + 'website can leak, and a read that runs in a request is a read nobody '
+        + 'counted against the quota. Upload the document and let the job do it.',
+    },
   ],
 };
 

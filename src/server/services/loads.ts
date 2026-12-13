@@ -41,6 +41,12 @@ export type LoadRow = {
   from: string | null;
   to: string | null;
   firstPickupAt: string | null;
+  /**
+   * The facility's own zone for that first appointment. An appointment time
+   * without the zone it is in is a number that reads differently to everyone
+   * who looks at it (CLAUDE.md rule 2), so it travels with the time.
+   */
+  firstPickupZone: string | null;
   lastDeliveryAt: string | null;
   rateCents: number;
   estimate: ProfitEstimate;
@@ -214,7 +220,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
     .from('load_stops')
-    .select('load_id, seq, type, appt_start, facility_id')
+    .select('load_id, seq, type, appt_start, facility_id, timezone')
     .eq('company_id', ctx.companyId);
   const chargeQuery = ctx.db
     .from('load_charges')
@@ -297,6 +303,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
           ? null
           : facilityName.get(lastDelivery.facility_id) ?? null,
       firstPickupAt: firstPickup?.appt_start ?? null,
+      firstPickupZone: firstPickup?.timezone ?? null,
       lastDeliveryAt: lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
       estimate: estimateProfit({

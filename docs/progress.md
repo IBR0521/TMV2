@@ -1,5 +1,88 @@
 # Progress
 
+## Clocks that name their zone
+
+**Status: done and seen in the browser.** The oldest open question in
+`docs/progress.md` — "dispatch shows appointment times in the server's zone
+rather than the dock's" — closed on 13 December 2026, and it turned out to be
+four places rather than one.
+
+### What was wrong
+
+`new Intl.DateTimeFormat('en-US', { hour: '2-digit' })` does not fail, does
+not warn, and renders in whatever zone the machine is set to. On a laptop in
+the carrier's own state it looks right; on Vercel it is UTC. Four screens did
+it: the dispatch board's pickup time, the Pickup column in the loads list, and
+the two event times on a load's page. On dispatch it was worse than a wrong
+number, because the day columns beside it were already being worked out in the
+carrier's zone — so the time and the column it sat in disagreed, on the one
+screen where somebody decides whether a truck can make an appointment.
+
+`src/domain/time.ts` had existed since phase 3 for exactly this, and the load
+page's stops already used it. The four that did not were the ones nobody had
+had to think about.
+
+### What is there
+
+1. **`apptWords(instant, dockZone, officeZone)`** — the appointment in the
+   clock on the wall of the dock, and whose clock it is whenever that is not
+   the office's: "Tue 08:00" at home, "Tue 08:00 MDT" when the dock is in
+   Denver and the office is in Memphis.
+
+   The marker is decided by rendering both clocks and comparing what they
+   read, not by comparing the names of the zones. Two names for one zone
+   (`America/New_York`, `US/Eastern`) read the same and get no marker; two
+   zones that agree today because one has not yet changed for daylight saving
+   also read the same, and a marker then would be noise. The question is
+   "would this mislead them", and the honest way to answer it is to render
+   both and look.
+
+   A zone the database should never have held falls back to the office's
+   rather than throwing, because one bad string in one facility row should not
+   take the dispatch board down.
+
+2. **Events read in the carrier's own clock.** A check call and a timeline
+   entry are things that happened, not appointments, so they are the office's
+   business and read in the office's zone.
+
+3. **A test that catches the fifth one.**
+   `tests/actions/clocks-name-their-zone.test.ts` scans `app/` and `src/` for
+   every `Intl.DateTimeFormat` and fails on any that does not name a zone.
+   There are no exceptions: a formatter that only renders a date still names
+   one, usually `'UTC'`, because "which day is 2026-12-14T00:00:00Z" is also a
+   question with a wrong answer. Four occurrences of one mistake is not four
+   mistakes, it is one easy mistake — so the guard is the fix, and the four
+   edits are the cleanup.
+
+### Two things the demo carrier was getting wrong
+
+Found while trying to see the change work, and both of them the same bug one
+layer down. The demo could not show a dock in another zone because it did not
+believe it had any.
+
+1. **Every facility was on Central time**, including Atlanta and Denver,
+   because the seed never set a zone and the column defaults to
+   `America/Chicago`. Nine of the ten being genuinely Central is what made it
+   look right.
+2. **Every appointment was 08:00 UTC**, which is 03:00 in Memphis — so the
+   demo showed a fleet collecting freight in the middle of the night. The seed
+   had the same bug the app had, and now uses `instantFromWallClock` the way a
+   dispatcher's form does.
+
+The demo carrier now runs across three zones, which is the ordinary day of a
+US carrier and the thing the owner asked to be able to see.
+
+### What has actually been proven on localhost
+
+- The loads list shows `Oct 5, 08:00 MDT` for a Denver pickup and
+  `Oct 3, 08:00` for a Houston one — the same 08:00 at each dock, marked only
+  where the office's clock would disagree.
+- A check call recorded at 21:30 UTC reads `Oct 5, 16:30` to a Memphis office.
+- Every `Intl.DateTimeFormat` in `app/` and `src/` names a zone: zero
+  exceptions, enforced by a test.
+- 652 domain and action tests, 575 RLS tests, the end-to-end suite and the
+  four visual baselines all pass.
+
 ## Phase 8b — The pre-launch pass
 
 **Status: the half that needs no accounts is done and proven on localhost.**
@@ -179,9 +262,10 @@ day, to prevent something that is already bounded. Not built.
    in, and both need a lawyer before launch.
 3. **A Hetzner server**, for 7b and Valhalla.
 4. **Still open from earlier phases**: the unused `fmcsa_carriers` table, the
-   basemap choice, dispatch showing appointment times in the server's zone
-   rather than the dock's, "Navigate" opening Apple Maps, the PageHeader wrap
-   at laptop width, and main-branch protection on GitHub.
+   basemap choice, "Navigate" opening Apple Maps, the PageHeader wrap at
+   laptop width, and main-branch protection on GitHub. The appointment times
+   on dispatch are no longer among them — see "Clocks that name their zone" at
+   the top of this file.
 
 ## Phase 8a — Launch, minus the money
 

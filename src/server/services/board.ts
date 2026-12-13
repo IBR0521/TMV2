@@ -37,6 +37,12 @@ export type BoardTruck = {
 
 export type Board = {
   days: BoardDay[];
+  /**
+   * The carrier's own zone. The day columns are worked out in it, so anything
+   * drawn against those columns has to be read in it too — or else say which
+   * clock it is in instead.
+   */
+  timezone: string;
   trucks: BoardTruck[];
   unassigned: LoadRow[];
   /** Who can be put on a load, for the assign form. */
@@ -223,6 +229,7 @@ export async function board(ctx: Ctx): Promise<Board> {
 
   return {
     days,
+    timezone,
     trucks: trucks.data.map((truck) => {
       const running = onBoard.find((load) => load.truckId === truck.id && load.driverName !== null);
       const owner = truck.owner_driver_id === null ? null : driverName.get(truck.owner_driver_id);

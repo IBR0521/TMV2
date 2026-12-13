@@ -74,6 +74,11 @@ describe('the service-role boundary', () => {
       '.github/workflows/ci.yml',
       'docs/progress.md',
       'scripts/lib/provision.ts',
+      // Provisions the worker's machine, so naming the variable is the whole
+      // job: it writes an empty template at /etc/truckmates.env for somebody
+      // to fill in. It never reads a value, and the variable belonging there
+      // rather than on Vercel is the point the script exists to make.
+      'scripts/worker-server.sh',
       'scripts/write-env-local.ts',
       'tests/actions/service-role-boundary.test.ts',
       'tests/support/supabase.ts',

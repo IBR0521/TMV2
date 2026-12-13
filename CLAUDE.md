@@ -60,6 +60,7 @@ Read the relevant spec section before starting any task.
 ### 5. Cost
 - Do not add any paid or metered service without asking. Allowed: Supabase, Vercel, Hetzner, Paddle, Resend, Claude API.
 - Never use: Google Maps, Twilio or any SMS, Firebase, Redis, ProMiles, load board APIs.
+- One exception, agreed 13 December 2026: Firebase Cloud Messaging, for delivering push to the Android driver app and nothing else. An Android app cannot receive web push, and FCM is the only route there is; it is free and needs no other part of Firebase. Firestore, Firebase Auth, Storage, Analytics and Crashlytics stay banned. If a second piece of Firebase ever looks necessary, that is a new conversation, not a precedent.
 - Claude API is used only to read documents. Check ai_usage against the plan quota before every call. Default model claude-haiku-5-5; one retry on claude-sonnet-5-5; then manual entry.
 - Geocode each address once and compute each route once; store and reuse the result.
 

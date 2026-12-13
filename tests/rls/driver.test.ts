@@ -418,3 +418,110 @@ describe('a device to be alerted on', () => {
     expect(asOwner.data ?? []).toEqual([]);
   });
 });
+
+/**
+ * The owner who also drives.
+ *
+ * At five to ten trucks the owner is often in one of the trucks. Before
+ * 20261213000200 they could not be: one person held one role per carrier, and
+ * auth_driver_ids() only answered for a membership whose role was literally
+ * 'driver'.
+ *
+ * What made it worth fixing rather than documenting is how it failed. The app
+ * decides who is a driver from membership.driver_id, so such a person got into
+ * the driver app; reads came back through the office policy, so the screens
+ * were full; and then every tap was refused, because driver_facts has exactly
+ * one insert policy and it asks auth_driver_ids(). A screen that looks like it
+ * works and records nothing is worse than a locked door.
+ */
+describe('an owner who also drives', () => {
+  let ownerDriverId: string;
+  let loadId: string;
+
+  beforeAll(async () => {
+    // The owner takes a truck: their membership gets a driver row, and the
+    // role stays what it was.
+    const driver = await admin
+      .from('drivers')
+      .insert({ company_id: carrier.companyId, name: 'The owner, driving', status: 'active' })
+      .select('id')
+      .single();
+    if (driver.error) throw new Error(`owner driver row: ${driver.error.message}`);
+    ownerDriverId = driver.data.id;
+
+    const linked = await admin
+      .from('memberships')
+      .update({ driver_id: ownerDriverId })
+      .eq('company_id', carrier.companyId)
+      .eq('user_id', carrier.people.owner.userId);
+    if (linked.error) throw new Error(`link the owner: ${linked.error.message}`);
+
+    const truck = await admin
+      .from('trucks')
+      .select('id')
+      .eq('company_id', carrier.companyId)
+      .limit(1)
+      .single();
+
+    const load = await admin
+      .from('loads')
+      .insert({
+        company_id: carrier.companyId,
+        load_number: 'OWNER-DRIVES-1',
+        status: 'dispatched',
+        driver_id: ownerDriverId,
+        truck_id: truck.data!.id,
+      })
+      .select('id')
+      .single();
+    if (load.error) throw new Error(`owner load: ${load.error.message}`);
+    loadId = load.data.id;
+  }, 60_000);
+
+  it('is a driver as far as the database is concerned', async () => {
+    const { data, error } = await carrier.people.owner.db.rpc('auth_driver_ids');
+
+    expect(error).toBeNull();
+    expect(data).toEqual([ownerDriverId]);
+  });
+
+  /** The one that used to fail silently. */
+  it('can record that it arrived', async () => {
+    const { error } = await carrier.people.owner.db.from('driver_facts').insert({
+      company_id: carrier.companyId,
+      id: randomUUID(),
+      driver_id: ownerDriverId,
+      load_id: loadId,
+      kind: 'arrived',
+      happened_at: new Date().toISOString(),
+    });
+
+    expect(error, 'an owner who drives could not record a fact').toBeNull();
+  });
+
+  it('can register the phone it wants alerting on', async () => {
+    const { error } = await carrier.people.owner.db.from('push_subscriptions').insert({
+      company_id: carrier.companyId,
+      driver_id: ownerDriverId,
+      endpoint: `https://push.test/${randomUUID()}`,
+      p256dh: 'key',
+      auth: 'auth',
+    });
+
+    expect(error, 'an owner who drives could not be alerted').toBeNull();
+  });
+
+  /** And is still the owner: the office did not narrow when the truck opened. */
+  it('keeps the whole office', async () => {
+    const { data, error } = await carrier.people.owner.db.rpc('auth_company_ids');
+
+    expect(error).toBeNull();
+    expect(data).toEqual([carrier.companyId]);
+  });
+
+  it('does not make a plain driver into an owner', async () => {
+    const { data } = await carrier.people.driver.db.rpc('auth_company_ids');
+
+    expect(data).toEqual([]);
+  });
+});

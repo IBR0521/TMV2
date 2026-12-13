@@ -139,7 +139,15 @@ export function action<S extends z.ZodType, T>(
 
     try {
       const ctx = await requireContext();
-      if (!allowedRoles.includes(ctx.role)) {
+
+      // "driver" in a role list means somebody who drives, not somebody whose
+      // only job is driving. At five to ten trucks the owner is often in one
+      // of them, and asking about their own pay statement is a thing a person
+      // with a driver row may do whatever else they are. The database agrees:
+      // auth_driver_ids() counts any membership carrying a driver_id.
+      const drives = ctx.driverId !== null && allowedRoles.includes('driver');
+
+      if (!allowedRoles.includes(ctx.role) && !drives) {
         return { ok: false, error: `${roleLabel(ctx.role)} cannot do this.` };
       }
 

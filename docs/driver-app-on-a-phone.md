@@ -42,9 +42,18 @@ pnpm apk:install
 
 The first command runs TruckMates on the laptop. The second builds the Android
 app, pushes it onto the phone, and connects the two — the phone's own
-`localhost:3000` is forwarded down the cable to the laptop, so the app finds
-the server with no network setup at all. Open **TruckMates Driver** on the
-phone and sign in as one of the demo drivers.
+localhost is forwarded down the cable to the laptop, so the app finds the
+server with no network setup at all. Open **TruckMates Driver** on the phone
+and sign in as one of the demo drivers (`driver@redline.test` is on the demo
+carrier and has a live load).
+
+**Two ports are forwarded, not one.** The app comes from Next.js on 3000, but
+signing in never goes through Next.js: the browser talks to Supabase Auth
+directly on 54321, and storage uploads and the live feed go the same way.
+Forward only 3000 and you get a login screen that renders perfectly and then
+insists the email and password do not match an account, because the request
+went to the phone's own loopback where nothing is listening. The script reads
+the port out of `NEXT_PUBLIC_SUPABASE_URL` and forwards both.
 
 If you would rather carry the file across by hand:
 

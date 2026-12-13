@@ -82,10 +82,32 @@ if [ "${1:-}" = "--install" ]; then
     exit 1
   }
 
-  # The phone's own localhost:3000 becomes this laptop's. It is what lets the
-  # app reach a dev server with no network setup, and localhost is a secure
+  # The phone's own localhost becomes this laptop's. It is what lets the app
+  # reach a dev server with no network setup, and localhost is a secure
   # origin, so the service worker installs exactly as it would in production.
-  adb reverse tcp:3000 tcp:3000
+  #
+  # Both ports, and the second one is the one that is easy to forget. The app
+  # comes from Next.js on 3000, but signing in does not go through Next.js at
+  # all: the browser talks to Supabase Auth directly, on 54321. Forward only
+  # 3000 and you get a login screen that renders perfectly and then says the
+  # email and password do not match an account — because the request went to
+  # the phone's own loopback, where nothing is listening. Storage uploads and
+  # the live Today feed go the same way.
+  adb reverse tcp:3000 tcp:3000 >/dev/null
+
+  SUPABASE_PORT="$(
+    grep -E '^NEXT_PUBLIC_SUPABASE_URL=' .env.local 2>/dev/null \
+      | sed -E 's|.*://[^:/]+:([0-9]+).*|\1|' \
+      | grep -E '^[0-9]+$' || true
+  )"
+
+  if [ -n "${SUPABASE_PORT:-}" ]; then
+    adb reverse "tcp:$SUPABASE_PORT" "tcp:$SUPABASE_PORT" >/dev/null
+    echo "forwarded: 3000 (the app) and $SUPABASE_PORT (sign-in, uploads, live updates)"
+  else
+    echo "NEXT_PUBLIC_SUPABASE_URL names no local port, so only 3000 is forwarded." >&2
+  fi
+
   adb install -r "$APK"
   echo "Installed. Open TruckMates Driver on the phone."
 else

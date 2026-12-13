@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Field, FormActions, FormGrid, Input, Panel, PanelHeader, TextLink } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
+import { authFailure, authWords } from '@/domain/auth-failure';
 import { browserDb } from '@/server/db/browser';
 
 export function LoginForm({ next }: { next: string }) {
@@ -22,7 +23,10 @@ export function LoginForm({ next }: { next: string }) {
     const { error: authError } = await browserDb().auth.signInWithPassword({ email, password });
     if (authError) {
       setBusy(false);
-      setError('That email and password do not match an account.');
+      // "Wrong password" and "we never managed to ask" are different things,
+      // and saying the first when the second happened has cost an afternoon
+      // twice. Which of the two it was gives nothing away about any account.
+      setError(authWords(authFailure(authError)));
       return;
     }
 

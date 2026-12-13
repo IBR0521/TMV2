@@ -14,6 +14,7 @@ import {
   TextLink,
 } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
+import { authFailure } from '@/domain/auth-failure';
 import { browserDb } from '@/server/db/browser';
 
 /**
@@ -45,9 +46,11 @@ export default function SignupPage() {
     if (authError) {
       setBusy(false);
       setError(
-        authError.message.toLowerCase().includes('already')
-          ? 'That email already has an account. Sign in instead.'
-          : 'That account could not be created. Check the email and password.',
+        authFailure(authError) === 'unreachable'
+          ? 'TruckMates could not be reached. Nothing is wrong with your details — try again in a moment.'
+          : authError.message.toLowerCase().includes('already')
+            ? 'That email already has an account. Sign in instead.'
+            : 'That account could not be created. Check the email and password.',
       );
       return;
     }

@@ -1,0 +1,22 @@
+ext {
+    // Capacitor 9's androidx dependencies refuse to compile against anything
+    // below 37, and the platform is published as "android-37.2" on the beta
+    // channel rather than as a bare 37 on stable:
+    //   sdkmanager --channel=1 "platforms;android-37.2"
+    // scripts/apk.sh says the same thing in its error when it is missing.
+    minSdkVersion = 26
+    compileSdkVersion = 37
+    targetSdkVersion = 37
+    androidxActivityVersion = '1.13.0'
+    androidxAppCompatVersion = '1.8.0'
+    androidxCoordinatorLayoutVersion = '1.3.0'
+    androidxCoreVersion = '1.19.1'
+    androidxFragmentVersion = '1.9.1'
+    coreSplashScreenVersion = '1.2.0'
+    androidxWebkitVersion = '1.17.1'
+    androidxWindowVersion = '1.5.1'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.3.0'
+    androidxEspressoCoreVersion = '3.7.0'
+    cordovaAndroidVersion = '15.1.0'
+}

@@ -202,13 +202,28 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
    * When the server says a geofence noticed something, ask for the loads
    * again rather than guessing: the stop that just closed itself is the one
    * on the screen.
+   *
+   * Started once and left alone. The first version listed push in its
+   * dependencies, which looks right and was a loop: a fix arrives, the
+   * callback asks for the loads, that changes state, push gets a new
+   * identity, the effect tears the watcher down and builds another. The
+   * phone's log showed four foreground services started inside one second,
+   * each one removing the watcher the last had just made.
+   *
+   * So the callback lives in a ref and the effect depends on nothing. The ref
+   * is always the current push; the watcher never needs to know it changed.
    */
+  const noticed = useRef(push);
+  useEffect(() => {
+    noticed.current = push;
+  }, [push]);
+
   useEffect(() => {
     let watching: { stop: () => void } | null = null;
     let gone = false;
 
     void watchWhereIAm(() => {
-      void push();
+      void noticed.current();
     }).then((started) => {
       if (gone) started.stop();
       else watching = started;
@@ -218,7 +233,7 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
       gone = true;
       watching?.stop();
     };
-  }, [push]);
+  }, []);
 
   /**
    * Asking again when the app comes back in front, and occasionally while it

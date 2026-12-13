@@ -132,7 +132,11 @@ export async function watchWhereIAm(
     return {
       stop: () => {
         stopped = true;
-        void BackgroundGeolocation.removeWatcher({ id });
+        // Swallowed on purpose: the only way this fails is the watcher
+        // already being gone, and Capacitor logs a rejected plugin call to
+        // the console whether anybody cares or not — which in development
+        // puts a red error over the driver's screen for a non-event.
+        void BackgroundGeolocation.removeWatcher({ id }).catch(() => undefined);
       },
     };
   }

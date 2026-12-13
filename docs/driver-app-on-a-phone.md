@@ -92,16 +92,34 @@ signal — it waits on the phone.
 
 ---
 
+## Turning on notifications
+
+The code is all here; it needs a Firebase project, which is two steps and no
+money.
+
+1. At console.firebase.google.com, make a project, add an **Android app** with
+   the package name `com.truckmates.driver`, and download the
+   `google-services.json` it gives you into `android/app/`. The build picks it
+   up on its own — without it the app still builds and simply has no
+   notifications.
+2. In that project's settings, under service accounts, generate a private key.
+   Put the whole JSON file, as one line, into the worker's environment as
+   `FCM_SERVICE_ACCOUNT`. Without it the worker says so once at startup and
+   carries on sending to browsers.
+
+Neither file belongs in git. `google-services.json` is not a secret in the
+way a password is — it ships inside every copy of the app — but the service
+account key very much is.
+
+Only Firebase Cloud Messaging is in use, and only for delivering a
+notification. No Firestore, no Firebase Auth, no analytics. That is the
+agreed boundary (`CLAUDE.md`, rule 5).
+
 ## What is not in it yet
 
-- **Push notifications.** The web version uses the browser's own push service.
-  An Android app cannot; it has to go through Firebase Cloud Messaging, which
-  `CLAUDE.md` rule 5 bans by name. Until that is decided, the Android app has
-  no notifications and a driver sees new work when they open it.
 - **iPhone.** Installing from a file is not realistic on iOS — it needs a Mac
   with Xcode and re-signing every seven days, or a paid Apple account and
   TestFlight. iPhone drivers use the web version until the App Store step.
-- **An icon of its own.** It currently wears Capacitor's default.
 
 ## For whoever maintains this
 

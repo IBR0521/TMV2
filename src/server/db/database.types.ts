@@ -1133,14 +1133,14 @@ isOneToOne: false
                   ]
                 },"push_subscriptions": {
                   Row: {
-                    "auth": string,"company_id": string,"created_at": string,"driver_id": string,"endpoint": string,"gone_at": string | null,"gone_reason": string | null,"id": string,"last_sent_at": string | null,"p256dh": string
+                    "auth": string | null,"company_id": string,"created_at": string,"driver_id": string,"endpoint": string,"gone_at": string | null,"gone_reason": string | null,"id": string,"kind": string,"last_sent_at": string | null,"p256dh": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "auth": string,"company_id": string,"created_at"?: string,"driver_id": string,"endpoint": string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh": string
+                    "auth"?: string | null,"company_id": string,"created_at"?: string,"driver_id": string,"endpoint": string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"kind"?: string,"last_sent_at"?: string | null,"p256dh"?: string | null
                   }
                   Update: {
-                    "auth"?: string,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"endpoint"?: string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"last_sent_at"?: string | null,"p256dh"?: string
+                    "auth"?: string | null,"company_id"?: string,"created_at"?: string,"driver_id"?: string,"endpoint"?: string,"gone_at"?: string | null,"gone_reason"?: string | null,"id"?: string,"kind"?: string,"last_sent_at"?: string | null,"p256dh"?: string | null
                   }
                   Relationships: [
                     {

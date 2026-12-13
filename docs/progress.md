@@ -40,6 +40,53 @@ version exactly as it is — one codebase, two ways of delivering it.
 - `android/` is committed. It is generated, but it is where Android settings
   live and regenerating them from memory is how they get lost.
 
+### Arriving without anybody saying so
+
+The point of the native app, finished. A phone that reports where it is, and
+a stop that closes itself when the truck stands at the dock.
+
+- **`api/driver/position`**, its own endpoint rather than part of the outbox
+  sync. The two have nothing in common but the phone: the outbox is a handful
+  of taps that must all arrive and must not arrive twice, this is a drip of
+  readings where losing one costs nothing. Sharing a request would mean a
+  failed position holding up a POD.
+- **`src/driver/position.ts`** collects them. In the installed Android app
+  from Android's own location service, which keeps going with the screen off;
+  in a browser from the page, which may only read a position while it is
+  visible. The browser half is partial and says so — still worth having,
+  because a driver at a dock has the app open to photograph paperwork.
+- **The geofence closes the stop**, and the fact it writes is the one a thumb
+  writes. Same row in driver_facts, same event, so detention, in transit and
+  the board work afterwards without knowing which it was. The only difference
+  is a note on the row saying what noticed it, for whoever later asks why the
+  time is what it is.
+- **Dispatch says when**, not just where: "Marcus Hill · seen 14 minutes ago".
+  A position with no age on it is not an answer to "where is it".
+
+### What stops it being wrong
+
+Two numbers, and they are the whole design. Two radii rather than one, because
+a truck parked at the edge of a yard sits on any single boundary and GPS
+jitter alone would have it arriving and leaving every few minutes. And a
+dwell, because passing a Costco at sixty puts you inside 250 metres for about
+twenty seconds — that gap is the difference between "went there" and "drove
+past", and a single distance check cannot see it.
+
+Eighteen tests on the maths with no database, including a track sent out of
+order by a phone that had no signal. Ten against the real thing: a real track,
+a real session, through RLS, closing a real stop.
+
+### What it does not do
+
+1. **Decide anything about money.** Detention is still a suggestion, as it
+   was. This only records when the wheels stopped.
+2. **Work with the app shut, in a browser.** No web page may; that is what the
+   Android app is for, and why an iPhone driver is still tapping until there
+   is an App Store build or an ELD feeding the same table.
+3. **Come from the truck.** `driver_positions.source` is `'app'` today and
+   `'eld'` from 9b. The office never has to care which spoke, which is the
+   reason the column exists before the second source does.
+
 ### Two things worth knowing next time
 
 1. **Capacitor 9 will not compile below SDK 37**, and that platform is

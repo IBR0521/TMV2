@@ -23,6 +23,7 @@ import {
   writeLoads,
   type Capture,
 } from './store';
+import { watchWhereIAm } from './position';
 import { sync } from './sync';
 
 /**
@@ -188,6 +189,36 @@ export function useDriver(initial: DriverLoad[], companyId: string): Driver {
     if (online && !hadSignal.current) void push();
     hadSignal.current = online;
   }, [online, push]);
+
+  /**
+   * Telling the office where the truck is.
+   *
+   * In the installed Android app this keeps running with the screen off and
+   * is what lets a stop record its own arrival. In a browser it only runs
+   * while the page is showing, which the specification insists on — partial,
+   * and worth having anyway, because a driver at a dock has the app open to
+   * photograph paperwork.
+   *
+   * When the server says a geofence noticed something, ask for the loads
+   * again rather than guessing: the stop that just closed itself is the one
+   * on the screen.
+   */
+  useEffect(() => {
+    let watching: { stop: () => void } | null = null;
+    let gone = false;
+
+    void watchWhereIAm(() => {
+      void push();
+    }).then((started) => {
+      if (gone) started.stop();
+      else watching = started;
+    });
+
+    return () => {
+      gone = true;
+      watching?.stop();
+    };
+  }, [push]);
 
   /**
    * Asking again when the app comes back in front, and occasionally while it

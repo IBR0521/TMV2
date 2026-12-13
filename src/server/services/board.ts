@@ -1,5 +1,7 @@
+import { seenWords } from '@/domain/geofence';
 import type { Ctx } from '../context';
 import { todayInZone } from '../clock';
+import { lastSeenByDriver } from './positions';
 import { fail } from '../db/errors';
 import { listLoads, type LoadRow } from './loads';
 
@@ -32,6 +34,16 @@ export type BoardTruck = {
   truckId: string;
   unit: string;
   driver: string;
+  /**
+   * When this truck last said where it was, in words. Null when nothing has
+   * ever reported — a carrier with no phones running the app, which is every
+   * carrier until they install it.
+   *
+   * The age is the point. "Where is it" has no useful answer without "as of
+   * when", and a position from four hours ago is a different fact from one
+   * from four minutes ago.
+   */
+  seen: string | null;
   blocks: BoardBlock[];
 };
 
@@ -89,7 +101,7 @@ export async function board(ctx: Ctx): Promise<Board> {
     return { date, label: dayLabel(date, index === 0), today: index === 0 };
   });
 
-  const [loads, trucks, drivers, suggested] = await Promise.all([
+  const [loads, trucks, drivers, suggested, whereabouts] = await Promise.all([
     listLoads(ctx),
     ctx.db
       .from('trucks')
@@ -114,6 +126,7 @@ export async function board(ctx: Ctx): Promise<Board> {
       .eq('company_id', ctx.companyId)
       .eq('type', 'load.booked')
       .eq('status', 'open'),
+    lastSeenByDriver(ctx),
   ]);
 
   if (trucks.error) fail(trucks.error, 'The trucks could not be read.');
@@ -234,10 +247,17 @@ export async function board(ctx: Ctx): Promise<Board> {
       const running = onBoard.find((load) => load.truckId === truck.id && load.driverName !== null);
       const owner = truck.owner_driver_id === null ? null : driverName.get(truck.owner_driver_id);
 
+      // Whose phone to believe for this truck: the driver on the load it is
+      // running, or the owner-operator it belongs to when it is sitting.
+      const drivingIt = onBoard.find((load) => load.truckId === truck.id)?.driverId ?? null;
+      const whose = drivingIt ?? truck.owner_driver_id;
+      const place = whose === null ? undefined : whereabouts.get(whose);
+
       return {
         truckId: truck.id,
         unit: truck.unit_number,
         driver: running?.driverName ?? owner ?? 'No driver',
+        seen: place === undefined ? null : seenWords(place.at, new Date()),
         blocks: blocksFor(truck.id),
       };
     }),

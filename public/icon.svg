@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TruckMates">
+  <!--
+    The mark from src/ui/wordmark.tsx, at the size a phone wants it.
+
+    Both manifests have pointed at /icon.svg since phase 4, and the file was
+    never there — so an installed app has been wearing whatever Android or
+    Safari puts on a page with no icon. Nothing new is designed here: the
+    rounded square is the kit's bg-primary at the large radius, the letter is
+    text-on-primary in the kit's own weight.
+
+    Colours are written out rather than referenced, because an icon is fetched
+    on its own and has no stylesheet to read tokens from. They are
+    --color-primary and --color-on-primary from src/ui/theme.css; if those ever
+    change, this changes with them.
+  -->
+  <rect width="512" height="512" rx="112" fill="#1767d2" />
+  <text
+    x="256"
+    y="256"
+    fill="#ffffff"
+    font-family="Geist, system-ui, -apple-system, 'Segoe UI', sans-serif"
+    font-size="288"
+    font-weight="600"
+    text-anchor="middle"
+    dominant-baseline="central"
+  >T</text>
+</svg>

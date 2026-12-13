@@ -1,5 +1,78 @@
 # Progress
 
+## The driver app, as a real Android app
+
+**Status: it builds, and installs from a file.** Started 13 December 2026,
+after the owner asked why the driver app cannot track a truck the way Life360
+tracks a phone.
+
+### Why this exists
+
+Because the honest answer to that question is that it cannot, and never will
+as a web page. A page may read its position only while it is visible — the
+specification says a hidden page waits until it is shown again, the service
+worker (the one part that keeps running) has no access to geolocation at all,
+and the W3C request to change that has been open for years with nothing
+shipped. A driver's phone spends the day face-down in a cradle. So the web
+version cannot know where a truck is, cannot notice it arriving at a dock, and
+cannot save anybody from typing that in.
+
+That is a limit of what a web page is allowed to do, not a thing to engineer
+around.
+
+### What was built
+
+Capacitor, not a rewrite. The same screens, the same offline store, the same
+outbox and sync, loaded into a native shell that can keep a location service
+running with the screen off. A driver who never installs it keeps the web
+version exactly as it is — one codebase, two ways of delivering it.
+
+- `capacitor.config.ts` is the whole configuration; `scripts/apk.sh` is the
+  whole build. `pnpm apk` makes the file; `pnpm apk:install` puts it on a
+  plugged-in phone.
+- `server.url` rather than bundled files, because the driver app is served by
+  Next.js and that is where its session lives. The service worker installs
+  inside the shell, so what worked offline before works offline here.
+- The address is baked in at build time from `CAP_SERVER_URL`, so a build made
+  for a laptop cannot be mistaken for one made for production. The default
+  reaches the laptop through `adb reverse`, and localhost counts as a secure
+  origin, so the service worker behaves exactly as it will in production.
+- `android/` is committed. It is generated, but it is where Android settings
+  live and regenerating them from memory is how they get lost.
+
+### Two things worth knowing next time
+
+1. **Capacitor 9 will not compile below SDK 37**, and that platform is
+   published as `android-37.2` on the beta channel rather than as a bare 37 on
+   stable. The first build failed on exactly this. `android/variables.gradle`
+   now says so where somebody will read it.
+2. **The location plugin asks for a foreground service with a visible
+   notification**, not the background-location permission. That is the pattern
+   Google prefers, and it skips the written justification and review video
+   that the other one needs at publishing time. One hurdle removed before
+   meeting it.
+
+### What it does not do yet
+
+1. **Report its position.** This is the shell only. The location work is the
+   next piece and the reason for all of it.
+2. **Push notifications.** An Android app cannot use web push; the alternative
+   is Firebase Cloud Messaging, which CLAUDE.md rule 5 bans by name. FCM is
+   free and is the only route on Android, so the ban may have been written
+   against a bigger thing than this — but it is explicit, so it is the owner's
+   call and the app ships without notifications until it is made.
+3. **iPhone.** Installing from a file is not realistic on iOS. It needs a Mac
+   with Xcode and re-signing every seven days, or a paid Apple account and
+   TestFlight. iPhone drivers stay on the web version, with the limits above.
+4. **An icon of its own.** It wears Capacitor's default.
+
+### Two decisions this reverses
+
+`docs/spec/spec.md` says the driver app is a PWA, and that app store listings
+happen "only if customers ask". The owner reversed both on 13 December 2026.
+The PWA is still there and still the default way in; the native app is the
+second route, for the carriers who want their trucks tracked.
+
 ## Clocks that name their zone
 
 **Status: done and seen in the browser.** The oldest open question in

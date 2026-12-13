@@ -24,6 +24,7 @@ import { useInstallOffer } from '@/driver/install';
 import { useDriver } from '@/driver/use-driver';
 import { useHydrated } from '@/client/use-hydrated';
 import type { MyDocument } from '@/server/services/driver';
+import { accepts, PHOTO_TYPES } from '@/domain/uploads';
 
 /**
  * D5, Me: who you are, what keeps you legal, and a camera for a renewal.
@@ -258,7 +259,7 @@ export function MeScreen({
           <Field label="Photograph it" hint="Both sides if there are two.">
             <Input
               type="file"
-              accept="image/*"
+              accept={accepts(PHOTO_TYPES)}
               capture="environment"
               aria-label="Photograph it"
               disabled={busy || !ready}

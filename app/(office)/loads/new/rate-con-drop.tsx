@@ -6,6 +6,7 @@ import { Button, Field, FormActions, FormGrid, Input, Notice } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { browserDb } from '@/server/db/browser';
 import { requestRateConUpload, startRateCon } from '@/server/actions/rate-con';
+import { accepts } from '@/domain/uploads';
 
 /**
  * Drop a rate con here (docs/spec/screens.md, row 3).
@@ -91,7 +92,7 @@ export function RateConDrop() {
         >
           <Input
             type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
+            accept={accepts()}
             aria-label="Rate confirmation"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />

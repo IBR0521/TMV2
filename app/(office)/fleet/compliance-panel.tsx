@@ -24,6 +24,7 @@ import {
   requestUpload,
 } from '@/server/actions/documents';
 import { saveComplianceDocument } from '@/server/actions/fleet';
+import { accepts } from '@/domain/uploads';
 
 /**
  * Expiring paperwork for a driver, a truck or a trailer: what is on file and
@@ -263,7 +264,7 @@ export function CompliancePanel({
         >
           <Input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+            accept={accepts()}
             aria-label="Scan or photo"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />

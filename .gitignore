@@ -26,3 +26,6 @@ supabase/.temp/
 *.log
 .sentryclirc
 .vercel
+
+# Generated from docs/handover-brief.md; the markdown is the source.
+docs/*.pdf

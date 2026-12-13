@@ -8,6 +8,7 @@ import { LoadForm } from '../load-form';
 import { RateConDrop } from './rate-con-drop';
 import { ReadingPoll } from './reading-poll';
 import { ReviewDraft } from './review-draft';
+import { WhatItRead } from './what-it-read';
 
 export const metadata = { title: 'New load' };
 
@@ -102,10 +103,17 @@ export default async function NewLoadPage({
 
       {view === null ? null : (
         <Notice tone="warning" label="Not read">
-          {view.problem ?? 'Nothing could be read from that document.'} The file is saved on the
-          load once you have typed it in.
+          {view.problem ?? 'Nothing could be read from that document.'}{' '}
+          {view.refused === null
+            ? 'The file is saved on the load once you have typed it in.'
+            : 'What it did read is below, to copy from. The file is saved on the load once you have typed it in.'}
         </Notice>
       )}
+
+      {/* Shown, never saved. The checks refused this reading and that stands;
+          hiding it as well was the mistake, because it left somebody looking
+          at an empty form wondering whether the reading had happened. */}
+      {view?.refused == null ? null : <WhatItRead reading={view.refused} />}
 
       <Panel label="Drop a rate con">
         <PanelHeader title="Drop a rate con" />

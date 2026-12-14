@@ -50,6 +50,7 @@ export type LoadRow = {
   lastDeliveryAt: string | null;
   rateCents: number;
   estimate: ProfitEstimate;
+  createdAt: string;
 };
 
 export type StopRow = {
@@ -306,6 +307,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
       firstPickupZone: firstPickup?.timezone ?? null,
       lastDeliveryAt: lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
+      createdAt: row.created_at,
       estimate: estimateProfit({
         charges: ownCharges,
         miles: row.total_miles,

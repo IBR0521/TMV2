@@ -185,3 +185,12 @@ export function dayWords(isoDate: string): string {
   if (name === undefined || dayNumber < 1 || dayNumber > 31) return isoDate;
   return `${name} ${dayNumber}, ${year}`;
 }
+
+/**
+ * A day with no year, for where the year is plain from context (a step on a
+ * load's progress line): "Dec 3". Same rules as dayWords.
+ */
+export function shortDay(isoDate: string): string {
+  const words = dayWords(isoDate);
+  return words === isoDate ? isoDate : words.slice(0, words.lastIndexOf(','));
+}

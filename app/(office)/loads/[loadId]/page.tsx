@@ -13,16 +13,18 @@ import {
   PanelHeader,
   SideColumn,
   StatusChip,
+  StepTrack,
   Tabs,
   Timeline,
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
-import { wallClockOf } from '@/domain/time';
+import { shortDay, wallClockOf } from '@/domain/time';
 import { requireSection } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
 import { listCustomers } from '@/server/services/customers';
+import { journeys } from '@/server/services/journey';
 import { LoadHeader } from './load-header';
 import { Charges } from './charges';
 import { LoadDetails } from './details';
@@ -102,12 +104,28 @@ export default async function LoadPage({
    */
   const reading = stops.length === 0 ? await refusedReadingFor(ctx, loadId) : null;
 
-  const [history, facilities, calls, company] = await Promise.all([
+  const [history, facilities, calls, company, progress] = await Promise.all([
     timeline(ctx, loadId),
     listFacilities(ctx),
     listCheckCalls(ctx, loadId),
     getCompany(ctx),
+    journeys(ctx, [{ id: load.id, status: load.status, createdAt: load.createdAt }]),
   ]);
+
+  /*
+   * The whole job on one line: the trip, then the invoice, the customer's
+   * payment and the driver's pay, each read from where it lives. A cancelled
+   * load has no line; its chip says all there is.
+   */
+  const journey = progress.get(load.id);
+  const track =
+    journey === undefined || journey.cancelled
+      ? null
+      : journey.steps.map((step) => ({
+          label: step.label,
+          state: step.state,
+          detail: step.state === 'done' ? (step.on === null ? null : shortDay(step.on)) : step.note,
+        }));
 
   /**
    * A check call and a timeline entry are things that happened, not
@@ -210,6 +228,12 @@ export default async function LoadPage({
         }
         next={step === null || stepLabel === null ? null : { to: step, label: stepLabel }}
       />
+
+      {track === null ? null : (
+        <Panel label="Progress">
+          <StepTrack steps={track} label={`Load #${load.loadNumber} progress`} />
+        </Panel>
+      )}
 
       <Tabs
         items={[

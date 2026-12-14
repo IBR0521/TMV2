@@ -2040,3 +2040,31 @@ discoverability, half a hole I left:
 **Next**
 - Measure the live site again once syd1 is deployed; if pages are still slow
   the remaining suspect is cold starts, not distance.
+
+## 14 December 2026 — measured the live site from a signed-in session
+
+Steve gave me a login, so the numbers are real rather than inferred.
+
+| | time |
+|---|---|
+| static file (pure network, his Mac to Sydney) | 105ms |
+| warm page, signed in | 0.7 – 1.4s |
+| first request after an idle spell | **6.1s** |
+
+So the "five to ten seconds" is a **cold start**, not distance: the network
+is a tenth of a second and the warm pages are around a second. Moving to
+syd1 took the database round trips from ~200ms each to ~2ms, which is why
+the warm figures are what they are, but it could never have fixed the first
+click after a quiet period.
+
+`fluid: true` in vercel.json turns on Vercel's fluid compute, which reuses
+warm instances and pre-warms production deployments. It may already have
+been on — it is the default for projects created after April 2025 — in which
+case this changes nothing and the next suspect is the size of the function
+bundle, not the execution model.
+
+Also confirmed working on production, on the real document: the seven Costco
+stops were made from the reading in one click, in order, and every dock
+stored `America/New_York` with 04:00 Eastern written as 09:00 UTC. The load
+still has no pickup and no rate, so it still cannot be booked — which is the
+point.

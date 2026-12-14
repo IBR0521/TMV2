@@ -78,4 +78,32 @@ test('a load is changed where it is read, and the page never moves', async ({ pa
   await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
   const gone = await page.request.get(`${onTheLoad}/edit`);
   expect(gone.status()).toBe(404);
+
+  /*
+   * And a load with no money on it at all — the case that started this, a
+   * reading that failed and left nothing behind. Editing figures is no use
+   * when there are none, so the first one goes in here too.
+   */
+  await page.goto('/loads/new');
+  await page.getByRole('button', { name: 'Create load' }).click();
+  await expect(page).toHaveURL(/\/loads\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+  const emptyLoad = page.url();
+
+  const empty = page.getByRole('region', { name: 'Money' });
+  // No figures, so the button says what it can actually do.
+  await empty.getByRole('button', { name: 'Add a charge' }).click();
+
+  await empty.getByLabel('What the new charge is for').selectOption('detention');
+  await empty.getByLabel('New charge, dollars').fill('150');
+  // Totalled before it is saved, same as an edit.
+  await expect(empty.getByText('$150.00').first()).toBeVisible();
+
+  await empty.getByRole('button', { name: 'Save' }).click();
+  await expect(empty.getByRole('button', { name: 'Edit' })).toBeVisible({ timeout: 30_000 });
+
+  await page.reload();
+  const saved = page.getByRole('region', { name: 'Money' });
+  await expect(saved.getByText('Detention')).toBeVisible();
+  await expect(saved.getByText('$150.00').first()).toBeVisible();
+  await expect(page).toHaveURL(emptyLoad);
 });

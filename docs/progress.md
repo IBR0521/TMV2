@@ -2596,3 +2596,62 @@ Next / open:
   from this repository. Real use keeps instances warm.
 - A BOL is not a rate con: it has no rate, so its reading will be refused
   for booking, but the stops can still be made from it in one click.
+
+### 15 December 2026 — walking through the live site, signed in
+
+Steve signed in on the live site and asked me to try everything. The
+account (TruckDrive) is nearly empty: one draft load of seven Costco
+stops, the BOL from earlier, no trucks, drivers or customers. I read every
+screen, opened loads in the new side panel, and timed pages. I did not
+send, approve, pay, delete or invite anything.
+
+**Speed, measured from his browser (Asia):**
+
+| | |
+|---|---|
+| static file, nearest edge (Hong Kong) | ~165ms |
+| a server endpoint that only says no | 420–800ms (1.7s cold) |
+| Settings, the simplest page | 440–520ms |
+| Today, Loads, Dispatch | 500–750ms |
+| a click, to the loading screen | 5ms |
+| a click, to the Loads page | 1.2s |
+
+A page that does nothing costs nearly what a real one does, so the time
+is the trip, not our queries: Hong Kong to the functions and the database
+in Sydney, about 250ms of fixed cost on every request. **The bigger
+point: the database is in Sydney (ap-southeast-2) and the customers are
+US carriers.** From the US every request crosses the Pacific. Moving it is
+a new Supabase project in a US region and a data move; worth doing before
+the first real carrier, not now without the owner's say.
+
+Fixed:
+- **Settings → Automation was a placeholder on the live site** ("not
+  available yet"), though CLAUDE.md rule 4 says every company sets every
+  rule. Now built: each rule with its own choices. A rule that can do the
+  step itself has "Do it automatically", "Suggest it on Today" and "Off";
+  one that only suggests, or only messages a driver, has On and Off. The
+  owner changes them, everyone else reads them; the worker already read
+  `automation_settings`, so nothing on its side changed.
+- **A BOL that was read sounded like the AI had failed.** "The reading
+  does not hold up: no pickup on the document; no rate on the document" is
+  now "No pickup and no rate on it." The new-load notice says "Read, but
+  can't be booked", and when stops were found, that creating the load puts
+  them on in one click on the next page (that step was never mentioned).
+  The Today card is "Rate con needs a look". The table of what was read
+  shows "Delivery" and "Mar 12, 2025, 04:00 – 21:00" instead of "delivery"
+  and "2025-03-12 04:00".
+- **Loads and Dispatch disagreed on "Needs a driver"**: the list counted a
+  draft, the board did not. Both now count booked loads only.
+- **US spelling** on screen: check, not cheque; Colors; recognize;
+  license.
+- **Driver pay's "Build a week"** was a text box showing "2026-11-25",
+  with the hint "A day in it". Now a date picker with a plain hint.
+
+Not changed, for the owner:
+- The database region (above).
+- Costs opens on the Add a cost form rather than the list.
+- The document reader still runs only on the owner's Mac. The copy running
+  now has the old card wording until it is restarted.
+
+Checks: typecheck, lint, UI guard (298 files), 1332 unit/action/RLS,
+e2e and visual 37/37 (new: `automation-settings.spec.ts`).

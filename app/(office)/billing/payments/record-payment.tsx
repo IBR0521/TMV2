@@ -193,7 +193,7 @@ export function RecordPayment({
           </Select>
         </Field>
 
-        <Field label="Reference" hint="The cheque number, or the trace." error={first('reference')}>
+        <Field label="Reference" hint="The check number, or the ACH trace." error={first('reference')}>
           <Input
             value={reference}
             aria-label="Reference"

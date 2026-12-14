@@ -15,7 +15,7 @@ test('the screen follows the computer until a pick in Settings overrides it', as
   await expect(html).toHaveAttribute('data-theme', 'light');
 
   const appearance = page.getByRole('region', { name: 'Appearance' });
-  const colours = appearance.getByLabel('Colours');
+  const colours = appearance.getByLabel('Colors');
   await expect(colours).toHaveValue('system');
 
   // The computer turns dark at sunset; the page turns with it.

@@ -29,7 +29,9 @@ const VIEWS = [
   {
     key: 'driver',
     label: 'Needs a driver',
-    matches: (row: Row) => row.driverId === null && (row.status === 'booked' || row.status === 'draft'),
+    // Booked loads only: a draft is booked first, and Dispatch does not list
+    // it either, so the two screens agree on how many need a driver.
+    matches: (row: Row) => row.driverId === null && row.status === 'booked',
   },
   {
     key: 'transit',

@@ -86,7 +86,7 @@ test('a reading that does not add up is refused, and the load can be typed in', 
 
   // The lines come to $2,220 and the document prints $2,400. Arithmetic can
   // prove that is wrong, so no draft is offered at all.
-  await expect(page.getByText(/does not hold up/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Read, but can’t be booked')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/222000 cents, not the 240000 printed/)).toBeVisible();
 
   // And the form is right there, which is the whole point of refusing.

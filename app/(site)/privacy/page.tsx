@@ -46,7 +46,7 @@ export default function PrivacyPage() {
             invite, and the name, address and MC or DOT number of your carrier.
           </p>
           <p>
-            <strong>Your drivers:</strong> name, phone, home location, licence and medical card
+            <strong>Your drivers:</strong> name, phone, home location, license and medical card
             expiry dates, pay rates, deductions and settlements — what a carrier already keeps to
             run a payroll.
           </p>

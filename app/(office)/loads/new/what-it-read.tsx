@@ -20,10 +20,21 @@ function where(stop: DraftStop): string {
   return parts.length === 0 ? '—' : parts.join(' · ');
 }
 
+/** "Mar 12, 04:00 – 21:00", as every other appointment reads; the year only when it is not this one. */
 function when(stop: DraftStop): string {
   if (stop.apptStart === null) return '—';
-  const start = stop.apptStart.replace('T', ' ');
-  return stop.apptEnd === null ? start : `${start} – ${stop.apptEnd.slice(11)}`;
+  const [day, time] = stop.apptStart.split('T');
+  const at = new Date(`${day}T00:00:00Z`);
+  if (day === undefined || Number.isNaN(at.getTime())) return stop.apptStart;
+  const thisYear = at.getUTCFullYear() === new Date().getUTCFullYear();
+  const date = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(thisYear ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  }).format(at);
+  const start = time === undefined ? date : `${date}, ${time.slice(0, 5)}`;
+  return stop.apptEnd === null ? start : `${start} – ${stop.apptEnd.slice(11, 16)}`;
 }
 
 export function WhatItRead({
@@ -59,7 +70,7 @@ export function WhatItRead({
       {stops.length === 0 ? null : (
         <DataTable
           columns={[
-            { key: 'type', header: 'Stop', render: (stop: DraftStop) => stop.type },
+            { key: 'type', header: 'Stop', render: (stop: DraftStop) => (stop.type === 'pickup' ? 'Pickup' : 'Delivery') },
             { key: 'name', header: 'Name', render: (stop: DraftStop) => stop.name ?? '—' },
             { key: 'where', header: 'Where', render: where },
             { key: 'when', header: 'Appointment', render: when },

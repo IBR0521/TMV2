@@ -133,7 +133,7 @@ export default async function FuelPage() {
 
       {waiting.length === 0 ? null : (
         <Notice tone="warning" label="Waiting on a truck">
-          The fuel card wrote a unit nobody recognises on{' '}
+          The fuel card wrote a unit nobody recognizes on{' '}
           {waiting.length === 1 ? 'one purchase' : `${waiting.length} purchases`}. Pick the truck
           and the load it was running that day is found with it.
         </Notice>

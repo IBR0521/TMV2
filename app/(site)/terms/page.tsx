@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { PageHead, Prose } from '@/ui/site/pieces';
-import { EXTRA_TRUCK_CENTS, INCLUDED_TRUCKS, money, MONTHLY_CENTS } from '@/domain/pricing';
 import { TRIAL_DAYS } from '@/domain/trial';
 import { Clause } from '../clause';
 import { LEGAL, legalIsReady } from '../legal';
@@ -65,10 +64,8 @@ export default function TermsPage() {
 
         <Clause title="4. What it costs">
           <p>
-            {money(MONTHLY_CENTS)} a month covers {INCLUDED_TRUCKS} active trucks and unlimited
-            users. Each active truck after that is {money(EXTRA_TRUCK_CENTS)} a month. Annual plans
-            are billed yearly in advance. The current prices are on the{' '}
-            <Link className="tlink" href="/pricing">pricing page</Link>.
+            The price is shown in Settings, under Plan, before you subscribe, and nothing is
+            charged until you pick a plan there. Annual plans are billed yearly in advance.
           </p>
           <p>
             Payments are taken by Paddle, who act as merchant of record and handle sales tax. We

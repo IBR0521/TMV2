@@ -35,9 +35,6 @@ export function SiteNav() {
           <Link className="hide-sm" href="/#how">
             How it works
           </Link>
-          <Link className="hide-xs" href="/pricing">
-            Pricing
-          </Link>
           <Link href="/login">Sign in</Link>
           <Link className="btn btn-primary btn-sm" href="/signup">
             Start free
@@ -64,7 +61,6 @@ export function SiteFoot() {
             <div className="foot-col">
               <h4>Product</h4>
               <Link href="/#how">How it works</Link>
-              <Link href="/pricing">Pricing</Link>
               <Link href="/signup">Start free</Link>
               <Link href="/login">Sign in</Link>
             </div>

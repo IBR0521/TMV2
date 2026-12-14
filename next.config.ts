@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
    * which leaves every page rendered but never hydrated.
    */
   allowedDevOrigins: ['127.0.0.1'],
+  /**
+   * The public price page came down on 15 December 2026 (no price until
+   * carriers have used it). Old links and search results land on the home
+   * page instead of a 404. Not permanent, so it can come back.
+   */
+  async redirects() {
+    return [{ source: '/pricing', destination: '/', permanent: false }];
+  },
 };
 
 // Sentry only wires itself up when a DSN is configured, so local and CI runs

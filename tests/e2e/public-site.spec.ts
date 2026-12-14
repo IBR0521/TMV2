@@ -4,32 +4,42 @@ import { expect, test } from '@playwright/test';
  * The public site (docs/build-plan.md, phase 8 item 10).
  *
  * A visitor who has never heard of TruckMates should be able to find out what
- * it does, what it costs and what it will do with their data, and then sign
- * up — without an account and without a sales call. That walk is the test.
+ * it does and what it will do with their data, and then sign up — without an
+ * account and without a sales call. That walk is the test.
+ *
+ * No price is shown anywhere on it (owner's decision, 15 December 2026):
+ * billing stays built behind Settings → Plan, and /pricing goes home.
  */
-test('a visitor reads what it does, what it costs, and starts a trial', async ({ page }) => {
+test('a visitor reads what it does and starts a trial, with no price on the way', async ({ page }) => {
   await page.goto('/');
 
   await expect(
     page.getByRole('heading', { name: /the whole job, in one place/i }),
   ).toBeVisible();
+  await expect(page.getByText('14 days free').first()).toBeVisible();
 
-  // The price is on the landing page, not hidden behind a form.
-  await expect(page.getByText('$99 a month').first()).toBeVisible();
+  // No price, no pricing link, in the page or its menus. (The dollar amounts
+  // inside the product pictures are loads and invoices, not what it costs.)
+  await expect(page.getByText(/a month|pricing/i)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /pric/i })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'See the price' }).click();
-  await expect(page).toHaveURL(/\/pricing$/);
-
-  // The published table, worked out rather than "from $99".
-  await expect(page.getByRole('cell', { name: '$135' })).toBeVisible();
-  await expect(page.getByText('14 days').first()).toBeVisible();
+  await page.getByRole('link', { name: 'See how it works' }).click();
+  await expect(page).toHaveURL(/\/#how$/);
 
   await page.getByRole('link', { name: 'Start free' }).first().click();
   await expect(page).toHaveURL(/\/signup$/);
 });
 
-test('the terms and the privacy notice are one click from any page', async ({ page }) => {
+test('an old link to the price page lands on the home page', async ({ page }) => {
   await page.goto('/pricing');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(
+    page.getByRole('heading', { name: /the whole job, in one place/i }),
+  ).toBeVisible();
+});
+
+test('the terms and the privacy notice are one click from any page', async ({ page }) => {
+  await page.goto('/');
 
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
   await expect(page).toHaveURL(/\/privacy$/);

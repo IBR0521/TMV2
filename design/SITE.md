@@ -1,6 +1,6 @@
 # The public site — how it is built, and why
 
-The public site (`app/(site)`: home, pricing, terms, privacy) has its own
+The public site (`app/(site)`: home, terms, privacy) has its own
 small design language in `src/ui/site`. The app's kit (CLAUDE.md rule 7) still
 governs every screen inside the product, and the site *shows* those screens
 rather than imitating them.
@@ -53,4 +53,4 @@ true (the price, the trial, unlimited users, data export).
 - **No scroll animation.** The previous version hid content until a script
   revealed it, and the script failed: everything under the hero was blank.
   Content is always visible. Only hover states move.
-- **Every price is computed** from `src/domain/pricing`, never typed.
+- **No price on the site** (owner, 15 December 2026) until carriers have used it. When it returns, every price is computed from `src/domain/pricing`, never typed.

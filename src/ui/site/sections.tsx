@@ -1,13 +1,4 @@
 import Link from "next/link";
-import {
-  EXTRA_TRUCK_CENTS,
-  INCLUDED_TRUCKS,
-  money,
-  MONTHLY_CENTS,
-  monthlyFor,
-  perTruckCents,
-  priceWords,
-} from "@/domain/pricing";
 import { TRIAL_DAYS } from "@/domain/trial";
 import { AmountRow, Button, Cell, CellGroup, CellLabel, Panel, PanelHeader, StatusChip } from "../index";
 import { DispatchPreview } from "../previews/DispatchPreview";
@@ -15,19 +6,22 @@ import { DriverPreview } from "../previews/DriverPreview";
 import { LoadPreview } from "../previews/LoadPreview";
 import { TodayPreview } from "../previews/TodayPreview";
 import { Phone, Screen } from "./frames";
-import { PriceTable } from "./pieces";
 import "./site.css";
 
 /**
  * The public home page, below the nav. design/SITE.md says why it is shaped
  * like this: it follows the order every TMS site measured there uses — the
  * product up front, short proof, the problem, how it works one feature per
- * row, everything else, the price, questions, one closing call.
+ * row, everything else, questions, one closing call.
  *
  * The pictures are the app's own approved screens, not drawings of them.
  *
  * No testimonials nobody gave, no logos nobody agreed to, no numbers that
- * cannot be stood behind. Every price is computed from src/domain/pricing.
+ * cannot be stood behind.
+ *
+ * No price, on the owner's decision of 15 December 2026: until carriers have
+ * used it and said so, TruckMates is not asking strangers to pay. Billing
+ * stays built (Settings → Plan, Paddle); only the public page came down.
  */
 
 const PAINS = [
@@ -98,8 +92,6 @@ const QS = [
     "It stays readable and exportable. You are never locked out of your own invoices.",
   ],
 ] as const;
-
-const SIZES = [5, 10, 20, 30, 50];
 
 function Arrow() {
   return (
@@ -224,12 +216,12 @@ export function HomeSections() {
             <Link className="btn btn-primary" href="/signup">
               Start free <Arrow />
             </Link>
-            <Link className="btn btn-secondary" href="/pricing">
-              See the price
+            <Link className="btn btn-secondary" href="/#how">
+              See how it works
             </Link>
           </div>
           <p className="fine">
-            {TRIAL_DAYS} days free · No card · {priceWords()}
+            {TRIAL_DAYS} days free · No card
           </p>
         </div>
         <div className="hero-shot">
@@ -256,12 +248,8 @@ export function HomeSections() {
             <div className="proof-v">Owner, dispatch, accounting and every driver. No seat fees.</div>
           </div>
           <div>
-            <div className="proof-k">
-              {money(MONTHLY_CENTS)} a month, published
-            </div>
-            <div className="proof-v">
-              {INCLUDED_TRUCKS} trucks included, then {money(EXTRA_TRUCK_CENTS)} a truck. No sales call.
-            </div>
+            <div className="proof-k">A driver app included</div>
+            <div className="proof-v">Stops, photos and signed PODs from the driver&rsquo;s phone.</div>
           </div>
           <div>
             <div className="proof-k">{TRIAL_DAYS} days free</div>
@@ -437,53 +425,6 @@ export function HomeSections() {
         </div>
       </section>
 
-      {/* ---- price ---- */}
-      <section className="section" id="price">
-        <div className="wrap">
-          <div className="section-head center">
-            <span className="eyebrow">Pricing</span>
-            <h2 className="h2">One published price. It does not grow with your team.</h2>
-          </div>
-          <div className="price">
-            <div className="price-card">
-              <div className="price-name">TruckMates</div>
-              <div className="price-big">
-                <b>{money(MONTHLY_CENTS)}</b>
-                <span>a month</span>
-              </div>
-              <div className="price-then">
-                Includes {INCLUDED_TRUCKS} trucks. Then {money(EXTRA_TRUCK_CENTS)} a truck a month.
-              </div>
-              <ul className="checks">
-                <li>Unlimited users and drivers</li>
-                <li>Every feature, at every size</li>
-                <li>Rate con reading included</li>
-                <li>{TRIAL_DAYS}-day trial, no card</li>
-              </ul>
-              <div className="actions">
-                <Link className="btn btn-primary" href="/signup">
-                  Start free <Arrow />
-                </Link>
-              </div>
-            </div>
-            <div className="price-table-card">
-              <h3>What your fleet would pay</h3>
-              <p className="fine">Monthly, by number of active trucks.</p>
-              <PriceTable
-                caption=""
-                head={["Trucks", "A month", "Per truck"]}
-                rows={SIZES.map((n) => [String(n), money(monthlyFor(n)), money(perTruckCents(n))])}
-              />
-              <p className="fine">
-                <Link className="tlink" href="/pricing">
-                  Full pricing and yearly plans
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ---- questions ---- */}
       <section className="section white">
         <div className="wrap">
@@ -510,9 +451,6 @@ export function HomeSections() {
           <div className="actions">
             <Link className="btn btn-primary" href="/signup">
               Start free <Arrow />
-            </Link>
-            <Link className="btn btn-on-dark" href="/pricing">
-              See pricing
             </Link>
           </div>
         </div>

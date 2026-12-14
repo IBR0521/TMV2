@@ -77,17 +77,26 @@ test('a week of work becomes pay the driver can read', async ({ browser }) => {
   // The worker does the building; this is the office being told it was asked.
   await expect(officePage.getByText(/Building the week/)).toBeVisible({ timeout: 30_000 });
 
+  /*
+   * Both facts, in the same retry.
+   *
+   * Building a week is two writes by the worker: the settlement, and then
+   * the exceptions on it. Waiting only for the driver's name meant the page
+   * could be fetched in the gap between them — never on a laptop, where the
+   * two land in the same breath, and intermittently in CI, where they do not.
+   * The failure then read as "the no-POD exception is broken", which it was
+   * not.
+   */
   await expect(async () => {
     await officePage.goto('/pay');
-    await expect(officePage.getByRole('region', { name: 'Settlements' })).toContainText(
-      driverName,
-      { timeout: 5_000 },
-    );
+    const settlements = officePage.getByRole('region', { name: 'Settlements' });
+    await expect(settlements).toContainText(driverName, { timeout: 5_000 });
+    // The load has no POD, so it is held out and the settlement comes to
+    // nothing until somebody decides.
+    await expect(settlements.getByText('Needs a look').first()).toBeVisible({
+      timeout: 5_000,
+    });
   }).toPass({ timeout: 90_000 });
-
-  // The exception first: the load has no POD, so it is held out and the
-  // settlement comes to nothing until somebody decides.
-  await expect(officePage.getByText('Needs a look').first()).toBeVisible();
   await expect(officePage.getByRole('button', { name: /^Approve all/ })).toBeHidden();
 
   await officePage.getByRole('link', { name: driverName }).click();

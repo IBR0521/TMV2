@@ -15,7 +15,25 @@ import { arrangeALoad, inviteTheDriver } from './support/driver';
  */
 test.setTimeout(240_000);
 
-const today = (): string => new Date().toISOString().slice(0, 10);
+/**
+ * Today in the carrier's own timezone, which is the one a week is cut in.
+ *
+ * This was new Date().toISOString().slice(0, 10) — UTC — and that agrees with
+ * Chicago for eighteen hours a day. In the other six it does not, and when
+ * those six fall on a Sunday night the test marks a load delivered into last
+ * week and then asks for this one to be built. It contains nothing, and the
+ * failure reads as though settlements are broken.
+ *
+ * Which is how it went: green all evening, red at midnight UTC, red in CI,
+ * and the first guess was whatever had been changed an hour earlier.
+ *
+ * en-CA for the formatting, because it writes dates the way the date input
+ * wants them.
+ */
+const CARRIER_ZONE = 'America/Chicago';
+
+const today = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: CARRIER_ZONE }).format(new Date());
 
 async function aWeekOfWork(browser: Browser) {
   const office = await browser.newContext();

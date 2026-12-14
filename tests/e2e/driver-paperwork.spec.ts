@@ -87,7 +87,10 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   await expect(officePage.getByText(/no reading key is set up yet/)).toBeVisible();
 
   // Accepting it runs the same service the automatic move would have run.
-  await officePage.getByRole('button', { name: 'Accept' }).first().click();
+  await officePage.getByRole('button', { name: 'Mark delivered' }).first().click();
+  // Wait for the card to clear before leaving: going straight to another page
+  // can cut the request off on its way out.
+  await expect(officePage.getByText(/has a signed POD on its last stop/)).toBeHidden({ timeout: 30_000 });
 
   await officePage.goto('/loads');
   await expect(officePage.getByText('Delivered').first()).toBeVisible({ timeout: 30_000 });

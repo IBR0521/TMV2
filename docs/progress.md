@@ -2463,3 +2463,53 @@ Next / open:
   passed locally against the production build; if CI differs by more than
   the 2% tolerance, re-render from CI's report rather than loosening it.
 - Part 2 (keeping track) is next and needs the owner's go-ahead.
+
+### 14 December 2026 — the platform, part 2: keeping track
+
+The owner's answer to "what is hard to track": where each load is, the
+money, paperwork, and drivers and trucks. Four pieces, one commit each.
+
+Done:
+- **Every load says where it is in the whole job.** A progress line under
+  the title: Booked, Dispatched, In transit, Delivered, Invoiced, Paid,
+  Driver paid, each with its day; the waiting step says why in words, in
+  orange when late ("Not invoiced · 6 days", "Overdue 3 days"). Nothing
+  new is stored (rule 3): `src/domain/journey.ts` decides, from facts read
+  by `src/server/services/journey.ts` out of the audit log, stops,
+  invoices, payments and settlement lines. `StepTrack` joins the kit, as
+  approved.
+- **The Loads list answers what is happening.** Views: Needs a driver, On
+  the road (where each truck is heading, "Late" when an appointment passed
+  with nobody arriving), Not invoiced, Waiting on payment, All. Filters for
+  driver, customer and pickup date, all in the address. After delivery
+  the status chip is the money stage. Lanes read as cities from the
+  facility address (`cityOf`), every row is one line, and the kit table
+  gains `nowrap` and `truncate` columns. Miles moved to the load page.
+- **Today flags the work nobody did**, worked out on every read so a gap
+  leaves the moment it is closed: delivered and not invoiced after a day,
+  delivered with no POD while unpaid, pay still a draft two days after the
+  week ended. Each role sees what it can close. "Ready to bill" now counts
+  delivered loads on no invoice at all; the demo read $0 with five
+  waiting.
+- **Cards are short and their buttons say what they do**: "Assign", "Add
+  charge", "Mark in transit", "Create invoice", "Upload renewal" instead
+  of "Accept" on everything. Expiring paperwork reads "Luis Ortega · CDL /
+  Expires Dec 19, 2026 · 5 days left" and goes to the page where the
+  renewal is uploaded.
+
+Checks: typecheck, lint, UI guard (294 files), 1324 unit/action/RLS,
+e2e and visual 35/35 (new: `keeping-track.spec.ts`). The paperwork e2e
+now waits for its card to clear before leaving Today; it had been racing
+its own click.
+
+Next / open:
+- Cards already on a carrier's Today keep their old wording until their
+  rule runs again (most run each morning). Nothing to migrate.
+- "Ask for POD" is "Open load" for now: the office cannot message a
+  driver. Drivers already see a missing POD in their own paperwork list.
+- The "Send test event" button is still on Today; the Realtime e2e test
+  uses it. Hide it outside development if the owner agrees.
+- The gaps have no test of their own against a database yet; the rules
+  under them are covered in `tests/domain/journey.test.ts`.
+- Part 4 (layout: dispatch board bars, quick-view side panel) is next and
+  needs the owner's go-ahead.

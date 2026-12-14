@@ -48,11 +48,8 @@ export const maintenanceDueRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `${unit}: ${task} — ${words.toLowerCase()}`,
-        detail:
-          band === 'overdue'
-            ? 'It has gone past. Open a work order and get it booked in.'
-            : 'Open a work order so the shop and the cost are on the record.',
+        title: `${unit} · ${task}`,
+        detail: band === 'overdue' ? `${words}. Book it in.` : `${words}. Open a work order to book it.`,
         dedupeKey: `maintenance.due:${scheduleId}:${band}`,
         subjectType: event.subjectType,
         subjectId: event.subjectId,

@@ -105,9 +105,8 @@ describe('the card it produces', () => {
       }),
     ));
 
-    expect(action?.title).toBe('Luis Ortega: CDL — 5 days left');
-    expect(action?.detail).toContain('Expires Dec 1, 2026');
-    expect(action?.detail).toContain('the driver page');
+    expect(action?.title).toBe('Luis Ortega · CDL');
+    expect(action?.detail).toBe('Expires Dec 1, 2026 · 5 days left');
     expect(action?.dedupeKey).toBe('compliance.expiring:doc-1:7');
   });
 
@@ -124,8 +123,8 @@ describe('the card it produces', () => {
       }),
     ));
 
-    expect(action?.title).toBe('Unit 117: Registration — 12 days left');
-    expect(action?.detail).toContain('the unit page');
+    expect(action?.title).toBe('Unit 117 · Registration');
+    expect(action?.detail).toContain('12 days left');
     expect(action?.subjectType).toBe('truck');
   });
 
@@ -142,8 +141,8 @@ describe('the card it produces', () => {
       }),
     ));
 
-    expect(action?.title).toBe('Dee Baker: Medical card — expired 3 days ago');
-    expect(action?.detail).toContain('Expired Nov 23, 2026');
+    expect(action?.title).toBe('Dee Baker · Medical card');
+    expect(action?.detail).toBe('Expired Nov 23, 2026 · 3 days ago');
     expect(action?.detail).not.toContain('Expires Nov 23, 2026');
   });
 
@@ -151,11 +150,12 @@ describe('the card it produces', () => {
     expect(cardsIn(complianceExpiringRule.handle(event({ documentId: 'doc-1' })))).toHaveLength(1);
   });
 
-  // A card nobody can act on would be worse than no card: accepting it is how
-  // the office says "dealt with".
-  it('can be accepted', () => {
+  // A card nobody can act on would be worse than no card: its one button
+  // goes to the page where the renewal is uploaded.
+  it('leads to where the renewal is uploaded', () => {
     const [action] = cardsIn(complianceExpiringRule.handle(event({ documentId: 'doc-1' })));
-    expect(action?.actionName).toBe('acknowledge');
+    expect(action?.actionName).toBe('open_paperwork');
+    expect(action?.actionParams).toMatchObject({ subjectKind: 'driver' });
   });
 });
 

@@ -36,8 +36,8 @@ export const loadBookedRule: Rule = {
         {
           kind: 'suggest',
           type: event.type,
-          title: `${number} needs a driver, and nobody is free`,
-          detail: 'Every active driver already has a load across the pickup day.',
+          title: `${number} needs a driver`,
+          detail: 'Nobody is free on the pickup day.',
           dedupeKey: `load.booked:${event.subjectId ?? event.id}`,
           subjectType: 'load',
           subjectId: event.subjectId,
@@ -52,8 +52,9 @@ export const loadBookedRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `${number}: ${candidate.driverName} on unit ${candidate.truckUnit ?? '—'}`,
-        detail: `${because}. Accepting puts them on the load; dispatching stays your call.`,
+        title: `${number} · ${candidate.driverName}, unit ${candidate.truckUnit ?? '—'}`,
+        // Assigning is not dispatching: that stays a separate decision.
+        detail: `${because}. Assigning does not dispatch.`,
         dedupeKey: `load.booked:${event.subjectId ?? event.id}`,
         subjectType: 'load',
         subjectId: event.subjectId,

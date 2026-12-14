@@ -73,6 +73,9 @@ this is for the owner to approve, change or cut.
 - **"Needs you" cards rewritten**: a short title, one line of detail, and
   the button that does the job ("Upload renewal", "Create invoice",
   "Ask for POD").
+- **Done 14 December 2026**, branch `keeping-track`: see docs/progress.md.
+  "Ask for POD" became "Open load": the office has no way to message a
+  driver yet.
 
 ### Part 3 — Clean-up
 - Remove developer notes and the test-event button from customer screens.

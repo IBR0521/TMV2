@@ -46,25 +46,28 @@ export const complianceExpiringRule: Rule = {
     const subjectKind = text(payload.subjectKind, event.subjectType);
     const expiresOn = text(payload.expiresOn, '');
 
-    const where =
-      subjectKind === 'driver' ? 'the driver page' : 'the unit page';
-
     return [
       {
         kind: 'suggest',
         type: event.type,
-        title: `${who}: ${kind} — ${expiryWords(daysLeft).toLowerCase()}`,
+        // Short: who and what. The when goes in the detail, and the button
+        // goes to the page where the renewal is uploaded.
+        title: `${who} · ${kind}`,
         detail:
           // Tense follows the fact: a card about a card that ran out last
           // week should not say the document "expires" next week.
-          (expiresOn === ''
-            ? ''
-            : `${daysLeft < 0 ? 'Expired' : 'Expires'} ${dayWords(expiresOn)}. `) +
-          `Upload the renewal on ${where}, then clear this card.`,
+          expiresOn === ''
+            ? expiryWords(daysLeft)
+            : daysLeft < 0
+              ? `Expired ${dayWords(expiresOn)} · ${expiryWords(daysLeft).replace(/^Expired /, '')}`
+              : daysLeft === 0
+                ? `Expires today, ${dayWords(expiresOn)}`
+                : `Expires ${dayWords(expiresOn)} · ${expiryWords(daysLeft)}`,
         dedupeKey: `compliance.expiring:${documentId}:${threshold}`,
         subjectType: subjectKind,
         subjectId: event.subjectId,
-        actionName: 'acknowledge',
+        actionName: 'open_paperwork',
+        actionParams: { subjectKind, subjectId: event.subjectId },
       },
     ];
   },

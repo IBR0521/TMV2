@@ -2307,3 +2307,48 @@ draft invoice without anything further.
 Still open, and named rather than built: nothing tells you when a load has
 changed since its invoice was **sent**. The invoice is right to stay as the
 customer has it, but the disagreement is silent.
+
+### 14 December 2026 — the reading is used, not just its stops
+
+The owner asked why the estimated costs on his load were zero and never
+moved. They are miles times a rate, and the load had no miles. Then the real
+question: the document had them, didn't it?
+
+It did, and the extraction had read them. `worker/ai/claude.ts` asks for
+`totalMiles` — "Total miles if the document states them. Do not estimate." —
+and the rate-con confirm screen writes them onto the load it creates. But the
+button on an existing load, "Make N stops from this", called `useTheReading`,
+which made stops and **nothing else**: not the broker, not their reference,
+not the miles, not the money. A load came out with seven stops and an
+estimate stuck at zero, and everything else sat on the page to be copied out
+by hand. The function's own comment calls that "not a feature" — one field
+further along, it was still doing it.
+
+It now takes the lot, under two rules.
+
+**Only into an empty field.** A figure a person typed is theirs, and a
+document does not overwrite it.
+
+**Only the parts that pass their own check.** The reading was refused, so
+something on it is wrong — but the refusal is per field, and the money
+failing says nothing about the miles. `checkDraft`'s problems are grouped by
+field, and each piece is applied only if its field is clean. So charges whose
+lines do not add up stay off, as does a mileage nobody could drive, while the
+broker and the reference go on. Nothing here books or invoices anything.
+
+The button now says **Use this reading · N stops**, because that is what it
+does.
+
+**A bug this uncovered:** the Details form seeds its boxes from props with
+`useState` and then owns them, so a load changed by anything other than the
+form itself saved correctly and went on showing the old blanks — the page
+lying about what is in the database. It is now keyed on the saved values, so
+it re-seeds when they change and never while somebody is typing.
+
+A notice saying what had been filled was written and then deleted: the panel
+holding it only renders while the load has no stops, so making them unmounts
+it before anyone could read it. The page shows the result instead.
+
+Covered by `tests/rls/use-the-reading.test.ts` — everything lands; a broken
+piece does not; a typed figure is never overwritten — and the refused-reading
+e2e now asserts the split on a real document.

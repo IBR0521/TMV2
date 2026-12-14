@@ -220,6 +220,54 @@ export function rulesForEvent(event: string): readonly AutomationRule[] {
   return AUTOMATION_RULES.filter((rule) => rule.event === event);
 }
 
+/**
+ * What a carrier can choose for each rule, in words.
+ *
+ * Three kinds of rule, and only the first has three real choices:
+ * - ones that can do the step themselves (mark a load in transit, draft the
+ *   invoice): do it, suggest it on Today, or off;
+ * - ones that tell a driver something: on or off, since a message is either
+ *   sent or not;
+ * - ones that can only ever suggest (detention, an expiring CDL): on or off.
+ * "auto" on a suggest-only rule would change nothing (the worker gives the
+ * card either way), so it is not offered as if it did.
+ */
+const ACTS_ALONE = new Set([
+  'stop.departed.in_transit',
+  'document.uploaded.delivered',
+  'load.delivered.invoice',
+  'fuel_import.completed',
+]);
+
+export type ModeChoice = { value: AutomationMode; label: string };
+
+export function modeChoices(key: string): ModeChoice[] {
+  if (ACTS_ALONE.has(key)) {
+    return [
+      { value: 'auto', label: 'Do it automatically' },
+      { value: 'suggest', label: 'Suggest it on Today' },
+      { value: 'off', label: 'Off' },
+    ];
+  }
+  const on = defaultModeFor(key) === 'off' ? 'suggest' : defaultModeFor(key);
+  return [
+    { value: on, label: 'On' },
+    { value: 'off', label: 'Off' },
+  ];
+}
+
+/** The rules a carrier sets, in the order Settings lists them. The test ping is not one. */
+export function settableRules(): readonly AutomationRule[] {
+  return AUTOMATION_RULES.filter((rule) => rule.key !== 'test.ping.acknowledge');
+}
+
+/** A stored mode shown as one of the rule's own choices (an old "auto" on an on/off rule reads as On). */
+export function shownMode(key: string, mode: AutomationMode): AutomationMode {
+  const choices = modeChoices(key);
+  if (choices.some((choice) => choice.value === mode)) return mode;
+  return mode === 'off' ? 'off' : choices[0]!.value;
+}
+
 export function defaultModeFor(key: string): AutomationMode {
   return AUTOMATION_RULES.find((rule) => rule.key === key)?.defaultMode ?? 'off';
 }
@@ -305,7 +353,7 @@ export function suggestionLink(
 
     return {
       href: `/loads/new?document=${documentId}`,
-      label: actionName === 'review_rate_con' ? 'Review' : 'Type it in',
+      label: actionName === 'review_rate_con' ? 'Review' : 'Open it',
     };
   }
 

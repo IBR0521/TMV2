@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { checkDraft, type RateConDraft } from '../../src/domain/rate-con';
+import { checkDraft, refusalSentence, type RateConDraft } from '../../src/domain/rate-con';
 import type { Json } from '../../src/server/db/database.types';
 import { serviceDb } from '../db';
 import { documentReader } from './index';
@@ -308,10 +308,7 @@ export async function readDocument(
     // The draft is wrong in a way arithmetic can prove, so it is not offered as
     // a load at all. What it said is kept, because the first thing anyone will
     // ask is what it got wrong.
-    const because =
-      checked.problems.length === 1
-        ? `The reading does not hold up: ${checked.problems[0]!.what}.`
-        : `The reading does not hold up: ${checked.problems.map((p) => p.what).join('; ')}.`;
+    const because = refusalSentence(checked.problems.map((p) => p.what));
 
     await finish(companyId, documentId, {
       extraction_status: 'failed',

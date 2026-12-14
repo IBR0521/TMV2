@@ -278,3 +278,36 @@ export function matchFacility(
 
   return null;
 }
+
+/**
+ * Why a reading cannot become a load, in one plain sentence: "No pickup and
+ * no rate on it." It used to read "The reading does not hold up: no pickup on
+ * the document; no rate on the document", which sounds like the AI failed
+ * when it read the document perfectly well and the document is simply not a
+ * complete rate con (a BOL, say).
+ */
+const SHORT: Record<string, string> = {
+  'no pickup on the document': 'no pickup',
+  'no delivery on the document': 'no delivery',
+  'no rate on the document': 'no rate',
+};
+
+export function refusalSentence(whats: readonly string[]): string {
+  if (whats.length === 0) return 'It is not complete enough to book.';
+  const allShort = whats.every((what) => SHORT[what] !== undefined);
+  const parts = whats.map((what) => SHORT[what] ?? what);
+  const list =
+    parts.length === 1
+      ? parts[0]!
+      : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const sentence = `${list}${allShort ? ' on it' : ''}.`;
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+/** The same sentence, from one stored the old way on a document already read. */
+export function plainRefusal(stored: string | null): string | null {
+  if (stored === null) return null;
+  const prefix = /^(The|That) reading does not hold up: /;
+  if (!prefix.test(stored)) return stored;
+  return refusalSentence(stored.replace(prefix, '').replace(/\.$/, '').split('; '));
+}

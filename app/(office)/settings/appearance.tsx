@@ -25,7 +25,7 @@ export function AppearanceSetting() {
     <Panel label="Appearance">
       <PanelHeader title="Appearance" />
       <FormGrid columns={2}>
-        <Field label="Colours" hint="Applies to this browser. Match my computer turns light or dark with it.">
+        <Field label="Colors" hint="Applies to this browser. Match my computer turns light or dark with it.">
           <Select
             name="appearance"
             value={appearance}

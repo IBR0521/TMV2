@@ -26,7 +26,7 @@ export default async function PaymentsPage() {
     <>
       <Breadcrumb items={[{ label: 'Billing', href: '/billing' }, { label: 'Payments' }]} />
 
-      <PageHeader title="Payments" subtitle="Record a cheque once and split it across invoices" />
+      <PageHeader title="Payments" subtitle="Record a check once and split it across invoices" />
 
       <Panel label="Record a payment">
         <PanelHeader title="Record a payment" />

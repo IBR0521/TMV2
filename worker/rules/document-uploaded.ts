@@ -39,8 +39,10 @@ export const documentUploadedRule: Rule = {
       return [
         {
           ...shared,
-          title: 'A rate con could not be read',
-          detail: `${reading.because ?? 'Nothing was read from it.'} Open it to type the load in.`,
+          // Read, but not bookable as it is: usually a BOL or a manifest,
+          // which has stops and no rate. Not "could not be read" — it was.
+          title: 'Rate con needs a look',
+          detail: reading.because ?? 'Nothing could be read from it.',
           actionName: 'open_document',
           actionParams: { documentId: reading.documentId },
         },

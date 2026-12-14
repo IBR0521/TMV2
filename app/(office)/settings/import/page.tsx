@@ -40,7 +40,7 @@ export default async function ImportPage() {
             Invoices that were sent, payments that were received and costs that were paid, in the
             window you pick. Drafts and voids stay out. The IIF file posts to {ACCOUNTS.receivable},{' '}
             {ACCOUNTS.income}, {ACCOUNTS.undeposited} and {ACCOUNTS.bank}; QuickBooks offers to
-            create any account it does not recognise, and your bookkeeper renames them once.
+            create any account it does not recognize, and your bookkeeper renames them once.
           </Notice>
           <Exporter from={from} to={to} />
         </Panel>

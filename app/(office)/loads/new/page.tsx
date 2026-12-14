@@ -4,6 +4,7 @@ import { requireRole } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listCustomers } from '@/server/services/customers';
 import { getRateCon } from '@/server/services/rate-con';
+import { plainRefusal } from '@/domain/rate-con';
 import { LoadForm } from '../load-form';
 import { RateConDrop } from './rate-con-drop';
 import { ReadingPoll } from './reading-poll';
@@ -123,11 +124,13 @@ export default async function NewLoadPage({
           <TextLink href={`/loads/new?document=${view.documentId}`}>check again</TextLink>.
         </Notice>
       ) : (
-        <Notice tone="warning" label="Not read">
-          {view.problem ?? 'Nothing could be read from that document.'}{' '}
+        <Notice tone="warning" label={view.refused === null ? 'Not read' : 'Read, but can’t be booked'}>
+          {plainRefusal(view.problem) ?? 'Nothing could be read from that document.'}{' '}
           {view.refused === null
-            ? 'The file is saved on the load once you have typed it in.'
-            : 'What it did read is below, to copy from. The file is saved on the load once you have typed it in.'}
+            ? 'Type the load in below; the file goes on the load.'
+            : (view.refused.stops ?? []).length === 0
+              ? 'What it did read is below. Type the load in; the file goes on the load.'
+              : `Create the load below, and on its page the ${(view.refused.stops ?? []).length} stops it found go on in one click.`}
         </Notice>
       )}
 

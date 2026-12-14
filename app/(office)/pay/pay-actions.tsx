@@ -59,12 +59,12 @@ export function PayActions({
       <FormGrid columns={3}>
         <Field
           label="Build a week"
-          hint="A day in it. Empty builds the week that has just closed."
+          hint="Pick any day in the week. Leave it empty for the week that just ended."
         >
           <Input
+            type="date"
             value={buildDay}
             aria-label="A day in the week to build"
-            placeholder="2026-11-25"
             onChange={(event) => setBuildDay(event.target.value)}
           />
         </Field>

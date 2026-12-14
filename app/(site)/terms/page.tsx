@@ -4,6 +4,7 @@ import { EXTRA_TRUCK_CENTS, INCLUDED_TRUCKS, money, MONTHLY_CENTS } from '@/doma
 import { TRIAL_DAYS } from '@/domain/trial';
 import { Clause } from '../clause';
 import { LEGAL, legalIsReady } from '../legal';
+import { dayWords } from '@/domain/time';
 
 export const metadata = {
   title: 'Terms of service',
@@ -22,7 +23,7 @@ export default function TermsPage() {
   return (
     <>
       <PageHead tag="The agreement" title="Terms of service">
-        Last updated {LEGAL.updatedOn}.
+        Last updated {dayWords(LEGAL.updatedOn)}.
       </PageHead>
 
       <Prose>

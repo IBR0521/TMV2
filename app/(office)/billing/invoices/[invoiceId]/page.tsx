@@ -22,6 +22,7 @@ import { requireSection } from '@/server/guard';
 import { getInvoice } from '@/server/services/billing';
 import { listFactors } from '@/server/services/factoring';
 import { InvoiceActions } from './invoice-actions';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Invoice' };
 
@@ -65,7 +66,7 @@ export default async function InvoicePage({
 
       <PageHeader
         title={`Invoice ${invoice.invoiceNumber}`}
-        subtitle={`${invoice.customerName ?? 'No customer'} · issued ${invoice.issuedOn} · due ${invoice.dueOn}`}
+        subtitle={`${invoice.customerName ?? 'No customer'} · issued ${dayWords(invoice.issuedOn)} · due ${dayWords(invoice.dueOn)}`}
         status={
           invoice.overdue ? (
             <StatusChip tone="warning" dot>
@@ -169,7 +170,7 @@ export default async function InvoicePage({
               detail.payments.map((payment) => (
                 <ListRow
                   key={payment.id}
-                  label={payment.receivedOn}
+                  label={dayWords(payment.receivedOn)}
                   title={payment.reference ?? 'No reference'}
                   action={<Amount cents={payment.amountCents} />}
                 />

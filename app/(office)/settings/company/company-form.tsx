@@ -112,7 +112,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
 
         <Field
           label="Driver pay, cents a mile"
-          hint="A placeholder for the profit estimate until pay profiles arrive in phase 6."
+          hint="Used for the estimated profit on each load."
           error={first('driverPayCentsPerMile')}
         >
           <Input value={driverPay} aria-label="Driver pay in cents a mile" onChange={(e) => setDriverPay(e.target.value)} />
@@ -120,7 +120,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
 
         <Field
           label="Fuel, cents a mile"
-          hint="A placeholder until real routing and fuel purchases arrive in phase 7."
+          hint="Used for the estimated fuel cost on each load."
           error={first('fuelCentsPerMile')}
         >
           <Input value={fuel} aria-label="Fuel in cents a mile" onChange={(e) => setFuel(e.target.value)} />

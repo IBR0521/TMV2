@@ -1,4 +1,5 @@
 import type { Rule } from './types';
+import { dayWords } from '../../src/domain/time';
 
 /**
  * An invoice nobody has paid.
@@ -48,7 +49,7 @@ export const invoiceOverdueRule: Rule = {
         kind: 'suggest',
         type: event.type,
         title: `Invoice ${number} ${howLate}`,
-        detail: `${who} owes ${owed}${dueOn === null ? '' : `, due ${dueOn}`}. Open it to chase.`,
+        detail: `${who} owes ${owed}${dueOn === null ? '' : `, due ${dayWords(dueOn)}`}. Open it to chase.`,
         dedupeKey,
         subjectType: 'invoice',
         subjectId: event.subjectId,

@@ -25,6 +25,7 @@ import {
   voidAdvance,
 } from '@/server/actions/settlements';
 import type { DriverPay } from '@/server/services/settlements';
+import { dayWords } from '@/domain/time';
 
 /**
  * How this driver is paid (docs/spec/screens.md, row 13).
@@ -403,10 +404,10 @@ export function AdvancesPanel({
             title={advance.note ?? 'Advance'}
             subtitle={
               advance.voided
-                ? `${advance.paidOn} · voided`
+                ? `${dayWords(advance.paidOn)} · voided`
                 : advance.settlementNumber === null
-                  ? `${advance.paidOn} · comes off the next settlement`
-                  : `${advance.paidOn} · taken off ${advance.settlementNumber}`
+                  ? `${dayWords(advance.paidOn)} · comes off the next settlement`
+                  : `${dayWords(advance.paidOn)} · taken off ${advance.settlementNumber}`
             }
             value={<Amount cents={advance.amountCents} />}
             valueSub={

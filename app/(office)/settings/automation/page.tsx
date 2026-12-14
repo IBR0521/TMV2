@@ -14,7 +14,7 @@ export default async function Page() {
 
       <Panel>
         <PanelHeader title="Rules" />
-        <EmptyState title="Nothing here yet" hint="Choosing rule modes arrives in phase 3." />
+        <EmptyState title="Nothing here yet" hint="Choosing a mode for each rule is not available yet." />
       </Panel>
     </>
   );

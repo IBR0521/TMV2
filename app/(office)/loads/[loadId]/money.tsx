@@ -40,8 +40,7 @@ const dollars = (cents: number): string => (cents / 100).toFixed(2);
  * and this is a number.
  *
  * Only the lines billed to the customer are editable here. Driver pay and fuel
- * are estimates from rates per mile, not figures anybody typed, and they stay
- * that way until phases 6 and 7.
+ * are estimates from the company's rates per mile, not figures anybody typed.
  */
 export function Money({
   loadId,
@@ -277,12 +276,12 @@ export function Money({
           <div className="text-text-muted">
             {estimate.perMileCents === null
               ? 'Miles not entered yet'
-              : `${(estimate.perMileCents / 100).toFixed(2)} per mile`}
+              : `$${(estimate.perMileCents / 100).toFixed(2)} per mile`}
           </div>
           <div className="text-12 text-text-muted">
             {editing
               ? 'Updates when you save.'
-              : 'Driver pay and fuel are placeholders until phases 6 and 7.'}
+              : 'Driver pay and fuel are estimated from your rates per mile in Settings.'}
           </div>
         </Cell>
       </CellGroup>

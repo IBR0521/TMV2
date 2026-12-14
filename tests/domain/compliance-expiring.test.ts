@@ -106,7 +106,7 @@ describe('the card it produces', () => {
     ));
 
     expect(action?.title).toBe('Luis Ortega: CDL — 5 days left');
-    expect(action?.detail).toContain('Expires 2026-12-01');
+    expect(action?.detail).toContain('Expires Dec 1, 2026');
     expect(action?.detail).toContain('the driver page');
     expect(action?.dedupeKey).toBe('compliance.expiring:doc-1:7');
   });
@@ -143,8 +143,8 @@ describe('the card it produces', () => {
     ));
 
     expect(action?.title).toBe('Dee Baker: Medical card — expired 3 days ago');
-    expect(action?.detail).toContain('Expired 2026-11-23');
-    expect(action?.detail).not.toContain('Expires 2026-11-23');
+    expect(action?.detail).toContain('Expired Nov 23, 2026');
+    expect(action?.detail).not.toContain('Expires Nov 23, 2026');
   });
 
   it('produces one card, not several', () => {

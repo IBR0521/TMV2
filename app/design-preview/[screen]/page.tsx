@@ -6,12 +6,29 @@ import { TodayPreview } from "@/ui/previews/TodayPreview";
 import { DispatchPreview } from "@/ui/previews/DispatchPreview";
 import { LoadPreview } from "@/ui/previews/LoadPreview";
 import { DriverPreview } from "@/ui/previews/DriverPreview";
+// Proposed directions, December 2026. Additions only: the four approved
+// screens above keep their names, so tests/visual still shoots exactly what
+// it shot before and the baselines cannot move.
+import { DirectionsIndex } from "@/ui/directions/Index";
+import { SheetToday, SheetSite as SheetSiteStill } from "@/ui/directions/Sheet";
+import { SheetSite } from "@/ui/directions/SheetSite";
+import { BoardToday, BoardSite } from "@/ui/directions/Board";
+import { PaperToday, PaperSite } from "@/ui/directions/Paper";
 
 const SCREENS = {
   today: TodayPreview,
   dispatch: DispatchPreview,
   load: LoadPreview,
   driver: DriverPreview,
+
+  directions: DirectionsIndex,
+  "sheet-today": SheetToday,
+  "sheet-site": SheetSite,
+  "sheet-site-still": SheetSiteStill,
+  "board-today": BoardToday,
+  "board-site": BoardSite,
+  "paper-today": PaperToday,
+  "paper-site": PaperSite,
 } as const;
 
 export default async function DesignPreviewPage({ params }: { params: Promise<{ screen: string }> }) {

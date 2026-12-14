@@ -1,0 +1,461 @@
+/*
+  World 1 — SHEET.
+
+  Premise: dispatch is reading, not clicking. This is a working document, not
+  an application: a well-set freight bill. There are no cards. Hairline rules
+  separate things, type carries the hierarchy, and the only colour in the
+  whole screen is the amber that means somebody is late.
+
+  Neutral near-black, not blue-black: the blue tint is the single strongest
+  tell of a 2020s SaaS template, and removing it does more than any layout.
+
+  Scoped under .w-sheet. Nothing here leaks into the product.
+*/
+
+.w-sheet {
+  --ink: #ededee;
+  --ink-2: #9a9a9d;
+  --ink-3: #6b6b6f;
+  --paper: #0b0b0c;
+  --paper-2: #101011;
+  --rule: #232325;
+  --rule-strong: #35353a;
+  --late: #d9a441;
+  --font: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+  --mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 200px 1fr;
+}
+
+/* ---- the rail: no pills, no fills. position and weight only ---- */
+
+.w-sheet .rail {
+  border-right: 1px solid var(--rule);
+  padding: 28px 0 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.w-sheet .mark {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 500;
+  padding: 0 20px 28px;
+  color: var(--ink);
+}
+
+.w-sheet .nav a {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 20px;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+}
+
+.w-sheet .nav a.on {
+  color: var(--ink);
+  border-left-color: var(--ink);
+}
+
+.w-sheet .nav .n {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.w-sheet .rail .who {
+  margin-top: auto;
+  padding: 16px 20px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+.w-sheet .rail .who b {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+/* ---- the sheet itself ---- */
+
+.w-sheet .sheet {
+  padding: 28px 40px 80px;
+  max-width: 1180px;
+}
+
+.w-sheet .masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.w-sheet .masthead h1 {
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.w-sheet .masthead .date {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+
+/* ---- the figures: a row of numbers, divided by rules, no boxes ---- */
+
+.w-sheet .figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-sheet .fig {
+  padding: 22px 24px 20px 0;
+}
+
+.w-sheet .fig + .fig {
+  padding-left: 24px;
+  border-left: 1px solid var(--rule);
+}
+
+.w-sheet .fig .k {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.w-sheet .fig .v {
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  margin-top: 10px;
+  line-height: 1;
+}
+
+.w-sheet .fig .s {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 8px;
+}
+
+.w-sheet .fig .s.late {
+  color: var(--late);
+}
+
+/* ---- the work: rows on rules. the whole point of this world ---- */
+
+.w-sheet .block {
+  margin-top: 36px;
+}
+
+.w-sheet .block > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.w-sheet .block h2 {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.w-sheet .block h2 span {
+  font-family: var(--mono);
+  color: var(--ink-3);
+  margin-left: 8px;
+  letter-spacing: 0;
+}
+
+.w-sheet .block .more {
+  font-size: 12px;
+  color: var(--ink-3);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule-strong);
+  padding-bottom: 1px;
+}
+
+.w-sheet .rows {
+  border-top: 1px solid var(--rule-strong);
+}
+
+.w-sheet .row {
+  display: grid;
+  grid-template-columns: 136px 1fr auto;
+  align-items: baseline;
+  gap: 20px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-sheet .row .kind {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding-top: 2px;
+}
+
+.w-sheet .row .what {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.w-sheet .row .what .num,
+.w-sheet .row .what .money {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.w-sheet .row .what .money {
+  color: var(--ink);
+}
+
+.w-sheet .row .what .sep {
+  color: var(--ink-3);
+  padding: 0 6px;
+}
+
+.w-sheet .row .what .quiet {
+  color: var(--ink-2);
+}
+
+/* The action is a word with a rule under it. One of them is the next thing
+   to do, and it is the only thing on the screen set in full white. */
+.w-sheet .do {
+  font-size: 13px;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  padding: 0 0 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.w-sheet .do.first {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+/* ---- trucks, as a column of the same rules ---- */
+
+.w-sheet .two {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 48px;
+  align-items: start;
+}
+
+.w-sheet .truck {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-sheet .truck .unit {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.w-sheet .truck .driver,
+.w-sheet .truck .where {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+.w-sheet .truck .state {
+  font-size: 12px;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.w-sheet .truck .state.late {
+  color: var(--late);
+}
+
+/* ---- the website, same world ---- */
+
+.w-sheet.site {
+  display: block;
+  grid-template-columns: none;
+}
+
+.w-sheet .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 40px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-sheet .top nav {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.w-sheet .top a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.w-sheet .lede {
+  padding: 96px 40px 72px;
+  max-width: 1180px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.w-sheet .lede h1 {
+  font-size: 56px;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  margin: 0;
+  /* Wide enough that each written line stays one line: the break in this
+     headline is a decision, not something the container does to it. */
+  max-width: 30ch;
+}
+
+.w-sheet .lede h1 em {
+  font-style: normal;
+  color: var(--ink-3);
+}
+
+.w-sheet .lede p {
+  margin: 26px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 54ch;
+}
+
+.w-sheet .lede .acts {
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.w-sheet .start {
+  font-size: 14px;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  padding: 11px 20px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.w-sheet .terms {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* The spine of the site: the job, as a numbered run of rules. */
+.w-sheet .run {
+  max-width: 1180px;
+  padding: 0 40px 96px;
+}
+
+.w-sheet .step {
+  display: grid;
+  grid-template-columns: 64px 180px 1fr;
+  gap: 24px;
+  padding: 30px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: baseline;
+}
+
+.w-sheet .step .no {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.w-sheet .step h3 {
+  font-size: 15px;
+  font-weight: 500;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.w-sheet .step p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+.w-sheet .price {
+  max-width: 1180px;
+  padding: 0 40px 120px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--rule-strong);
+}
+
+.w-sheet .price > div {
+  padding: 32px 24px 0 0;
+}
+
+.w-sheet .price > div + div {
+  padding-left: 24px;
+  border-left: 1px solid var(--rule);
+}
+
+.w-sheet .price .k {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.w-sheet .price .v {
+  font-family: var(--mono);
+  font-size: 26px;
+  margin-top: 10px;
+  letter-spacing: -0.02em;
+}
+
+.w-sheet .price .s {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+/* The page behind the page: without this the app's own near-black shows
+   below the fold and every direction is judged against a stray blue band. */
+body:has(.w-sheet) {
+  background: #0b0b0c;
+}

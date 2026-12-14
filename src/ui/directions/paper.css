@@ -1,0 +1,484 @@
+/*
+  World 3 — PAPER.
+
+  Premise: freight already runs on paper, and that paper is well designed —
+  rate confirmations, bills of lading, weigh tickets, fuel receipts. They are
+  ruled, they are set in tabular figures, and nobody has ever been confused by
+  one. This world takes that seriously instead of imitating other software.
+
+  NOTE FOR THE OWNER: this one knowingly breaks a rule in CLAUDE.md — "Dark
+  mode is the default". It is here because the blue-black-with-blue-accent is
+  the single strongest reason the product reads as a 2020s template, and the
+  cleanest way to see whether that matters is to look at the opposite. Reject
+  it on purpose if you want dark; do not reject it by accident.
+
+  Warm paper, true ink, one red that means attention and nothing else — the
+  colour a stamp would be, used as sparingly as a stamp.
+
+  Scoped under .w-paper.
+*/
+
+.w-paper {
+  --paper: #f3f0e9;
+  --paper-2: #ebe7dd;
+  --card: #fbfaf6;
+  --ink: #17171a;
+  --ink-2: #55555c;
+  --ink-3: #85858e;
+  --rule: #d8d2c4;
+  --rule-strong: #b3ab98;
+  --stamp: #b0392b;
+  --good: #3c6e52;
+  --font: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+  --mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
+
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 198px 1fr;
+}
+
+/* ---- rail ---- */
+
+.w-paper .rail {
+  background: var(--paper-2);
+  border-right: 1px solid var(--rule-strong);
+  padding: 24px 0 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.w-paper .mark {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0 18px 24px;
+}
+
+.w-paper .nav a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 18px;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-decoration: none;
+  border-left: 3px solid transparent;
+}
+
+.w-paper .nav a.on {
+  color: var(--ink);
+  font-weight: 500;
+  background: var(--card);
+  border-left-color: var(--stamp);
+}
+
+.w-paper .nav .n {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--stamp);
+}
+
+.w-paper .rail .who {
+  margin-top: auto;
+  padding: 14px 18px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+.w-paper .rail .who b {
+  display: block;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* ---- the form head: like the top of a freight bill ---- */
+
+.w-paper .main {
+  padding: 26px 32px 80px;
+  max-width: 1200px;
+}
+
+.w-paper .formhead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 12px;
+}
+
+.w-paper .formhead h1 {
+  font-size: 24px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.w-paper .formhead .date {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.w-paper .new {
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--ink);
+  color: var(--paper);
+  border: 0;
+  padding: 9px 17px;
+  border-radius: 2px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* ---- figures: boxed like the summary band on a bill ---- */
+
+.w-paper .band {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: 1px solid var(--rule-strong);
+  border-top: 0;
+  background: var(--card);
+}
+
+.w-paper .box {
+  padding: 15px 18px;
+}
+
+.w-paper .box + .box {
+  border-left: 1px solid var(--rule);
+}
+
+.w-paper .box .k {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.w-paper .box .v {
+  font-family: var(--mono);
+  font-size: 26px;
+  margin-top: 7px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.w-paper .box .s {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+
+.w-paper .box .s.flag {
+  color: var(--stamp);
+  font-weight: 500;
+}
+
+/* ---- the ruled list ---- */
+
+.w-paper .cols {
+  display: grid;
+  grid-template-columns: 1fr 318px;
+  gap: 32px;
+  margin-top: 30px;
+  align-items: start;
+}
+
+.w-paper .sheet {
+  border: 1px solid var(--rule-strong);
+  background: var(--card);
+}
+
+.w-paper .sheethead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--paper-2);
+}
+
+.w-paper .sheethead h2 {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin: 0;
+}
+
+.w-paper .sheethead a {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.w-paper .item {
+  display: grid;
+  grid-template-columns: 128px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-paper .item:last-child {
+  border-bottom: 0;
+}
+
+.w-paper .item .k {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.w-paper .item .t {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.w-paper .item .t .money {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.w-paper .item .t .quiet {
+  color: var(--ink-2);
+}
+
+.w-paper .btn {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.w-paper .btn.stamp {
+  background: var(--stamp);
+  border-color: var(--stamp);
+  color: #fdf6f4;
+}
+
+/* ---- trucks ---- */
+
+.w-paper .truck {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.w-paper .truck:last-child {
+  border-bottom: 0;
+}
+
+.w-paper .truck .unit {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.w-paper .truck .driver,
+.w-paper .truck .where {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 3px;
+}
+
+.w-paper .truck .state {
+  font-size: 12px;
+  text-align: right;
+  color: var(--ink-2);
+}
+
+.w-paper .truck .state.flag {
+  color: var(--stamp);
+  font-weight: 500;
+}
+
+.w-paper .truck .state.ok {
+  color: var(--good);
+}
+
+/* ---- site ---- */
+
+.w-paper.site {
+  display: block;
+  grid-template-columns: none;
+}
+
+.w-paper .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 36px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.w-paper .top nav {
+  display: flex;
+  gap: 26px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.w-paper .top a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.w-paper .hero {
+  padding: 92px 36px 64px;
+  max-width: 1120px;
+}
+
+.w-paper .hero .rule {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--stamp);
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--ink);
+  display: inline-block;
+}
+
+.w-paper .hero h1 {
+  font-size: 54px;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  margin: 28px 0 0;
+  max-width: 16ch;
+}
+
+.w-paper .hero p {
+  margin: 24px 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 54ch;
+}
+
+.w-paper .hero .acts {
+  margin-top: 34px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.w-paper .hero .terms {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+}
+
+.w-paper .run {
+  max-width: 1120px;
+  padding: 0 36px 100px;
+}
+
+.w-paper .run .runhead {
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-3);
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.w-paper .step {
+  display: grid;
+  grid-template-columns: 56px 160px 1fr;
+  gap: 20px;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--rule);
+  align-items: baseline;
+}
+
+.w-paper .step .no {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--stamp);
+}
+
+.w-paper .step h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.w-paper .step p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+.w-paper .pricewrap {
+  max-width: 1120px;
+  padding: 0 36px 110px;
+}
+
+.w-paper .price {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--rule-strong);
+  background: var(--card);
+}
+
+.w-paper .price > div {
+  padding: 22px 20px 24px;
+}
+
+.w-paper .price > div + div {
+  border-left: 1px solid var(--rule);
+}
+
+.w-paper .price .k {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.w-paper .price .v {
+  font-family: var(--mono);
+  font-size: 26px;
+  margin-top: 8px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.w-paper .price .s {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 7px;
+  line-height: 1.5;
+}
+
+/* The page behind the page: without this the app's own near-black shows
+   below the fold and every direction is judged against a stray blue band. */
+body:has(.w-paper) {
+  background: #f3f0e9;
+}

@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { cn } from "./cn";
 import { Button } from "./button";
 import { Amount } from "./data";
+import { UiLink } from "./link";
 
 /**
  * Dispatch board: trucks × days. Blocks span whole day columns.
@@ -14,7 +15,8 @@ function gridStyle(days: number): CSSProperties {
 export function Board({ days, children }: { days: Array<{ label: string; today?: boolean }>; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <div className="min-w-[760px]">
+      {/* Wide enough that a week's day columns still hold a city name. */}
+      <div style={{ minWidth: Math.max(760, 190 + days.length * 92) }}>
         <div className="grid border-b border-border text-12 text-text-muted" style={gridStyle(days.length)}>
           <div className="px-4.5 py-3">Truck</div>
           {days.map((d) => (
@@ -63,8 +65,11 @@ export function LoadBlock({
   span = 1,
   title,
   detail,
+  href,
 }: {
   kind: "load" | "late" | "free" | "suggested" | "home";
+  /** Where clicking the block goes: the load, opened beside the board. */
+  href?: string;
   /** 1-based day column where the block starts. */
   startDay: number;
   span?: number;
@@ -80,13 +85,24 @@ export function LoadBlock({
   } as const;
   const titleCls = kind === "suggested" ? "font-medium text-link" : kind === "free" || kind === "home" ? "" : "font-medium";
   const detailCls = kind === "late" ? "text-warning" : "text-text-secondary";
+  const cls = cn("rounded-sm px-2.5 py-1.75 text-12 min-w-0", styles[kind]);
+  const placed = { gridColumn: `${startDay + 1} / span ${span}` };
+  const inner = (
+    <>
+      <div className={cn(titleCls, href && "truncate")}>{title}</div>
+      {detail ? <div className={cn(detailCls, href && "truncate")}>{detail}</div> : null}
+    </>
+  );
+  if (href) {
+    return (
+      <UiLink href={href} scroll={false} className={cn(cls, "block hover:border-primary focus-visible:outline-2 focus-visible:outline-link")} style={placed}>
+        {inner}
+      </UiLink>
+    );
+  }
   return (
-    <div
-      className={cn("rounded-sm px-2.5 py-1.75 text-12", styles[kind])}
-      style={{ gridColumn: `${startDay + 1} / span ${span}` }}
-    >
-      <div className={titleCls}>{title}</div>
-      {detail ? <div className={detailCls}>{detail}</div> : null}
+    <div className={cls} style={placed}>
+      {inner}
     </div>
   );
 }
@@ -125,13 +141,25 @@ export function UnassignedLoad({
   );
 }
 
-/** Date range control: ‹ Nov 25 – Nov 28 ›. */
-export function DateRange({ label }: { label: string }) {
+/**
+ * Date range control: ‹ Nov 25 – Nov 28 ›. Give it the two addresses and the
+ * arrows go there; without them they are drawn and do nothing.
+ */
+export function DateRange({ label, previousHref, nextHref }: { label: string; previousHref?: string; nextHref?: string }) {
+  const arrow = "h-9 w-9 bg-surface border-0 text-text-secondary";
   return (
     <div className="flex items-center border border-border-input rounded-md overflow-hidden">
-      <button type="button" aria-label="Previous days" className="h-9 w-9 bg-surface border-0 text-text-secondary">‹</button>
-      <div className="px-3 text-13 border-x border-border-input leading-9">{label}</div>
-      <button type="button" aria-label="Next days" className="h-9 w-9 bg-surface border-0 text-text-secondary">›</button>
+      {previousHref ? (
+        <UiLink href={previousHref} aria-label="Previous days" className={cn(arrow, "flex items-center justify-center")}>‹</UiLink>
+      ) : (
+        <button type="button" aria-label="Previous days" className={arrow}>‹</button>
+      )}
+      <div className="px-3 text-13 border-x border-border-input leading-9 whitespace-nowrap">{label}</div>
+      {nextHref ? (
+        <UiLink href={nextHref} aria-label="Next days" className={cn(arrow, "flex items-center justify-center")}>›</UiLink>
+      ) : (
+        <button type="button" aria-label="Next days" className={arrow}>›</button>
+      )}
     </div>
   );
 }

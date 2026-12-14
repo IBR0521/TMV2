@@ -47,9 +47,9 @@ export function Button({
 }
 
 /** Text link: "View all", "Undo", "Dispatch board". */
-export function TextLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+export function TextLink({ href, children, className, scroll }: { href: string; children: ReactNode; className?: string; scroll?: boolean }) {
   return (
-    <UiLink href={href} className={cn("text-13 text-link hover:underline", className)}>
+    <UiLink href={href} scroll={scroll} className={cn("text-13 text-link hover:underline", className)}>
       {children}
     </UiLink>
   );

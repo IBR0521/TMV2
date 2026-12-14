@@ -82,17 +82,26 @@ function nextStopWords(load: LoadRow, officeZone: string) {
  * On the road is for watching trucks: where each is heading and who is
  * driving. Customer and profit are a click away on the load.
  */
-const columnsFor = (officeZone: string, onTheRoad: boolean): Column<LoadListRow>[] =>
-  allColumns(officeZone, onTheRoad).filter(
+const columnsFor = (officeZone: string, onTheRoad: boolean, here: string): Column<LoadListRow>[] =>
+  allColumns(officeZone, onTheRoad, here).filter(
     (column) => !onTheRoad || (column.key !== 'customer' && column.key !== 'profit'),
   );
 
-const allColumns = (officeZone: string, onTheRoad: boolean): Column<LoadListRow>[] => [
+/** The list as it is, with one load opened beside it. */
+const opening = (here: string, id: string): string => `${here}${here.includes('?') ? '&' : '?'}load=${id}`;
+
+const allColumns = (officeZone: string, onTheRoad: boolean, here: string): Column<LoadListRow>[] => [
   {
     key: 'number',
     header: 'Load',
     nowrap: true,
-    render: (load) => <TextLink href={`/loads/${load.id}`}>#{load.loadNumber}</TextLink>,
+    // Opens beside the list, so nobody loses their place; the panel has the
+    // button to the full page.
+    render: (load) => (
+      <TextLink href={opening(here, load.id)} scroll={false}>
+        #{load.loadNumber}
+      </TextLink>
+    ),
   },
   { key: 'status', header: 'Status', nowrap: true, render: status },
   { key: 'lane', header: 'Lane', truncate: true, render: lane },
@@ -199,8 +208,11 @@ export function LoadsList({
   onTheRoad,
   timezone,
   filters,
+  here,
 }: {
   rows: LoadListRow[];
+  /** This list's own address, views and filters included. */
+  here: string;
   title: string;
   /** On the road shows where each truck is heading instead of the pickup. */
   onTheRoad: boolean;
@@ -209,7 +221,7 @@ export function LoadsList({
   filters: Parameters<typeof Filters>[0];
 }) {
   const [sort, setSort] = useState<Sort>({ key: 'pickup', direction: 'asc' });
-  const columns = useMemo(() => columnsFor(timezone, onTheRoad), [timezone, onTheRoad]);
+  const columns = useMemo(() => columnsFor(timezone, onTheRoad, here), [timezone, onTheRoad, here]);
 
   const sorted = useMemo(() => {
     const factor = sort.direction === 'asc' ? 1 : -1;

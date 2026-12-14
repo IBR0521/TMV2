@@ -51,6 +51,7 @@ Pick the pattern, copy the closest preview, change the data. Do not invent layou
 | List (Loads, Invoices, Drivers…) | AppShell → PageHeader (SearchField + primary "New …") → Panel → PanelHeader → DataTable | `TodayPreview` header + DataTable |
 | Detail (Load, Invoice, Driver…) | AppShell → Breadcrumb → PageHeader (status chip; Edit + one primary next-step button) → Panel with StepTrack (where it is in the whole job) → Tabs → Columns (Panels · Timeline panel) | `LoadPreview` |
 | Board | AppShell → PageHeader → Columns (side Panel · Panel with Board) | `DispatchPreview` |
+| Quick view (a record beside a list or board) | SidePanel (Close, Escape) → SidePanelSections → footer Button to the full page; opened by a link that adds `?load=…` with `scroll={false}`, closed back to the list's own address | `app/(office)/loads/quick-view.tsx` |
 | Form (new = edit) | Panel → PanelHeader → FormGrid of Field + Input/Select → FormActions (secondary, then one primary) | — |
 | Driver app | DriverScreen → DriverCaption → DriverCard(s) → one Button size="xl" variant="primary" | `DriverPreview` |
 | Empty list | Panel → PanelHeader → EmptyState with one action | — |

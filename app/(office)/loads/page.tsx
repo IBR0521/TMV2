@@ -6,6 +6,7 @@ import { getCompany } from '@/server/services/companies';
 import { journeys } from '@/server/services/journey';
 import { listLoads, type LoadRow } from '@/server/services/loads';
 import { LoadsList, type LoadListRow } from './loads-list';
+import { LoadQuickView } from './quick-view';
 
 export const metadata = { title: 'Loads' };
 
@@ -77,7 +78,7 @@ function inRange(pickupDay: string | null, when: string, today: string): boolean
 export default async function LoadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; driver?: string; customer?: string; when?: string }>;
+  searchParams: Promise<{ view?: string; driver?: string; customer?: string; when?: string; load?: string }>;
 }) {
   const ctx = await requireSection('loads');
   const [loads, company] = await Promise.all([listLoads(ctx), getCompany(ctx)]);
@@ -170,6 +171,7 @@ export default async function LoadsPage({
             title={active.label}
             onTheRoad={active.key === 'transit'}
             timezone={company.timezone}
+            here={query(active.key)}
             filters={{
               view: active.key,
               driver,
@@ -182,6 +184,8 @@ export default async function LoadsPage({
           />
         </>
       )}
+
+      <LoadQuickView ctx={ctx} loadId={params.load} closeHref={query(active.key)} />
     </>
   );
 }

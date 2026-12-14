@@ -14,10 +14,13 @@ import { listLoads, type LoadRow } from './loads';
  * on Wednesday and a delivery on Friday occupies Wednesday to Friday because
  * that is what its stops say.
  *
- * The window is four days starting today in the carrier's own zone, which is
- * what the approved screen shows.
+ * The window is a week, starting today in the carrier's own zone unless the
+ * screen asks for another first day; the arrows move it a week at a time.
+ * Past days show what ran, delivered loads included, so last week can be
+ * looked back on; only today and later have "Available" gaps, because a gap
+ * yesterday is not something anybody can fill.
  */
-export const BOARD_DAYS = 4;
+export const BOARD_DAYS = 7;
 
 export type BoardDay = { date: string; label: string; today: boolean };
 
@@ -62,18 +65,17 @@ export type Board = {
   trucksForAssigning: { id: string; unit: string }[];
 };
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const when = new Date(`${date}T00:00:00Z`);
   when.setUTCDate(when.getUTCDate() + days);
   return when.toISOString().slice(0, 10);
 }
 
 function dayLabel(date: string, isToday: boolean): string {
-  const label = new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00Z`));
+  const at = new Date(`${date}T00:00:00Z`);
+  // "Mon 14": Intl puts the day first ("14 Mon") when given both parts.
+  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(at);
+  const label = `${weekday} ${at.getUTCDate()}`;
   return isToday ? `${label} · today` : label;
 }
 
@@ -85,7 +87,16 @@ function columnFor(iso: string | null, days: BoardDay[], timezone: string): numb
   return index === -1 ? null : index + 1;
 }
 
-export async function board(ctx: Ctx): Promise<Board> {
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A first day the screen asked for, if it is a real date; else today. */
+function firstDay(asked: string | undefined, today: string): string {
+  if (asked === undefined || !DAY.test(asked)) return today;
+  const parsed = new Date(`${asked}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== asked ? today : asked;
+}
+
+export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Board> {
   const { data: company, error: companyError } = await ctx.db
     .from('companies')
     .select('timezone')
@@ -94,11 +105,12 @@ export async function board(ctx: Ctx): Promise<Board> {
   if (companyError) fail(companyError, 'This company could not be read.');
 
   const timezone = company.timezone;
-  const start = todayInZone(timezone);
+  const today = todayInZone(timezone);
+  const start = firstDay(opts.from, today);
 
   const days: BoardDay[] = Array.from({ length: BOARD_DAYS }, (_, index) => {
     const date = addDays(start, index);
-    return { date, label: dayLabel(date, index === 0), today: index === 0 };
+    return { date, label: dayLabel(date, date === today), today: date === today };
   });
 
   const [loads, trucks, drivers, suggested, whereabouts] = await Promise.all([
@@ -147,7 +159,7 @@ export async function board(ctx: Ctx): Promise<Board> {
 
   // A load is on the board if any part of it falls in the window.
   const inWindow = (load: LoadRow): boolean => {
-    if (load.status === 'cancelled' || load.status === 'delivered') return false;
+    if (load.status === 'cancelled') return false;
     const from = columnFor(load.firstPickupAt, days, timezone);
     const to = columnFor(load.lastDeliveryAt, days, timezone);
     if (from !== null || to !== null) return true;
@@ -161,6 +173,17 @@ export async function board(ctx: Ctx): Promise<Board> {
   };
 
   const onBoard = loads.filter(inWindow);
+  // Still to run, for the questions about now: who is driving, who needs one.
+  const live = onBoard.filter((load) => load.status !== 'delivered');
+
+  const todayColumn = days.findIndex((day) => day.date === today);
+  const firstOpenDay =
+    todayColumn !== -1 ? todayColumn + 1 : (days[0]?.date ?? today) > today ? 1 : BOARD_DAYS + 1;
+
+  /** "Memphis → Atlanta": cities without their states, to fit a day column. */
+  const town = (city: string | null, place: string | null): string =>
+    city === null ? (place ?? '—') : city.replace(/, [A-Z]{2}$/, '');
+  const lane = (load: LoadRow): string => `${town(load.fromCity, load.from)} → ${town(load.toCity, load.to)}`;
 
   const blocksFor = (truckId: string): BoardBlock[] => {
     const mine = onBoard.filter((load) => load.truckId === truckId);
@@ -188,14 +211,17 @@ export async function board(ctx: Ctx): Promise<Board> {
         kind: overdue ? 'late' : 'load',
         startDay,
         span,
-        title: `#${load.loadNumber} ${load.from ?? '—'} → ${load.to ?? '—'}`,
-        detail: overdue ? 'Pickup time has passed' : load.customerName,
+        // Two short lines, because a week's day column is narrow: the number,
+        // then where it goes or what is wrong. The customer is one click
+        // away, in the panel the block opens.
+        title: overdue ? `#${load.loadNumber} · late` : load.status === 'delivered' ? `#${load.loadNumber} · delivered` : `#${load.loadNumber}`,
+        detail: lane(load),
       });
     }
 
     // What the rule suggested for this truck, drawn dashed over the gap it
     // would fill. It is a suggestion, not a booking, and looks like one.
-    for (const load of onBoard) {
+    for (const load of live) {
       if (load.driverId !== null) continue;
       if (suggestedTruck.get(load.id) !== truckId) continue;
 
@@ -212,13 +238,14 @@ export async function board(ctx: Ctx): Promise<Board> {
         startDay,
         span,
         title: `Suggested: #${load.loadNumber}`,
-        detail: `${load.from ?? '—'} → ${load.to ?? '—'}`,
+        detail: lane(load),
       });
     }
 
     // Whatever is left is a gap, and a gap is a truck earning nothing — which
-    // is the thing a dispatcher is looking for on this screen.
-    let day = 1;
+    // is the thing a dispatcher is looking for on this screen. Only from today
+    // on: an empty day last week is history, not an opening.
+    let day = firstOpenDay;
     while (day <= BOARD_DAYS) {
       if (covered.has(day)) {
         day += 1;
@@ -244,12 +271,12 @@ export async function board(ctx: Ctx): Promise<Board> {
     days,
     timezone,
     trucks: trucks.data.map((truck) => {
-      const running = onBoard.find((load) => load.truckId === truck.id && load.driverName !== null);
+      const running = live.find((load) => load.truckId === truck.id && load.driverName !== null);
       const owner = truck.owner_driver_id === null ? null : driverName.get(truck.owner_driver_id);
 
       // Whose phone to believe for this truck: the driver on the load it is
       // running, or the owner-operator it belongs to when it is sitting.
-      const drivingIt = onBoard.find((load) => load.truckId === truck.id)?.driverId ?? null;
+      const drivingIt = live.find((load) => load.truckId === truck.id)?.driverId ?? null;
       const whose = drivingIt ?? truck.owner_driver_id;
       const place = whose === null ? undefined : whereabouts.get(whose);
 
@@ -261,7 +288,7 @@ export async function board(ctx: Ctx): Promise<Board> {
         blocks: blocksFor(truck.id),
       };
     }),
-    unassigned: onBoard
+    unassigned: live
       .filter((load) => load.driverId === null)
       .sort((a, b) => (a.firstPickupAt ?? '').localeCompare(b.firstPickupAt ?? '')),
     drivers: drivers.data.map((row) => ({ id: row.id, name: row.name })),

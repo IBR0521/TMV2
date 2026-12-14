@@ -2002,3 +2002,41 @@ types, one of them excluding the format an iPhone writes.
 
 Next: Paddle is the last unbuilt thing in the plan. The worker still
 runs on the owner's laptop.
+
+## 14 December 2026 — slow, and a screen that showed the answer without giving it
+
+Two complaints from Steve, both right.
+
+**Five to ten seconds a click.** The functions were running in iad1
+(Washington) and the database is in ap-southeast-2 (Sydney), so every query
+crossed the Pacific — about 200ms each way. Worse, nothing memoised the
+session: `getSession` validates the token over the network and then reads a
+row, `getContext` calls it again, `requireContext` called both, and the shell
+and the page each did the whole thing. Seven crossings to work out who you
+are, before a page loaded anything: roughly 1.4 seconds of doing nothing.
+
+- `getSession` and `getContext` are wrapped in React `cache()`, so one request
+  asks once.
+- `requireContext` no longer resolves the session twice.
+- `vercel.json` pins the functions to `syd1`, beside the database.
+
+**"There is almost no way to manually edit or add something."** Half
+discoverability, half a hole I left:
+
+- The Money panel was a dead end — zeroes and no way out, which reads as
+  "you cannot touch this" rather than "it is on the next tab". It now links
+  to Charges, where Add charge has been all along.
+- "What was read" showed seven docks and made you type all seven in again.
+  There is now a button that makes the stops. It was left out on purpose and
+  the purpose was wrong: the checks that refused the reading were about money
+  and booking, and stops are neither. It writes no charge, no status and no
+  customer, so the load still cannot be booked until a person supplies what
+  was actually missing.
+- `zoneForState` reads a dock's time zone off its state, because a document
+  prints "04:00" meaning 04:00 at the dock. Thirteen states are split and get
+  the majority zone, which is a correct-looking guess, so the screen says the
+  docks came from the document and every one stays editable.
+
+**Next**
+- Measure the live site again once syd1 is deployed; if pages are still slow
+  the remaining suspect is cold starts, not distance.

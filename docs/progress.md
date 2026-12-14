@@ -2270,3 +2270,40 @@ edited either**, and the only actions on an invoice are Send, Send to the
 factor and Void. Lines derive from the load's charges, so the argument for
 fixing the load instead is real — but a draft invoice nobody can touch is
 worth deciding on rather than assuming.
+
+### 14 December 2026 — the first charge goes in where the rest are read
+
+Editing an amount in place only helps a load that already has amounts. On a
+load with no charges — a reading that failed, a load typed in by hand, the
+case the owner actually hit — the Money panel was a column of zeroes with one
+link out of it, to the Charges tab. The complaint that started this work was
+still true on exactly the loads where there is most to do.
+
+So the panel now adds the first one too. The header button says what it can
+do: **Add a charge** when there is nothing there, **Edit** when there is. Both
+open the same mode, and a new line sits in the same two slots as every row
+above it — what it is on the left (a Select of the charge kinds), what it
+comes to on the right (an `AmountInput`). The total adds it up live, before
+anything is saved, and one Save writes the edits and the new line together.
+
+A line added here is **billed to the customer and not paid to the driver**,
+because that is what the Revenue column means. A charge the driver is paid, or
+both, still goes through the Charges tab, where saying so is the point of the
+form. The new line is written last, so a failure part-way leaves the figures
+already on the load correct rather than half-written.
+
+Nothing new in the kit: `AmountRow`'s `amount` slot and `AmountInput` were
+added for the edit work in #21, and `Select` was already there.
+
+**Draft invoices keep themselves in step, and this rides on that.** The owner
+chose fixing the load over editing invoice lines, which turned out to be the
+architecture already: `refreshDraftInvoiceFor` rebuilds a draft invoice's
+lines from the load's charges on every charge save, and a *sent* invoice is
+deliberately left alone — that one is corrected by voiding it or billing the
+difference. Both halves are covered in `tests/rls/billing.test.ts`. Because
+the panel saves through the same `saveCharge`, a charge added here reaches the
+draft invoice without anything further.
+
+Still open, and named rather than built: nothing tells you when a load has
+changed since its invoice was **sent**. The invoice is right to stay as the
+customer has it, but the disagreement is silent.

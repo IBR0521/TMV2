@@ -13,9 +13,9 @@ import {
   Notice,
   Panel,
   PanelHeader,
-  TextLink,
+  Select,
 } from '@/ui';
-import { chargeKindLabel, parseMoneyToCents } from '@/domain/load';
+import { CHARGE_KINDS, type ChargeKind, chargeKindLabel, parseMoneyToCents } from '@/domain/load';
 import { useHydrated } from '@/client/use-hydrated';
 import { saveCharge } from '@/server/actions/loads';
 import type { ChargeView } from './charges';
@@ -62,6 +62,8 @@ export function Money({
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [newKind, setNewKind] = useState<ChargeKind>('linehaul');
+  const [newAmount, setNewAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const revenue = charges.filter((charge) => charge.billCustomer);
@@ -75,6 +77,8 @@ export function Money({
   function cancel() {
     setEditing(false);
     setDraft({});
+    setNewKind('linehaul');
+    setNewAmount('');
     setError(null);
   }
 
@@ -88,7 +92,9 @@ export function Money({
       (charge) => (draft[charge.id] ?? '') !== dollars(charge.amountCents),
     );
 
-    if (changed.length === 0) {
+    const adding = newAmount.trim() !== '';
+
+    if (changed.length === 0 && !adding) {
       setEditing(false);
       return;
     }
@@ -115,16 +121,45 @@ export function Money({
         }
       }
 
+      /*
+       * The new line last, so a failure part-way leaves the figures already
+       * on the load correct rather than half-written.
+       *
+       * Billed to the customer and not paid to the driver, because this is
+       * the Revenue column: that is what adding a line here means. A charge
+       * the driver is paid, or both, is the Charges tab, where saying so is
+       * the point of the form.
+       */
+      if (adding) {
+        const result = await saveCharge({
+          loadId,
+          kind: newKind,
+          description: '',
+          amount: newAmount,
+          billCustomer: true,
+          payDriver: false,
+        });
+
+        if (!result.ok) {
+          setError(`${chargeKindLabel(newKind)}: ${result.fieldErrors?.amount?.[0] ?? result.error}`);
+          return;
+        }
+      }
+
       setEditing(false);
       setDraft({});
+      setNewKind('linehaul');
+      setNewAmount('');
       router.refresh();
     });
   }
 
   /** Every figure in the draft reads as money, so a total can be trusted. */
   const parsed = revenue.map((charge) => parseMoneyToCents(draft[charge.id] ?? ''));
-  const allRead = parsed.every((cents) => cents !== null);
-  const liveTotal = parsed.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+  const addedCents = newAmount.trim() === '' ? 0 : parseMoneyToCents(newAmount);
+  const allRead = parsed.every((cents) => cents !== null) && addedCents !== null;
+  const liveTotal =
+    parsed.reduce<number>((sum, cents) => sum + (cents ?? 0), 0) + (addedCents ?? 0);
 
   return (
     <Panel label="Money">
@@ -140,11 +175,9 @@ export function Money({
                 {pending ? 'Saving' : 'Save'}
               </Button>
             </>
-          ) : revenue.length === 0 ? (
-            <TextLink href={`/loads/${loadId}?tab=charges`}>Add a charge</TextLink>
           ) : (
             <Button size="sm" onClick={start} disabled={!ready}>
-              Edit
+              {revenue.length === 0 ? 'Add a charge' : 'Edit'}
             </Button>
           )
         }
@@ -189,6 +222,39 @@ export function Money({
               />
             ),
           )}
+          {!editing ? null : (
+            /* The line being added, in the same two slots as every row above:
+               what it is on the left, what it comes to on the right. Billed
+               to the customer, because that is what the Revenue column means
+               — a line the driver is paid, or both, is the Charges tab, where
+               saying so is the point of the form. */
+            <AmountRow
+              label={
+                <Select
+                  value={newKind}
+                  aria-label="What the new charge is for"
+                  disabled={pending}
+                  onChange={(event) => setNewKind(event.target.value as ChargeKind)}
+                >
+                  {CHARGE_KINDS.map((value) => (
+                    <option key={value} value={value}>
+                      {chargeKindLabel(value)}
+                    </option>
+                  ))}
+                </Select>
+              }
+              amount={
+                <AmountInput
+                  value={newAmount}
+                  aria-label="New charge, dollars"
+                  placeholder="0.00"
+                  disabled={pending}
+                  onChange={(event) => setNewAmount(event.target.value)}
+                />
+              }
+            />
+          )}
+
           {editing && !allRead ? (
             /* A sum that quietly counts an unreadable line as nothing is a
                wrong number wearing the right clothes. Say nothing instead. */

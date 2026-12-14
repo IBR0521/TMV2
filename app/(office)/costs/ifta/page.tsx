@@ -185,7 +185,7 @@ export default async function IftaPage({
           action={
             chosen?.status === 'filed'
               ? undefined
-              : { label: 'Loads', href: '/loads?view=delivered' }
+              : { label: 'Loads', href: '/loads' }
           }
         />
         {quarter === null || quarter.lines.length === 0 ? (

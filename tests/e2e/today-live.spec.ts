@@ -30,7 +30,7 @@ test('a test event becomes a card on Today, live', async ({ page }) => {
   );
   expect(marker, 'the card arrived by a page reload, not over Realtime').toBe(true);
 
-  // Accepting it is the primary button on this screen, and it resolves the card.
-  await page.getByRole('button', { name: 'Accept' }).click();
+  // Its one button is the primary one on this screen, and it resolves the card.
+  await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('Nothing needs you')).toBeVisible({ timeout: 30_000 });
 });

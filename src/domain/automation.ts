@@ -260,17 +260,52 @@ export type SuggestionLink = { href: string; label: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * The button on a card that does something, named for what it does. "Accept"
+ * on every card meant nothing: accepting an expiring document, accepting a
+ * detention charge. The words follow the approved Today screen.
+ */
+const BUTTONS: Record<string, string> = {
+  assign_suggested_driver: 'Assign',
+  move_load_in_transit: 'Mark in transit',
+  move_load_delivered: 'Mark delivered',
+  draft_invoice_for_load: 'Create invoice',
+  add_detention_charge: 'Add charge',
+  add_lumper_charge: 'Add charge',
+  set_load_miles: 'Set miles',
+  open_work_order: 'Open work order',
+  match_fuel_now: 'Match fuel',
+  file_receipt: 'File receipt',
+  acknowledge: 'Got it',
+};
+
+export function suggestionButton(actionName: string | null): string {
+  return (actionName === null ? undefined : BUTTONS[actionName]) ?? 'Do it';
+}
+
 export function suggestionLink(
   actionName: string | null,
   params: Record<string, unknown>,
 ): SuggestionLink | null {
+  // Paperwork running out: the page where the renewal is uploaded.
+  if (actionName === 'open_paperwork') {
+    const subjectId = typeof params.subjectId === 'string' ? params.subjectId : null;
+    if (subjectId === null || !UUID.test(subjectId)) return null;
+    const driver = params.subjectKind === 'driver';
+
+    return {
+      href: driver ? `/fleet/drivers/${subjectId}` : `/fleet/units/${subjectId}`,
+      label: 'Upload renewal',
+    };
+  }
+
   if (actionName === 'review_rate_con' || actionName === 'open_document') {
     const documentId = typeof params.documentId === 'string' ? params.documentId : null;
     if (documentId === null || !UUID.test(documentId)) return null;
 
     return {
       href: `/loads/new?document=${documentId}`,
-      label: actionName === 'review_rate_con' ? 'Check it' : 'Open it',
+      label: actionName === 'review_rate_con' ? 'Review' : 'Type it in',
     };
   }
 
@@ -280,7 +315,7 @@ export function suggestionLink(
     const invoiceId = typeof params.invoiceId === 'string' ? params.invoiceId : null;
     if (invoiceId === null || !UUID.test(invoiceId)) return null;
 
-    return { href: `/billing/invoices/${invoiceId}`, label: 'Open it' };
+    return { href: `/billing/invoices/${invoiceId}`, label: 'Open invoice' };
   }
 
   // A quarter's return: read before it is typed into a state portal.
@@ -290,7 +325,7 @@ export function suggestionLink(
 
     return {
       href: year === null || quarter === null ? '/costs/ifta' : `/costs/ifta?q=${year}-${quarter}`,
-      label: 'Open it',
+      label: 'Open return',
     };
   }
 
@@ -306,7 +341,7 @@ export function suggestionLink(
     const settlementId = typeof params.settlementId === 'string' ? params.settlementId : null;
     if (settlementId === null || !UUID.test(settlementId)) return null;
 
-    return { href: `/pay/${settlementId}`, label: 'Open it' };
+    return { href: `/pay/${settlementId}`, label: 'Open settlement' };
   }
 
   // A week's pay is read before it is approved, and approving eight people's
@@ -316,7 +351,7 @@ export function suggestionLink(
 
     return {
       href: periodStart === null ? '/pay' : `/pay?period=${periodStart}`,
-      label: 'Open them',
+      label: 'Review pay',
     };
   }
 

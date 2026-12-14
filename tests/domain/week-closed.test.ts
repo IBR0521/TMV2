@@ -30,8 +30,8 @@ describe('the week closing', () => {
   it('says how many, how much, and how many need a look', () => {
     const [card] = cardsIn(weekClosedRule.handle(event(week)));
 
-    expect(card?.title).toBe('8 settlements are ready for Nov 23 – Nov 29');
-    expect(card?.detail).toBe('$14,230.00 in all. 2 need a look.');
+    expect(card?.title).toBe('Pay for Nov 23 – Nov 29');
+    expect(card?.detail).toBe('8 settlements, $14,230.00 in all. 2 need a look.');
   });
 
   it('says so plainly when nothing needs a look', () => {
@@ -43,7 +43,7 @@ describe('the week closing', () => {
   it('reads as one settlement when there is one', () => {
     const [card] = cardsIn(weekClosedRule.handle(event({ ...week, settlements: 1, needALook: 1 })));
 
-    expect(card?.title).toBe('1 settlement is ready for Nov 23 – Nov 29');
+    expect(card?.detail).toMatch(/^1 settlement, /);
     expect(card?.detail).toContain('1 needs a look.');
   });
 
@@ -57,11 +57,11 @@ describe('the week closing', () => {
     expect(card?.actionName).toBe('open_settlements');
     expect(suggestionLink('open_settlements', { periodStart: '2026-11-23' })).toEqual({
       href: '/pay?period=2026-11-23',
-      label: 'Open them',
+      label: 'Review pay',
     });
   });
 
   it('still leads somewhere when the period went missing', () => {
-    expect(suggestionLink('open_settlements', {})).toEqual({ href: '/pay', label: 'Open them' });
+    expect(suggestionLink('open_settlements', {})).toEqual({ href: '/pay', label: 'Review pay' });
   });
 });

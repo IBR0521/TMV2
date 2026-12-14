@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { suggestionLabelFor, suggestionLink } from '@/domain/automation';
+import { suggestionButton, suggestionLabelFor, suggestionLink } from '@/domain/automation';
 import { Button, ListRow } from '@/ui';
 import { acceptSuggestion, dismissSuggestion } from '@/server/actions/suggestions';
 import type { Suggestion } from '@/server/services/suggestions';
@@ -66,7 +66,7 @@ export function SuggestionList({ rows }: { rows: Suggestion[] }) {
                     disabled={pending}
                     onClick={() => run(() => acceptSuggestion({ suggestionId: row.id }))}
                   >
-                    Accept
+                    {suggestionButton(row.actionName)}
                   </Button>
                 ) : null}
               </>

@@ -49,7 +49,7 @@ Pick the pattern, copy the closest preview, change the data. Do not invent layou
 | --- | --- | --- |
 | Home / inbox | AppShell → PageHeader (SearchField + one primary Button) → SummaryStrip → Columns (Panel of ListRows · Panel of SplitRows) | `TodayPreview` |
 | List (Loads, Invoices, Drivers…) | AppShell → PageHeader (SearchField + primary "New …") → Panel → PanelHeader → DataTable | `TodayPreview` header + DataTable |
-| Detail (Load, Invoice, Driver…) | AppShell → Breadcrumb → PageHeader (status chip; Edit + one primary next-step button) → Tabs → Columns (Panels · Timeline panel) | `LoadPreview` |
+| Detail (Load, Invoice, Driver…) | AppShell → Breadcrumb → PageHeader (status chip; Edit + one primary next-step button) → Panel with StepTrack (where it is in the whole job) → Tabs → Columns (Panels · Timeline panel) | `LoadPreview` |
 | Board | AppShell → PageHeader → Columns (side Panel · Panel with Board) | `DispatchPreview` |
 | Form (new = edit) | Panel → PanelHeader → FormGrid of Field + Input/Select → FormActions (secondary, then one primary) | — |
 | Driver app | DriverScreen → DriverCaption → DriverCard(s) → one Button size="xl" variant="primary" | `DriverPreview` |

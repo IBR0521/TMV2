@@ -27,8 +27,8 @@ export const stopDepartedRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `${number} waited ${dwell.words} at ${where}`,
-        detail: 'Accepting adds a detention line to the load; the amount is yours to put in.',
+        title: `${number} · waited ${dwell.words} at ${where}`,
+        detail: 'Add a detention charge; you set the amount.',
         // One card per stop: a correction to the departure time updates it
         // rather than stacking a second.
         dedupeKey: `stop.departed:${event.subjectId ?? event.id}`,

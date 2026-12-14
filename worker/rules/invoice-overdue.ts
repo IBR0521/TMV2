@@ -49,7 +49,7 @@ export const invoiceOverdueRule: Rule = {
         kind: 'suggest',
         type: event.type,
         title: `Invoice ${number} ${howLate}`,
-        detail: `${who} owes ${owed}${dueOn === null ? '' : `, due ${dayWords(dueOn)}`}. Open it to chase.`,
+        detail: `${who} owes ${owed}${dueOn === null ? '' : `, due ${dayWords(dueOn)}`}`,
         dedupeKey,
         subjectType: 'invoice',
         subjectId: event.subjectId,

@@ -64,7 +64,7 @@ describe('leaving the first pickup', () => {
   it('offers the same thing as a card, for a carrier who wants to decide', () => {
     const [action] = autos(facts());
 
-    expect(action?.asCard?.title).toBe('#1041 has left Memphis Rail Yard');
+    expect(action?.asCard?.title).toBe('#1041 left Memphis Rail Yard');
     expect(action?.asCard?.actionName).toBe('move_load_in_transit');
     expect(action?.asCard?.dedupeKey).toContain('00000000-0000-0000-0000-0000000000l1');
   });

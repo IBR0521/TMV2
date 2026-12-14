@@ -29,11 +29,11 @@ export const loadMilesRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `${number} has no miles on it`,
+        title: `${number} has no miles`,
         detail:
           `It is ${distance.route.words} between the stops`
           + (distance.route.by === 'stand-in'
-            ? ', measured across the ground rather than along the road. Check it against the rate con.'
+            ? ' in a straight line. Check it against the rate con.'
             : '.'),
         dedupeKey: `load.miles:${distance.loadId}`,
         subjectType: 'load',

@@ -41,11 +41,11 @@ export const weekClosedRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `${settlements} ${settlements === 1 ? 'settlement is' : 'settlements are'} ready for ${periodLabel}`,
+        title: `Pay for ${periodLabel}`,
         // Short enough to read in a glance down the inbox. "Nothing is paid
         // until you approve it" is reassurance that belongs on the screen
         // this card opens, not in a row somebody is scanning.
-        detail: `${money} in all. ${look}`,
+        detail: `${settlements} ${settlements === 1 ? 'settlement' : 'settlements'}, ${money} in all. ${look}`,
         dedupeKey,
         subjectType: 'company',
         subjectId: event.companyId,

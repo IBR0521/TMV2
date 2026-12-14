@@ -46,8 +46,8 @@ export const stopDepartedInTransitRule: Rule = {
         // a driver's fact and is not ours to undo.
         undo: { actionName: 'move_load', loadId: stop.loadId, to: 'dispatched' },
         asCard: {
-          title: `${number} has left ${where}`,
-          detail: 'Accepting marks it in transit.',
+          title: `${number} left ${where}`,
+          detail: 'The driver is on the way.',
           dedupeKey: `stop.departed.in_transit:${stop.loadId}`,
           actionName: 'move_load_in_transit',
           actionParams: { loadId: stop.loadId },

@@ -51,7 +51,6 @@ export function LoadHeader({
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} status={status}>
-        <Button href={`/loads/${loadId}/edit`}>Edit</Button>
         {next === null ? null : (
           <Button variant="primary" disabled={pending || !ready} onClick={() => go(next.to)}>
             {pending ? 'Saving' : next.label}

@@ -3,7 +3,7 @@ import { createCarrier } from './support/accounts';
 import { CLEAN, rateConPdf } from './support/rate-con';
 
 /**
- * Changing what a load earns without leaving the page it is read on.
+ * Changing a load without leaving the page it is read on.
  *
  * The complaint this came from: pressing edit on the money sent you to
  * another tab, and the figures you wanted were not editable when you got
@@ -11,7 +11,7 @@ import { CLEAN, rateConPdf } from './support/rate-con';
  * becomes a field in its own row, and the URL never changes — as well as
  * that the number actually sticks.
  */
-test('a charge is changed where it is read, and the page never moves', async ({ page }) => {
+test('a load is changed where it is read, and the page never moves', async ({ page }) => {
   await createCarrier(page, 'Money Freight');
 
   // A rate con is the shortest route to a real load that already has a rate.
@@ -56,4 +56,26 @@ test('a charge is changed where it is read, and the page never moves', async ({ 
   await expect(
     page.getByRole('region', { name: 'Money' }).getByText('$3,192.00').first(),
   ).toBeVisible();
+
+  /*
+   * The details are on the load too, not on a page of their own. This load
+   * used to have an Edit button in its header that went to /loads/<id>/edit,
+   * the only such route in the app — every other record carries its own form.
+   */
+  const details = page.getByRole('region', { name: 'Details' });
+  await expect(details.getByLabel('Notes')).toBeVisible();
+
+  await details.getByLabel('Notes').fill('Gate code 4417.');
+  await details.getByRole('button', { name: 'Save' }).click();
+
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Details' }).getByLabel('Notes')).toHaveValue(
+    'Gate code 4417.',
+  );
+  await expect(page).toHaveURL(onTheLoad);
+
+  // Nothing sends you away any more, and there is nowhere to be sent.
+  await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+  const gone = await page.request.get(`${onTheLoad}/edit`);
+  expect(gone.status()).toBe(404);
 });

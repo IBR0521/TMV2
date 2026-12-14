@@ -1,665 +1,522 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 import {
   EXTRA_TRUCK_CENTS,
   INCLUDED_TRUCKS,
   money,
   MONTHLY_CENTS,
+  monthlyFor,
+  perTruckCents,
   priceWords,
 } from "@/domain/pricing";
 import { TRIAL_DAYS } from "@/domain/trial";
-import { LaneMap } from "./LaneMap";
+import { AmountRow, Button, Cell, CellGroup, CellLabel, Panel, PanelHeader, StatusChip } from "../index";
+import { DispatchPreview } from "../previews/DispatchPreview";
+import { DriverPreview } from "../previews/DriverPreview";
+import { LoadPreview } from "../previews/LoadPreview";
+import { TodayPreview } from "../previews/TodayPreview";
+import { Phone, Screen } from "./frames";
+import { PriceTable } from "./pieces";
 import "./site.css";
 
 /**
- * The public home page, below the chrome.
+ * The public home page, below the nav. design/SITE.md says why it is shaped
+ * like this: it follows the order every TMS site measured there uses — the
+ * product up front, short proof, the problem, how it works one feature per
+ * row, everything else, the price, questions, one closing call.
  *
- * Eleven bands, not a hero and a list: nav, hero, a ticker that never stops,
- * the figures, what Friday costs now, the product shown while the reasons
- * scroll past it, what it replaces, the price, the questions everyone asks,
- * the close, the foot.
+ * The pictures are the app's own approved screens, not drawings of them.
  *
- * Motion, and why each one is here:
- *   · the lane ticker runs continuously, because freight does
- *   · blocks arrive on a wipe rather than a fade, like a sheet off a press
- *   · the product screen changes as you read past each step, so the thing
- *     being described is the thing on screen
- *   · the amber rule draws itself once, on arrival
- * Nothing else moves. All of it stops under prefers-reduced-motion, and the
- * page reads with no script at all.
+ * No testimonials nobody gave, no logos nobody agreed to, no numbers that
+ * cannot be stood behind. Every price is computed from src/domain/pricing.
  */
-
-const LANES = [
-  ["Dallas, TX", "Atlanta, GA", "$2,850"],
-  ["Memphis, TN", "Chicago, IL", "$1,940"],
-  ["Laredo, TX", "Kansas City, MO", "$3,120"],
-  ["Fresno, CA", "Denver, CO", "$2,480"],
-  ["Savannah, GA", "Columbus, OH", "$2,015"],
-  ["Lakeland, FL", "Charlotte, NC", "$1,260"],
-] as const;
 
 const PAINS = [
   [
     "Friday night",
-    "The week is closed with a spreadsheet",
-    "Rates in one tab, driver miles in another, fuel receipts in a shoebox. Three hours to find out what the week made, and it is wrong by Monday.",
+    "The week is closed in a spreadsheet",
+    "Rates in one tab, driver miles in another, fuel receipts in a shoebox. Three hours to find out what the week made.",
   ],
   [
     "Tuesday, 11am",
-    "The broker rings about a POD",
+    "The broker calls about a POD",
     "It is on a driver's phone, in a text, two hundred messages up. The invoice waits for it, and so does the money.",
   ],
   [
     "Every settlement",
-    "The driver disputes the pay",
-    "Nobody can show the arithmetic, so the argument is about trust instead of numbers. You pay it to keep the truck.",
+    "A driver disputes the pay",
+    "Nobody can show the arithmetic, so the argument is about trust instead of numbers.",
   ],
   [
     "Month end",
     "Nobody knows which lane made money",
-    "Revenue per load is easy. Revenue per load, minus that driver's pay, minus that truck's fuel, is the number nobody has.",
+    "Revenue per load is easy. Revenue minus that driver's pay and that truck's fuel is the number nobody has.",
   ],
 ] as const;
 
-const SCREENS = [
-  {
-    name: "Book",
-    say: "Drop the rate confirmation in. Broker, stops, dates and rate come off it, checked by arithmetic before you ever see them.",
-    chrome: ["Load #1047 · from rate con", "Read in 4s"],
-    rows: [
-      ["a", "Broker", "Northline Logistics · MC 884210", "Confirm"],
-      ["g", "Stops", "Dallas, TX → Atlanta, GA · 2 stops", ""],
-      ["g", "Rate", "$2,850.00 · 790 mi · $3.61/mi", ""],
-    ],
-  },
-  {
-    name: "Dispatch",
-    say: "Who is where, which truck is free, who is closest to the pickup. One click puts it on the driver's phone.",
-    chrome: ["Dispatch · 4 trucks", "Wed 25 Nov"],
-    rows: [
-      ["g", "Unit 112", "Marcus Reed · Memphis, TN · available", "Assign"],
-      ["a", "Unit 121", "Kim Pham · Chicago · 45 min late", ""],
-      ["g", "Unit 104", "Andre Wilson · Atlanta, GA · available", ""],
-    ],
-  },
-  {
-    name: "Deliver",
-    say: "The driver works with no signal. The POD is photographed at the dock and the load moves itself on when the paperwork lands.",
-    chrome: ["Load #1041 · in transit", "Offline · 2 queued"],
-    rows: [
-      ["g", "Arrived", "Lone Star Packaging · 08:12", ""],
-      ["g", "BOL", "Photographed at the dock · uploading", ""],
-      ["a", "Delivery", "Harbor Foods DC 12 · ETA 14:30", "Track"],
-    ],
-  },
-  {
-    name: "Invoice",
-    say: "The invoice and the whole packet — rate con, BOL, POD, receipts — are ready the moment it is delivered. Broker or factor.",
-    chrome: ["Invoice #1042 · draft", "Ready to send"],
-    rows: [
-      ["g", "Linehaul", "$2,520.00", ""],
-      ["g", "Fuel surcharge", "$192.00", ""],
-      ["a", "Total", "$2,712.00 · packet 4 pages", "Send"],
-    ],
-  },
-  {
-    name: "Pay",
-    say: "The week closes itself. Per mile, percentage or hourly, with deductions and advances, and a statement the driver can read.",
-    chrome: ["Settlement · week to 25 Nov", "Luis Ortega"],
-    rows: [
-      ["g", "6 loads", "4,180 mi · $0.62/mi", ""],
-      ["r", "Deductions", "−$180.00 · advance, escrow", ""],
-      ["a", "Net pay", "$2,411.60", "Approve"],
-    ],
-  },
-  {
-    name: "Know",
-    say: "Profit per load, per truck, per driver, per lane — with fuel, IFTA and the shop counted against the miles that earned it.",
-    chrome: ["Lanes · last 90 days", "Prairie Line"],
-    rows: [
-      ["g", "Dallas → Atlanta", "14 loads · $1,549 avg profit", ""],
-      ["a", "Memphis → Chicago", "9 loads · $412 avg profit", "Look"],
-      ["r", "Laredo → KC", "6 loads · −$88 avg profit", ""],
-    ],
-  },
+const STEPS = [
+  ["book", "Book"],
+  ["dispatch", "Dispatch"],
+  ["deliver", "Deliver"],
+  ["invoice", "Invoice"],
+  ["pay", "Pay drivers"],
 ] as const;
 
-const SWAPS = [
-  ["The spreadsheet", "One screen for the week", "Loads, money and miles in the same place, so the week does not have to be rebuilt every Friday to be read."],
-  ["The shoebox", "Paperwork that files itself", "The rate con, the BOL, the POD and the fuel receipts attach to the load they belong to, the moment they exist."],
-  ["The group chat", "A driver app that works with no signal", "It queues at the dock, in the yard, in the mountains, and syncs when there is a bar. Nothing is retyped."],
+const MORE = [
+  ["Factoring", "Send the invoice and its packet to your factor instead of the broker, and track what they paid."],
+  ["IFTA", "Miles by state come from the route of every load, so the quarter is already added up."],
+  ["Fuel and costs", "Fuel receipts and costs attach to the truck and the load, so profit is real profit."],
+  ["Maintenance", "Service records and what is due next, per truck and trailer."],
+  ["Driver files", "Licences and medical cards on file, with a reminder before anything expires."],
+  ["Profit by lane", "Per load, per truck, per driver and per lane, with the costs counted against the miles."],
+  ["QuickBooks and CSV", "Spreadsheet import on day one; CSV and QuickBooks files out whenever you like."],
+  ["Unlimited users", "Owner, dispatch and accounting each see their own menu. Every driver gets the app."],
 ] as const;
 
 const QS = [
-  ["Do I have to move everything at once?", "No. Bring in your trucks, drivers and customers from a spreadsheet, run one week alongside what you do now, and keep going when you believe it."],
-  ["What if the rate confirmation is a photograph?", "It is read the same way. If the arithmetic on it does not add up, it is refused rather than guessed at, and the figures it did read are still there to use."],
-  ["Does the driver need to be good with a phone?", "Four buttons: arrived, left, photograph, done. It works offline and it does not ask them to type."],
-  ["Who else can see my loads?", "Nobody. Every row in the database is fenced to your company and checked on the way out, not just hidden in the screen."],
+  [
+    "Do I have to move everything at once?",
+    "No. Bring in your trucks, drivers and customers from a spreadsheet, run one week alongside what you do now, and keep going when you trust it.",
+  ],
+  [
+    "What if the rate confirmation is a photo?",
+    "It is read the same way. If the numbers on it do not add up, it is handed back to you rather than guessed at, and whatever it did read is still there to use.",
+  ],
+  [
+    "Does the driver need to be good with a phone?",
+    "Four buttons: arrived, left, photograph, done. It works with no signal and does not ask them to type.",
+  ],
+  [
+    "Does it replace my ELD?",
+    "No. TruckMates does not do hours of service or ELD. It runs the business side: loads, paperwork, invoices and pay.",
+  ],
+  [
+    "Who else can see my loads?",
+    "Nobody. Every row in the database is fenced to your company and checked on the way out, not just hidden on the screen.",
+  ],
+  [
+    "What happens to my data if I stop paying?",
+    "It stays readable and exportable. You are never locked out of your own invoices.",
+  ],
 ] as const;
 
-/**
- * The showcase owns the only state on the page, and it owns it alone.
- *
- * This is not tidiness. The reveal below is applied to the DOM by hand, and
- * React rewrites className from the JSX on every render — so a setState
- * anywhere above these elements silently wipes the class that revealed them,
- * and the page stays blank with nothing in the console. Keeping the state
- * down here means nothing above it ever re-renders.
- */
-function Showcase() {
-  const [live, setLive] = useState(0);
+const SIZES = [5, 10, 20, 30, 50];
 
-  useEffect(() => {
-    const steps = Array.from(document.querySelectorAll<HTMLElement>(".tm .showcase .step"));
-    if (steps.length === 0) return;
-
-    let frame = 0;
-    const onScroll = () => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        const mark = window.innerHeight * 0.44;
-        let which = 0;
-        steps.forEach((step, i) => {
-          if (step.getBoundingClientRect().top <= mark) which = i;
-        });
-        setLive(which);
-      });
-    };
-
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  const shown = SCREENS[live] ?? SCREENS[0]!;
-
+function Arrow() {
   return (
-    <div className="showcase">
-      <div>
-        {SCREENS.map((s, i) => (
-          <div className={`step${i === live ? " on" : ""}`} key={s.name}>
-            <h3>{s.name}</h3>
-            <p>{s.say}</p>
-          </div>
-        ))}
-      </div>
+    <span className="arrow" aria-hidden="true">
+      &rarr;
+    </span>
+  );
+}
 
-      <div className="rail">
-        <div className="screen">
-          <div className="chrome">
-            <span>{shown.chrome[0]}</span>
-            <span>{shown.chrome[1]}</span>
+/** Step 1: what a rate confirmation becomes. Drawn in HTML: there is no screen of a PDF to show. */
+function RateConRead() {
+  return (
+    <div className="ratecon" role="img" aria-label="A broker's rate confirmation, with the broker, stops and rate read off it into a new load">
+      <div className="doc" aria-hidden="true">
+        <div className="doc-head">
+          <div>
+            <div className="doc-who">Northline Logistics</div>
+            <div className="doc-what">Rate confirmation</div>
           </div>
-          {shown.rows.map(([tone, k, t, go]) => (
-            <div className={`row ${tone}`} key={k}>
-              <div className="body">
-                <div className="k">{k}</div>
-                <div className="t">{t}</div>
-              </div>
-              {go === "" ? null : <button className="go">{go}</button>}
-            </div>
-          ))}
+          <div className="doc-ref">
+            REF NL-883102
+            <br />
+            MC 884210
+          </div>
+        </div>
+        <dl>
+          <dt>Broker</dt>
+          <dd className="hit">Northline Logistics LLC</dd>
+          <dt>Pick up</dt>
+          <dd className="hit">Lone Star Packaging, Dallas TX · Nov 24 08:00–10:00</dd>
+          <dt>Deliver</dt>
+          <dd className="hit">Harbor Foods DC 12, Atlanta GA · Nov 25 14:00</dd>
+          <dt>Equip.</dt>
+          <dd>53&apos; dry van · 42,000 lbs</dd>
+          <dt>Rate</dt>
+          <dd className="hit">USD 2,712.00 all in · 790 mi</dd>
+          <dt>Terms</dt>
+          <dd>Net 30 from signed POD</dd>
+        </dl>
+        <div className="doc-sign">
+          <span>Carrier signature</span>
+          <span>Page 1 of 2</span>
+        </div>
+      </div>
+      <div className="read" aria-hidden="true">
+        <div className="read-head">
+          New load
+          <span className="read-time">Read in 4s</span>
+        </div>
+        <div className="read-row">
+          <div className="read-k">Customer</div>
+          <div className="read-v">Northline Logistics</div>
+        </div>
+        <div className="read-row">
+          <div className="read-k">Stops</div>
+          <div className="read-v">Dallas, TX &rarr; Atlanta, GA</div>
+        </div>
+        <div className="read-row">
+          <div className="read-k">Windows</div>
+          <div className="read-v mono">Nov 24 08:00 · Nov 25 14:00</div>
+        </div>
+        <div className="read-row">
+          <div className="read-k">Rate</div>
+          <div className="read-v">
+            <span className="mono">$2,712.00</span> · 790 mi · <span className="mono">$3.43/mi</span>
+          </div>
+        </div>
+        <div className="read-foot">
+          <span className="read-btn">Book load</span>
         </div>
       </div>
     </div>
   );
 }
 
-export function HomeSections() {
-  const root = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = root.current;
-    if (el === null) return;
-
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) el.querySelectorAll(".cut").forEach((n) => n.classList.add("in"));
-
-    if (still) return;
-
-    /*
-     * The thing being revealed cannot be the thing being watched.
-     *
-     * A hidden .cut is clipped to nothing, and IntersectionObserver measures
-     * the clipped area — so it reports a ratio of zero forever and the
-     * element is never revealed. It hides itself too well to be found. The
-     * watched element is therefore the parent, which is never clipped.
-     *
-     * It reads better this way in any case: a band arrives as a band, its
-     * pieces following each other on the stagger, rather than each line
-     * tripping its own switch on the way up.
-     */
-    const groups = new Map<Element, Element[]>();
-    for (const cut of el.querySelectorAll(".cut")) {
-      const parent = cut.parentElement ?? el;
-      const group = groups.get(parent);
-      if (group === undefined) groups.set(parent, [cut]);
-      else group.push(cut);
-    }
-
-    const seen = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          for (const cut of groups.get(entry.target) ?? []) cut.classList.add("in");
-          seen.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.06 },
-    );
-    for (const parent of groups.keys()) seen.observe(parent);
-
-    return () => seen.disconnect();
-  }, []);
-
+/** Step 5: a driver's week, from the kit's own parts — what the settlement screen is made of. */
+function Settlement() {
   return (
-    <div className="tm" ref={root}>
-      <noscript>
-        <style>{".tm .cut{clip-path:none;transform:none}"}</style>
-      </noscript>
-      <div className="grain" />
-
-      {/* ---- hero ---- */}
-      <div className="band">
-        <div className="wrap hero">
-          <div className="tag">
-            <span>Dispatch · Billing · Settlement</span>
-            <i />
+    <div className="panel-shot">
+      <div className="panel-shot-in app-frame text-text font-sans text-14" inert role="img" aria-label="A driver's weekly settlement: earnings, deductions and net pay">
+        <Panel label="Settlement">
+          <PanelHeader title="Luis Ortega · week to Nov 25" action={<StatusChip tone="idle">Draft</StatusChip>} />
+          <CellGroup>
+            <Cell>
+              <CellLabel>6 loads · 4,180 mi</CellLabel>
+              <AmountRow label="Mileage pay · $0.62/mi" cents={259160} />
+              <AmountRow label="Detention · #1038" cents={12500} />
+              <AmountRow label="Lumper, reimbursed" cents={9000} />
+              <CellLabel>Deductions</CellLabel>
+              <AmountRow label="Fuel advance" cents={-15000} />
+              <AmountRow label="Escrow" cents={-3000} />
+              <AmountRow label="Net pay" cents={262660} total />
+            </Cell>
+          </CellGroup>
+          <div className="flex justify-end gap-2 px-5 py-4 border-t border-border">
+            <Button size="sm">Statement PDF</Button>
+            <Button size="sm" variant="primary">
+              Approve
+            </Button>
           </div>
-          <h1 className="display cut">
-            The whole job, in one place.
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+export function HomeSections() {
+  return (
+    <>
+      {/* ---- hero: the promise, then the product ---- */}
+      <section className="hero">
+        <div className="wrap">
+          <span className="eyebrow">For US carriers with 5 to 50 trucks</span>
+          <h1 className="h1">
+            The whole job, <em>in one place.</em>
           </h1>
-          <p className="sub cut" style={{ ["--i" as string]: 1 }}>
-            Every load, all the way to the money.
+          <p className="lede">
+            Book the load off the rate con, dispatch it, get the POD from the driver&rsquo;s phone,
+            invoice the broker and pay the driver &mdash; without a spreadsheet in the middle.
           </p>
-          <p className="say cut" style={{ ["--i" as string]: 2 }}>
-            TruckMates runs the whole job for US carriers with 5 to 50 trucks. Book the load off
-            the rate con, send the driver, get the POD off their phone at the dock, invoice the
-            broker and pay the driver — without a spreadsheet in the middle of it.
-          </p>
-          <div className="acts cut" style={{ ["--i" as string]: 3 }}>
-            <Link className="plate" href="/signup">
-              Start free
+          <div className="actions">
+            <Link className="btn btn-primary" href="/signup">
+              Start free <Arrow />
             </Link>
-            <Link className="plate ghost" href="/pricing">
+            <Link className="btn btn-secondary" href="/pricing">
               See the price
             </Link>
-              {/* Quoted from src/domain/pricing, never typed in: a price that
-                differs by a dollar between two screens is a refund. */}
-            <span className="fine">
-              {TRIAL_DAYS} DAYS · NO CARD · {priceWords().toUpperCase()}
-            </span>
+          </div>
+          <p className="fine">
+            {TRIAL_DAYS} days free · No card · {priceWords()}
+          </p>
+        </div>
+        <div className="hero-shot">
+          <div className="wrap">
+            <Screen
+              url="app.truckmates.com/today"
+              label="The TruckMates Today screen: loads in transit, money ready to bill, and the six things that need you"
+            >
+              <TodayPreview />
+            </Screen>
           </div>
         </div>
+      </section>
 
-        <div className="lanes">
-          <div className="track">
-            {[...LANES, ...LANES].map(([from, to, rate], i) => (
-              <span key={`${from}-${i}`}>
-                {from} <b>→</b> {to} <b>{rate}</b>
-              </span>
+      {/* ---- proof: only what is simply true ---- */}
+      <section className="proof" aria-label="At a glance">
+        <div className="wrap proof-grid">
+          <div>
+            <div className="proof-k">Built for 5 to 50 trucks</div>
+            <div className="proof-v">Small carriers, not enterprise brokerages.</div>
+          </div>
+          <div>
+            <div className="proof-k">Unlimited users</div>
+            <div className="proof-v">Owner, dispatch, accounting and every driver. No seat fees.</div>
+          </div>
+          <div>
+            <div className="proof-k">
+              {money(MONTHLY_CENTS)} a month, published
+            </div>
+            <div className="proof-v">
+              {INCLUDED_TRUCKS} trucks included, then {money(EXTRA_TRUCK_CENTS)} a truck. No sales call.
+            </div>
+          </div>
+          <div>
+            <div className="proof-k">{TRIAL_DAYS} days free</div>
+            <div className="proof-v">No card, nothing to cancel. Your data exports any time.</div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---- the problem ---- */}
+      <section className="section">
+        <div className="wrap">
+          <div className="section-head">
+            <span className="eyebrow">The week now</span>
+            <h2 className="h2">You already do all of this. It just lives in four places.</h2>
+          </div>
+          <div className="pains">
+            {PAINS.map(([when, head, body]) => (
+              <div className="pain" key={when}>
+                <div className="pain-when">{when}</div>
+                <h3>{head}</h3>
+                <p>{body}</p>
+              </div>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ---- the figures, on a whole band of colour ---- */}
-      <div className="band pine">
-        <div className="wrap figs">
-          <div className="cut">
-            <div className="k">Built for</div>
-            <div className="v">5&#8212;50</div>
-            <div className="s">trucks. Owner, dispatcher, accounting and driver, one price.</div>
+      {/* ---- how it works: one load, start to finish ---- */}
+      <section className="section white" id="how">
+        <div className="wrap">
+          <div className="section-head center">
+            <span className="eyebrow">How it works</span>
+            <h2 className="h2">One load, from rate con to driver pay.</h2>
+            <p className="lede">
+              Five steps every load takes. Each one hands the next everything it needs, so nothing is
+              typed twice.
+            </p>
+            <nav className="steps-rail" aria-label="Steps">
+              {STEPS.map(([id, name], i) => (
+                <a href={`#${id}`} key={id}>
+                  <b>0{i + 1}</b>
+                  {name}
+                </a>
+              ))}
+            </nav>
           </div>
-          <div className="cut" style={{ ["--i" as string]: 1 }}>
-            <div className="k">A rate con, read in</div>
-            <div className="v">4s</div>
-            <div className="s">Broker, stops, dates and rate, checked before you see them.</div>
-          </div>
-          <div className="cut" style={{ ["--i" as string]: 2 }}>
-            <div className="k">Driver app works</div>
-            <div className="v">offline</div>
-            <div className="s">Queues at the dock and syncs when there is a bar.</div>
-          </div>
-          <div className="cut" style={{ ["--i" as string]: 3 }}>
-            <div className="k">Your data stays</div>
-            <div className="v">yours</div>
-            <div className="s">Fenced per company in the database, not just hidden on screen.</div>
-          </div>
-        </div>
-      </div>
 
-      {/* ---- where the trucks are ---- */}
-      <div className="band deep">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">Last 90 days</div>
-            <h2 className="display cut">Six lanes, one of them running right now.</h2>
+          <div className="feature" id="book">
+            <div className="feature-text">
+              <span className="feature-num">01 · Book</span>
+              <h3 className="h3">Drop in the rate con. Get a booked load.</h3>
+              <p>
+                Forward the broker&rsquo;s PDF or snap a photo. The customer, stops, appointment windows
+                and rate come off it in seconds, checked before you see them.
+              </p>
+              <ul className="checks">
+                <li>
+                  <b>Checked, not guessed.</b> If the numbers on the page do not add up, it tells you.
+                </li>
+                <li>Windows stored in the facility&rsquo;s own time zone.</li>
+                <li>Rate per mile worked out before you accept.</li>
+              </ul>
+            </div>
+            <div className="feature-visual">
+              <RateConRead />
+            </div>
           </div>
-          <div className="mapwrap cut">
-            <LaneMap />
-            <div className="maplegend">
-              <div className="on">
-                <i />
-                Load #1047 · Dallas &rarr; Atlanta · in transit
+
+          <div className="feature wide" id="dispatch">
+            <div className="feature-text">
+              <div>
+                <span className="feature-num">02 · Dispatch</span>
+                <h3 className="h3">See every truck&rsquo;s week. Assign in one click.</h3>
               </div>
               <div>
-                <i />
-                Lanes run in the last 90 days
+                <p>
+                  The board shows who is where and who is free. Put a load on a truck and it lands on
+                  the driver&rsquo;s phone with the stops, times and reference numbers.
+                </p>
+                <ul className="checks">
+                  <li>Loads that need a driver, listed beside the board.</li>
+                  <li>Late and at-risk loads flagged in words, not just colour.</li>
+                  <li>Unassign and reassign without losing anything.</li>
+                </ul>
               </div>
-              <div>
-                <i style={{ background: "transparent" }} />
-                Geocoded once and reused — never re-billed
-              </div>
+            </div>
+            <div className="feature-visual">
+              <Screen url="app.truckmates.com/dispatch" label="The dispatch board: trucks down the side, days across, loads as blocks">
+                <DispatchPreview />
+              </Screen>
+            </div>
+          </div>
+
+          <div className="feature flip" id="deliver">
+            <div className="feature-text">
+              <span className="feature-num">03 · Deliver</span>
+              <h3 className="h3">A driver app that works with no signal.</h3>
+              <p>
+                Arrived, departed, photograph the BOL and POD. It queues at the dock and in the
+                mountains, then syncs when there is a bar. The office sees it as it happens.
+              </p>
+              <ul className="checks">
+                <li>Four buttons. Nothing to type.</li>
+                <li>Paperwork lands on the load it belongs to.</li>
+                <li>On Android and in any phone browser.</li>
+              </ul>
+            </div>
+            <div className="feature-visual stage">
+              <Phone label="The driver app at a delivery stop, offline, with two updates waiting to sync">
+                <DriverPreview />
+              </Phone>
+            </div>
+          </div>
+
+          <div className="feature" id="invoice">
+            <div className="feature-text">
+              <span className="feature-num">04 · Invoice</span>
+              <h3 className="h3">Delivered today, invoiced today.</h3>
+              <p>
+                Each load keeps its own money and paperwork: revenue, costs and profit per mile. When the
+                POD lands, the invoice and the whole packet are ready for the broker or your factor.
+              </p>
+              <ul className="checks">
+                <li>Rate con, BOL, POD and receipts sent as one packet.</li>
+                <li>Detention, lumper and TONU charges added where they happen.</li>
+                <li>Overdue invoices surface on Today, not in a drawer.</li>
+              </ul>
+            </div>
+            <div className="feature-visual">
+              <Screen zoom url="app.truckmates.com/loads/1041" label="A load page: stops, revenue, costs, profit per mile and the timeline">
+                <LoadPreview />
+              </Screen>
+            </div>
+          </div>
+
+          <div className="feature flip" id="pay">
+            <div className="feature-text">
+              <span className="feature-num">05 · Pay drivers</span>
+              <h3 className="h3">Settlements your drivers can check.</h3>
+              <p>
+                The week adds itself up from the loads that were run. Per mile, percentage or hourly, with
+                advances and deductions, and a statement that shows the arithmetic.
+              </p>
+              <ul className="checks">
+                <li>Company drivers and owner-operators.</li>
+                <li>Approved settlements lock; corrections go on the next one.</li>
+                <li>A PDF statement for every driver, every week.</li>
+              </ul>
+            </div>
+            <div className="feature-visual">
+              <Settlement />
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* ---- what the reader does, shown rather than claimed ---- */}
-      <div className="band">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">The trick</div>
-            <h2 className="display cut">A broker sends this. You get a booked load.</h2>
+      {/* ---- everything else ---- */}
+      <section className="section dark">
+        <div className="wrap">
+          <div className="section-head">
+            <span className="eyebrow">Also included</span>
+            <h2 className="h2">The rest of the back office, in the same place.</h2>
+            <p className="lede">No add-ons and no modules to buy. Every carrier gets all of it.</p>
           </div>
-
-          <div className="read">
-            <div className="sheet cut">
-              <div className="sheethead">
-                <div>
-                  <div className="who">Northline Logistics</div>
-                  <div className="what">Rate confirmation &amp; load tender</div>
-                </div>
-                <div className="ref">
-                  REF GL-20918
-                  <br />
-                  MC 884210
-                  <br />
-                  25 NOV 2026
-                </div>
+          <div className="more">
+            {MORE.map(([head, body]) => (
+              <div key={head}>
+                <h3>{head}</h3>
+                <p>{body}</p>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-              <dl>
-                <dt>Carrier</dt>
-                <dd>Prairie Line Transport · MC 771043</dd>
-
-                <dt>Broker</dt>
-                <dd className="lift">
-                  Northline Logistics LLC
-                  <i>1</i>
-                </dd>
-
-                <dt>Pick up</dt>
-                <dd className="lift">
-                  Lone Star Packaging, Dallas TX 75212 · 26 NOV 08:00&ndash;12:00
-                  <i>2</i>
-                </dd>
-
-                <dt>Deliver</dt>
-                <dd className="lift">
-                  Harbor Foods DC 12, Atlanta GA 30336 · 27 NOV 14:00
-                  <i>2</i>
-                </dd>
-
-                <dt>Equipment</dt>
-                <dd>53&apos; dry van · 42,000 lbs · no team</dd>
-
-                <dt>Rate</dt>
-                <dd className="lift">
-                  USD 2,850.00 all in · 790 mi · detention after 2 hrs
-                  <i>3</i>
-                </dd>
-
-                <dt>Terms</dt>
-                <dd>Net 30 from receipt of signed POD and invoice</dd>
-              </dl>
-
-              <div className="sign">
-                <span>Carrier signature</span>
-                <span>Page 1 of 2</span>
+      {/* ---- price ---- */}
+      <section className="section" id="price">
+        <div className="wrap">
+          <div className="section-head center">
+            <span className="eyebrow">Pricing</span>
+            <h2 className="h2">One published price. It does not grow with your team.</h2>
+          </div>
+          <div className="price">
+            <div className="price-card">
+              <div className="price-name">TruckMates</div>
+              <div className="price-big">
+                <b>{money(MONTHLY_CENTS)}</b>
+                <span>a month</span>
+              </div>
+              <div className="price-then">
+                Includes {INCLUDED_TRUCKS} trucks. Then {money(EXTRA_TRUCK_CENTS)} a truck a month.
+              </div>
+              <ul className="checks">
+                <li>Unlimited users and drivers</li>
+                <li>Every feature, at every size</li>
+                <li>Rate con reading included</li>
+                <li>{TRIAL_DAYS}-day trial, no card</li>
+              </ul>
+              <div className="actions">
+                <Link className="btn btn-primary" href="/signup">
+                  Start free <Arrow />
+                </Link>
               </div>
             </div>
-
-            <div className="got">
-              <span className="tag">Off it, in four seconds</span>
-
-              <div className="line">
-                <span className="n">1</span>
-                <div>
-                  <div className="k">Customer</div>
-                  <div className="v">
-                    Northline Logistics <span className="m">· MC 884210</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="line">
-                <span className="n">2</span>
-                <div>
-                  <div className="k">Two stops, with their windows</div>
-                  <div className="v">
-                    Dallas, TX <span className="m">26 Nov 08:00</span> &rarr; Atlanta, GA{" "}
-                    <span className="m">27 Nov 14:00</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="line">
-                <span className="n">3</span>
-                <div>
-                  <div className="k">Rate, and what it works out at</div>
-                  <div className="v">
-                    <span className="m">$2,850.00</span> · 790 mi ·{" "}
-                    <span className="m">$3.61/mi</span>
-                  </div>
-                </div>
-              </div>
-
-              <p className="checked">
-                <b>Checked before you see it.</b> The stops are geocoded, the windows are stored in
-                the facility&rsquo;s own time zone, and the rate is divided by the miles. If the
-                arithmetic on the page does not add up, it is handed back rather than guessed at.
+            <div className="price-table-card">
+              <h3>What your fleet would pay</h3>
+              <p className="fine">Monthly, by number of active trucks.</p>
+              <PriceTable
+                caption=""
+                head={["Trucks", "A month", "Per truck"]}
+                rows={SIZES.map((n) => [String(n), money(monthlyFor(n)), money(perTruckCents(n))])}
+              />
+              <p className="fine">
+                <Link className="tlink" href="/pricing">
+                  Full pricing and yearly plans
+                </Link>
               </p>
             </div>
           </div>
         </div>
-      </div>
-
-      {/* ---- picture two: one run, end to end ---- */}
-      <div className="band">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">Load #1047</div>
-            <h2 className="display cut">And this is the whole of it, on one line.</h2>
-          </div>
-
-          <div className="run cut">
-            <div className="runline">
-              <div className="leg done">
-                <span className="dot" />
-                <span className="gap">214 mi</span>
-                <div className="when">Thu 08:12 · on time</div>
-                <div className="where">Dallas, TX</div>
-                <div className="note">Loaded at Lone Star Packaging. BOL photographed at the dock.</div>
-              </div>
-              <div className="leg done">
-                <span className="dot" />
-                <span className="gap">398 mi</span>
-                <div className="when">Thu 13:40</div>
-                <div className="where">Shreveport, LA</div>
-                <div className="note">Fuel stop. 118 gal, receipt attached to the load.</div>
-              </div>
-              <div className="leg now">
-                <span className="dot" />
-                <span className="gap">178 mi</span>
-                <div className="when">Fri 06:05 · rolling</div>
-                <div className="where">Birmingham, AL</div>
-                <div className="note">Driver took their ten here. Still inside the window.</div>
-              </div>
-              <div className="leg">
-                <span className="dot" />
-                <div className="when">Fri 14:00 · booked</div>
-                <div className="where">Atlanta, GA</div>
-                <div className="note">Harbor Foods DC 12. Invoice and packet go out on the POD.</div>
-              </div>
-            </div>
-
-            <div className="runfoot">
-              <div>
-                <div className="k">Paid by the broker</div>
-                <div className="v">$2,850</div>
-              </div>
-              <div>
-                <div className="k">Driver, at 62&cent;</div>
-                <div className="v">$489.80</div>
-              </div>
-              <div>
-                <div className="k">Fuel, actual</div>
-                <div className="v act">$412.30</div>
-              </div>
-              <div>
-                <div className="k">Left on the load</div>
-                <div className="v good">$1,947.90</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ---- the problem ---- */}
-      <div className="band bone">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">The week now</div>
-            <h2 className="display cut">You already run all of this. It just runs in four places.</h2>
-          </div>
-          <div className="pains">
-            {PAINS.map(([when, head, body], i) => (
-              <div className="pain cut" key={when} style={{ ["--i" as string]: i }}>
-                <div className="when">{when}</div>
-                <h3>{head}</h3>
-                <p>{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ---- the product, while the reasons scroll ---- */}
-      <div className="band" id="how">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">One run</div>
-            <h2 className="display cut">Rate con on Monday, driver paid on Friday.</h2>
-          </div>
-
-          <Showcase />
-        </div>
-      </div>
-
-      {/* ---- what it replaces ---- */}
-      <div className="band deep">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">What goes away</div>
-            <h2 className="display cut">Three things you can stop doing.</h2>
-          </div>
-          <div className="swap">
-            {SWAPS.map(([out, head, body], i) => (
-              <div className="cut" key={out} style={{ ["--i" as string]: i }}>
-                <div className="out">{out}</div>
-                <h3>{head}</h3>
-                <p>{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ---- price ---- */}
-      <div className="band bone" id="price">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">The price</div>
-            <h2 className="display cut">One number, and it does not go up when your team does.</h2>
-          </div>
-          <div className="price">
-            <div className="cut">
-              <div className="big">{money(MONTHLY_CENTS)}</div>
-              <div className="per">
-                {money(MONTHLY_CENTS)} a month · {INCLUDED_TRUCKS} trucks · then{" "}
-                {money(EXTRA_TRUCK_CENTS)} a truck
-              </div>
-              <div style={{ marginTop: 34 }}>
-                <Link className="plate ink" href="/signup">
-                  Start free
-                </Link>
-              </div>
-            </div>
-            <ul className="cut" style={{ ["--i" as string]: 1 }}>
-              <li>
-                <span className="n">01</span>
-                <span>Unlimited users. Dispatchers and bookkeepers are not billed per seat.</span>
-              </li>
-              <li>
-                <span className="n">02</span>
-                <span>The driver app is included, on Android and on the web.</span>
-              </li>
-              <li>
-                <span className="n">03</span>
-                <span>Reading rate cons is included, up to your plan&rsquo;s monthly count.</span>
-              </li>
-              <li>
-                <span className="n">04</span>
-                <span>
-                  {TRIAL_DAYS} days free, no card. Nothing to cancel if you walk away.
-                </span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
+      </section>
 
       {/* ---- questions ---- */}
-      <div className="band">
-        <div className="wrap sec">
-          <div className="sechead">
-            <div className="tag">Asked every time</div>
-            <h2 className="display cut">The four questions carriers actually ask.</h2>
+      <section className="section white">
+        <div className="wrap">
+          <div className="section-head center">
+            <span className="eyebrow">Questions</span>
+            <h2 className="h2">What carriers ask first.</h2>
           </div>
-          <div className="qs">
-            {QS.map(([q, a], i) => (
-              <div className="q cut" key={q} style={{ ["--i" as string]: i }}>
-                <h3>{q}</h3>
+          <div className="faq">
+            {QS.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
                 <p>{a}</p>
-              </div>
+              </details>
             ))}
           </div>
         </div>
-      </div>
+      </section>
 
       {/* ---- close ---- */}
-      <div className="band amber">
-        <div className="wrap close">
-          <h2 className="display cut">Run next week from one screen.</h2>
-          <div className="acts cut" style={{ ["--i" as string]: 1 }}>
-            <Link className="plate ink" href="/signup">
-              Start free
+      <section className="close">
+        <div className="wrap">
+          <h2 className="h2">Run next week from one screen.</h2>
+          <p className="lede">Set up in an afternoon. Bring your trucks, drivers and customers in from a spreadsheet.</p>
+          <div className="actions">
+            <Link className="btn btn-primary" href="/signup">
+              Start free <Arrow />
             </Link>
-            <span className="fine" style={{ color: "#3d1d08" }}>
-              {TRIAL_DAYS} DAYS · NO CARD · NOTHING TO CANCEL
-            </span>
+            <Link className="btn btn-on-dark" href="/pricing">
+              See pricing
+            </Link>
           </div>
         </div>
-      </div>
-
-    </div>
+      </section>
+    </>
   );
 }

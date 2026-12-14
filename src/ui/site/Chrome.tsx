@@ -3,66 +3,79 @@ import { TRIAL_DAYS } from "@/domain/trial";
 import "./site.css";
 
 /**
- * The chrome every page of the public site wears.
+ * The nav and footer every public page wears. design/SITE.md has the rules.
  *
- * The site has its own design language, separate from the app's kit, and this
- * is where that split is made honest. CLAUDE.md rule 7 — every screen built
- * from @/ui, tokens only — is right for the product and wrong here: the old
- * home page was assembled from Panel, ListRow, Metric and SummaryStrip, which
- * is why it could not help looking like an admin screen wearing marketing
- * copy. A page somebody reads before they trust you is a different job from a
- * page they work in all day.
- *
- * The rule still holds everywhere it was written for. Nothing in src/ui/site
- * is importable by a screen in app/(office) or app/d, and nothing here uses
- * the kit's components.
+ * The site has its own small language, separate from the app's kit: a page
+ * somebody reads before they trust you is a different job from a page they
+ * work in all day. Nothing in src/ui/site is imported by app/(office) or app/d.
  */
+
+export function Mark() {
+  return (
+    <Link className="mark" href="/" aria-label="TruckMates home">
+      <span className="mark-glyph" aria-hidden="true">
+        {/* Two stops and the road between them: the load, which is the product. */}
+        <svg viewBox="0 0 16 16" fill="none">
+          <circle cx="3.5" cy="12.5" r="2" fill="white" />
+          <circle cx="12.5" cy="3.5" r="2" fill="white" />
+          <path d="M3.5 10.5V8a2 2 0 0 1 2-2h5a2 2 0 0 0 2-2v0" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </span>
+      TruckMates
+    </Link>
+  );
+}
 
 export function SiteNav() {
   return (
     <header className="nav">
-      <Link className="mark" href="/">
-        TruckMates
-      </Link>
-      <nav className="links">
-        <Link href="/pricing">Price</Link>
-        <Link href="/#how">How it works</Link>
-        <Link href="/login">Sign in</Link>
-        <Link className="plate" href="/signup">
-          Start free
-        </Link>
-      </nav>
+      <div className="wrap nav-in">
+        <Mark />
+        <nav className="nav-links" aria-label="Main">
+          <Link className="hide-sm" href="/#how">
+            How it works
+          </Link>
+          <Link className="hide-xs" href="/pricing">
+            Pricing
+          </Link>
+          <Link href="/login">Sign in</Link>
+          <Link className="btn btn-primary btn-sm" href="/signup">
+            Start free
+          </Link>
+        </nav>
+      </div>
     </header>
   );
 }
 
 export function SiteFoot() {
   return (
-    <footer className="band">
-      <div className="wrap foot">
-        <div>
-          <div className="mark">TRUCKMATES</div>
-          <div className="tag" style={{ marginTop: 12 }}>
-            Dispatch · Billing · Settlement
+    <footer className="foot">
+      <div className="wrap">
+        <div className="foot-in">
+          <div className="foot-about">
+            <Mark />
+            <p>
+              Dispatch, invoicing and driver pay for US carriers with 5 to 50 trucks.{" "}
+              {TRIAL_DAYS} days free, no card.
+            </p>
           </div>
-          <div className="fine" style={{ marginTop: 18, maxWidth: "34ch", lineHeight: 1.6 }}>
-            Dispatch, invoicing and driver pay for US carriers with 5 to 50 trucks.
-            {" "}
-            {TRIAL_DAYS} days free, no card.
+          <div className="foot-cols">
+            <div className="foot-col">
+              <h4>Product</h4>
+              <Link href="/#how">How it works</Link>
+              <Link href="/pricing">Pricing</Link>
+              <Link href="/signup">Start free</Link>
+              <Link href="/login">Sign in</Link>
+            </div>
+            <div className="foot-col">
+              <h4>Company</h4>
+              <Link href="/terms">Terms</Link>
+              <Link href="/privacy">Privacy</Link>
+            </div>
           </div>
         </div>
-        <div className="cols">
-          <div>
-            <Link href="/pricing">Pricing</Link>
-            <Link href="/#how">How it works</Link>
-            <Link href="/login">Sign in</Link>
-          </div>
-          <div>
-            <Link href="/terms">Terms</Link>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/signup">Start free</Link>
-          </div>
-        </div>
+        <div className="foot-base">TruckMates · Built for small US carriers.</div>
       </div>
     </footer>
   );

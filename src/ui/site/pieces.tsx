@@ -21,11 +21,11 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <div className="band">
-      <div className="wrap pagehead">
-        <div className="tag">{tag}</div>
-        <h1 className="display">{title}</h1>
-        {children === undefined ? null : <p className="say">{children}</p>}
+    <div className="pagehead">
+      <div className="wrap">
+        <span className="eyebrow">{tag}</span>
+        <h1 className="h1">{title}</h1>
+        {children === undefined ? null : <p className="lede">{children}</p>}
       </div>
     </div>
   );
@@ -34,9 +34,7 @@ export function PageHead({
 /** A band of running text, set at a width that can actually be read. */
 export function Prose({ children }: { children: ReactNode }) {
   return (
-    <div className="band">
-      <div className="wrap prose">{children}</div>
-    </div>
+    <div className="wrap prose">{children}</div>
   );
 }
 
@@ -69,13 +67,13 @@ export function PriceTable({
   head,
   rows,
 }: {
-  caption: string;
+  caption?: string;
   head: readonly string[];
   rows: readonly (readonly string[])[];
 }) {
   return (
     <table className="pricetable">
-      <caption>{caption}</caption>
+      {caption ? <caption>{caption}</caption> : null}
       <thead>
         <tr>
           {head.map((h, i) => (

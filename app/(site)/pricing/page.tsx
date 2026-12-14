@@ -49,23 +49,23 @@ export default function PricingPage() {
       </PageHead>
 
       <Prose>
-        <div className="acts">
-          <Link className="plate" href="/signup">
+        <div className="actions">
+          <Link className="btn btn-primary" href="/signup">
             Start free
           </Link>
-          <Link className="plate ghost" href="/">
-            What it does
+          <Link className="btn btn-secondary" href="/#how">
+            How it works
           </Link>
-          <span className="fine">
-            {TRIAL_DAYS} DAYS · NO CARD · NOTHING TO CANCEL
-          </span>
+          <span className="fine">{TRIAL_DAYS} days free · No card · Nothing to cancel</span>
         </div>
 
-        <PriceTable
-          caption="What a fleet costs"
-          head={['Trucks', 'A month', 'A truck, a month', 'A year, paid yearly']}
-          rows={rows}
-        />
+        <div className="price-panel">
+          <PriceTable
+            caption="What a fleet costs"
+            head={['Trucks', 'A month', 'A truck, a month', 'A year, paid yearly']}
+            rows={rows}
+          />
+        </div>
 
         <Rows title="Included, at every size">
           <Row label="People">

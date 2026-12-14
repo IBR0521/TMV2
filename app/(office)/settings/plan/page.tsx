@@ -1,6 +1,5 @@
 import {
   Amount,
-  Button,
   ListRow,
   Metric,
   PageHeader,
@@ -20,8 +19,10 @@ import {
   MONTHS_FREE_ON_ANNUAL,
   yearlyFor,
 } from '@/domain/pricing';
+import { paddleClientToken, paddleEnvironment } from '@/env';
 import { requireSection } from '@/server/guard';
 import { planView } from '@/server/services/plan';
+import { PickAPlan } from './pick-a-plan';
 
 export const metadata = { title: 'Plan and billing' };
 
@@ -36,7 +37,7 @@ export const metadata = { title: 'Plan and billing' };
  * The banner about a trial that is nearly up or a payment that failed is the
  * office shell's, on every screen; it is not repeated here.
  *
- * Paying is phase 8b: Paddle's checkout goes where the button says so.
+ * Paying goes through Paddle's own overlay: no card number touches this app.
  */
 const STATUS_WORDS: Record<string, string> = {
   trialing: 'Trial',
@@ -141,14 +142,11 @@ export default async function PlanPage() {
           label="Paid yearly"
           title={`${MONTHS_FREE_ON_ANNUAL} months free — ${money(yearlyFor(view.activeTrucks))} a year at your size.`}
         />
-        <div className="px-5 py-5 flex flex-wrap items-center justify-between gap-4">
-          <p className="m-0 text-13 text-text-muted max-w-xl">
-            Paying is not switched on yet: Paddle takes the money, handles US sales tax and gives
-            you the receipts, and that arrives with the next release. Until then nothing is charged
-            and nothing stops working for a trial that is still running.
-          </p>
-          <Button disabled>Pick a plan</Button>
-        </div>
+        <PickAPlan
+          token={paddleClientToken()}
+          environment={paddleEnvironment()}
+          trialing={entitlements.status === 'trialing'}
+        />
       </Panel>
 
       <Panel label="Your data">

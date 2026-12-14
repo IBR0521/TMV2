@@ -103,6 +103,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"billing_events": {
+                  Row: {
+                    "applied": boolean,"event_id": string,"event_type": string,"note": string | null,"occurred_at": string,"paddle_customer_id": string | null,"paddle_subscription_id": string | null,"payload": NonNullable<Json>,"raw_body": string,"received_at": string,"signature": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "applied"?: boolean,"event_id": string,"event_type": string,"note"?: string | null,"occurred_at": string,"paddle_customer_id"?: string | null,"paddle_subscription_id"?: string | null,"payload": NonNullable<Json>,"raw_body": string,"received_at"?: string,"signature": string
+                  }
+                  Update: {
+                    "applied"?: boolean,"event_id"?: string,"event_type"?: string,"note"?: string | null,"occurred_at"?: string,"paddle_customer_id"?: string | null,"paddle_subscription_id"?: string | null,"payload"?: NonNullable<Json>,"raw_body"?: string,"received_at"?: string,"signature"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"check_calls": {
                   Row: {
                     "at": string,"company_id": string,"created_at": string,"id": string,"lat": number | null,"lng": number | null,"load_id": string,"location": string,"note": string | null,"recorded_by": string | null,"updated_at": string
@@ -1289,14 +1303,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "ai_quota": number,"company_id": string,"created_at": string,"current_period_end": string | null,"id": string,"plan": string,"provider": string,"status": Database["public"]['Enums']["subscription_status"],"trial_ends_at": string | null,"truck_limit": number,"updated_at": string
+                    "ai_quota": number,"billed_extra_trucks": number,"billing_period": string | null,"cancel_at_period_end": boolean,"company_id": string,"created_at": string,"current_period_end": string | null,"id": string,"paddle_customer_id": string | null,"paddle_subscription_id": string | null,"plan": string,"provider": string,"status": Database["public"]['Enums']["subscription_status"],"trial_ends_at": string | null,"truck_limit": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_quota"?: number,"company_id": string,"created_at"?: string,"current_period_end"?: string | null,"id"?: string,"plan"?: string,"provider"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"trial_ends_at"?: string | null,"truck_limit"?: number,"updated_at"?: string
+                    "ai_quota"?: number,"billed_extra_trucks"?: number,"billing_period"?: string | null,"cancel_at_period_end"?: boolean,"company_id": string,"created_at"?: string,"current_period_end"?: string | null,"id"?: string,"paddle_customer_id"?: string | null,"paddle_subscription_id"?: string | null,"plan"?: string,"provider"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"trial_ends_at"?: string | null,"truck_limit"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "ai_quota"?: number,"company_id"?: string,"created_at"?: string,"current_period_end"?: string | null,"id"?: string,"plan"?: string,"provider"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"trial_ends_at"?: string | null,"truck_limit"?: number,"updated_at"?: string
+                    "ai_quota"?: number,"billed_extra_trucks"?: number,"billing_period"?: string | null,"cancel_at_period_end"?: boolean,"company_id"?: string,"created_at"?: string,"current_period_end"?: string | null,"id"?: string,"paddle_customer_id"?: string | null,"paddle_subscription_id"?: string | null,"plan"?: string,"provider"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"trial_ends_at"?: string | null,"truck_limit"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1500,6 +1514,9 @@ isOneToOne: false
                            },
 "tm_record_ai_cost":
 { Args: { "p_company_id": string,"p_cost_micros": number,"p_month": string }; Returns: undefined
+                           },
+"tm_record_billing_event":
+{ Args: { "p_event_id": string,"p_event_type": string,"p_occurred_at": string,"p_raw_body": string,"p_signature": string }; Returns: undefined
                            },
 "tm_reserve_ai_document":
 { Args: { "p_company_id": string,"p_month": string,"p_quota": number }; Returns: boolean

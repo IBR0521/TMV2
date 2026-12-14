@@ -6,6 +6,8 @@ import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
 import { checkMaintenanceDue } from './tasks/check-maintenance-due';
 import { closeTheQuarter } from './tasks/close-the-quarter';
+import { applyBillingEvents } from './tasks/apply-billing-events';
+import { reconcileTrucks } from './tasks/reconcile-trucks';
 import { closeTheWeek } from './tasks/close-the-week';
 import { checkOverdueInvoices } from './tasks/check-overdue-invoices';
 import { geocodeFacilities } from './tasks/geocode-facilities';
@@ -41,6 +43,8 @@ async function main(): Promise<void> {
       check_overdue_invoices: checkOverdueInvoices,
       close_the_week: closeTheWeek,
       close_the_quarter: closeTheQuarter,
+      apply_billing_events: applyBillingEvents,
+      reconcile_trucks: reconcileTrucks,
     },
     // Scheduled tasks replace cron (CLAUDE.md, rule 4). The expiry check runs
     // at 11:00 UTC: before the working day starts anywhere in the US, so a
@@ -57,6 +61,17 @@ async function main(): Promise<void> {
       // Facts a phone sent while the worker was down. The insert queues this
       // too, so in normal running it has nothing to do.
       '*/5 * * * * apply_driver_facts',
+      // The insert queues this, so in normal running it has nothing to do.
+      // The schedule is for events that arrived while the worker was down, and
+      // for ones that named a carrier before the carrier existed: a webhook
+      // that loses a subscription.created is a carrier who has paid and
+      // cannot work.
+      '*/5 * * * * apply_billing_events',
+      // Hourly, not on every truck change: Paddle prorates each move and the
+      // carrier reads every one of them as a line on their next invoice. An
+      // hour is soon enough that a truck bought this morning is billed today,
+      // and slow enough that renaming one costs nobody anything.
+      '20 * * * * reconcile_trucks',
       // Every hour, because every carrier closes their week on their own
       // clock: the job works out whose week has just ended and builds only
       // those. It builds nothing twice.

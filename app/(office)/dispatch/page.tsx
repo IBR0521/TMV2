@@ -14,7 +14,8 @@ import {
 } from '@/ui';
 import { apptWords } from '@/domain/time';
 import { requireSection } from '@/server/guard';
-import { board, BOARD_DAYS } from '@/server/services/board';
+import { addDays, board, BOARD_DAYS } from '@/server/services/board';
+import { LoadQuickView } from '../loads/quick-view';
 import { AssignPanel } from './assign-panel';
 
 export const metadata = { title: 'Dispatch' };
@@ -43,9 +44,29 @@ function range(days: { date: string }[]): string {
   return `${format(first)} – ${format(last)}`;
 }
 
-export default async function DispatchPage() {
+/** This screen's address with the week and the open load it is showing. */
+function address(from: string | null, load: string | null): string {
+  const query = new URLSearchParams();
+  if (from !== null) query.set('from', from);
+  if (load !== null) query.set('load', load);
+  const text = query.toString();
+  return text === '' ? '/dispatch' : `/dispatch?${text}`;
+}
+
+export default async function DispatchPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; load?: string }>;
+}) {
   const ctx = await requireSection('dispatch');
-  const data = await board(ctx);
+  const params = await searchParams;
+  const data = await board(ctx, { from: params.from });
+
+  const first = data.days[0]?.date ?? null;
+  const thisWeek = data.days[0]?.today === true;
+  // The week in the address only when it is not the one starting today, so
+  // the plain /dispatch link always means "now".
+  const week = thisWeek ? null : first;
 
   const waiting = data.unassigned.map((load) => ({
     id: load.id,
@@ -68,7 +89,12 @@ export default async function DispatchPage() {
         title="Dispatch"
         subtitle={`${data.trucks.length} ${data.trucks.length === 1 ? 'truck' : 'trucks'} · ${waiting.length} ${waiting.length === 1 ? 'load needs' : 'loads need'} a driver`}
       >
-        <DateRange label={range(data.days)} />
+        {thisWeek ? null : <Button href="/dispatch">Today</Button>}
+        <DateRange
+          label={range(data.days)}
+          previousHref={first === null ? undefined : address(addDays(first, -BOARD_DAYS), null)}
+          nextHref={first === null ? undefined : address(addDays(first, BOARD_DAYS), null)}
+        />
         <Button variant="primary" href="/loads/new">
           New load
         </Button>
@@ -110,6 +136,7 @@ export default async function DispatchPage() {
                         span={block.span}
                         title={block.title}
                         detail={block.detail ?? undefined}
+                        href={block.loadId === null ? undefined : address(week, block.loadId)}
                       />
                     ))}
                   </BoardRow>
@@ -119,6 +146,8 @@ export default async function DispatchPage() {
           </Panel>
         </MainColumn>
       </Columns>
+
+      <LoadQuickView ctx={ctx} loadId={params.load} closeHref={address(week, null)} />
     </>
   );
 }

@@ -88,6 +88,7 @@ this is for the owner to approve, change or cut.
 - Quick view: clicking a load in a list or on the board opens it in a side
   panel; the full page is still one click away. **Needs a new kit
   component** (side panel).
+- **Done 15 December 2026**, branch `layout`: see docs/progress.md.
 
 ## What this does not touch
 The driver phone app, the public site, the database schema (Part 2 reads

@@ -55,7 +55,9 @@ async function aWeekOfWork(browser: Browser) {
   // The load out and back: picked up, then delivered. No POD was ever
   // photographed, which is the point.
   await officePage.goto('/loads');
+  // A load number opens the load beside the list; the panel goes on to the page.
   await officePage.getByRole('link', { name: /^#\d+$/ }).first().click();
+  await officePage.getByRole('link', { name: 'Open load' }).click();
   await officePage.getByRole('button', { name: 'Mark picked up' }).click();
   await expect(officePage.getByRole('button', { name: 'Mark delivered' })).toBeVisible({
     timeout: 30_000,

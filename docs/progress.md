@@ -2513,3 +2513,40 @@ Next / open:
   under them are covered in `tests/domain/journey.test.ts`.
 - Part 4 (layout: dispatch board bars, quick-view side panel) is next and
   needs the owner's go-ahead.
+
+### 15 December 2026 — the platform, part 4: layout
+
+The last part of docs/platform-ui-plan.md.
+
+Done:
+- **The dispatch board is a week, and moves.** Seven days from today; the
+  ‹ › arrows go a week back or forward (`?from=`), with a Today button to
+  come back. Loads are bars across the days their stops cover, and past
+  days show what ran, delivered loads included, so last week can be read
+  back. "Available" gaps appear only from today on. Blocks read in two
+  short lines ("#1004", "Houston → Memphis") so a week fits a 1440 screen
+  without scrolling sideways. Day labels read "Mon 14", not "14 Mon".
+- **Quick view.** A load number in the Loads list, or a block on the
+  board, opens the load in a side panel over the right of the screen: its
+  chip (the money stage once delivered, as in the list), progress line,
+  driver and truck, stops, and money, with "Open load" to the full page.
+  It is part of the address (`?load=`), so back, reload and a pasted link
+  work; Close or Escape returns to the same view and filters. Full screen
+  on a phone. Read only: changes happen on the load page.
+- Kit: `SidePanel` and `SidePanelSection` (owner-approved 14 December);
+  `LoadBlock` and `DateRange` take optional links; `UiLink` and `TextLink`
+  take `scroll`. Without the new props they render exactly as before, and
+  the approved screens' baselines are unchanged.
+
+Checks: typecheck, lint, UI guard (296 files), 1324 unit/action/RLS,
+e2e and visual 36/36 (new test in `keeping-track.spec.ts`). Two e2e
+tests that went from a list straight to a load now click "Open load".
+
+Next / open:
+- "Needs a driver" beside the board follows the week shown, as it did
+  for its four days; a booked load picking up next month is only there
+  when that week is.
+- The progress line scrolls sideways in the panel; the chip above it says
+  the stage in words, so nothing is hidden only in the part off screen.
+- Other lists (Billing, Driver pay, Fleet) still go straight to their
+  pages; the same panel can open there when the owner wants it.

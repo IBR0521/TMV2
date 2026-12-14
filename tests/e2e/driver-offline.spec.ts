@@ -153,6 +153,7 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
   await expect(officePage.getByText('In transit').first()).toBeVisible({ timeout: 60_000 });
 
   await officePage.getByRole('link', { name: /#\d+/ }).first().click();
+  await officePage.getByRole('link', { name: 'Open load' }).click();
   await expect(officePage.getByText('Driver arrived')).toBeVisible({ timeout: 30_000 });
   await expect(officePage.getByText('Driver left')).toBeVisible();
 

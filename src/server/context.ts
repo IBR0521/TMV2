@@ -33,32 +33,31 @@ export type Ctx = Session & {
  * Who is signed in, without needing a company. Null when nobody is.
  *
  * Memoised for the length of one request, which is worth more here than it
- * looks. Supabase validates the token with the auth server rather than
- * trusting it, so this is a network call, and the row lookup after it is
- * another. A page and the shell around it both ask, the guard asks again, and
- * on a database the other side of the world every one of those was a fifth of
- * a second. Seven crossings to work out who you are, before the page had
- * loaded anything.
+ * looks: a page and the shell around it both ask, and the guard asks again.
+ *
+ * The token is verified here rather than at the Auth server — the project
+ * signs with ES256, so getClaims checks the signature locally against a cached
+ * public key. What is left is the one row lookup, which is also what keeps
+ * removal immediate: no users row, no session, token or no token.
  */
 export const getSession = cache(async (): Promise<Session | null> => {
   const db = await createDbClient();
 
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  if (!user) return null;
+  const { data: verified } = await db.auth.getClaims();
+  const authId = verified?.claims.sub;
+  if (authId === undefined) return null;
 
   const { data: profile } = await db
     .from('users')
     .select('id, email, name')
-    .eq('auth_id', user.id)
+    .eq('auth_id', authId)
     .maybeSingle();
 
   if (!profile) return null;
 
   return {
     userId: profile.id,
-    authId: user.id,
+    authId,
     email: profile.email,
     name: profile.name,
     db,

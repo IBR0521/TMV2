@@ -2068,3 +2068,49 @@ stops were made from the reading in one click, in order, and every dock
 stored `America/New_York` with 04:00 Eastern written as 09:00 UTC. The load
 still has no pickup and no rate, so it still cannot be booked — which is the
 point.
+
+## 14 December 2026 — where the cold start actually goes
+
+Chased it with measurements instead of suspicion, and was wrong twice on the
+way.
+
+Wrong once: "64MB of server chunks" — 54.8MB of that is source maps, which are
+never loaded at runtime. The real server JavaScript is 11.8MB, which is
+unremarkable. Wrong twice: Sentry looked like the culprit because it is
+bundled and has no DSN, so it loads and reports nothing. Timed in a cold Node
+process it costs **87ms**. All six heavy dependencies together cost 255ms.
+Neither explains 4.4 seconds.
+
+What the numbers say:
+
+| | |
+|---|---|
+| cold process, launch to first page served, locally | 0.89s |
+| page render, locally | 7 – 22ms |
+| network, his Mac to Sydney | 105ms |
+| warm page, live | 0.7 – 1.4s |
+| first click after idle, live | 4.4s |
+
+The app boots in under a second and renders in milliseconds. So most of the
+4.4s is Vercel provisioning a container, which is not ours to fix.
+
+The part that *is* ours: `auth.getUser()` asks the Auth server, over the
+network, whether a token is good. `proxy.ts` did it on every request the
+matcher covers — nearly all of them — and `getSession` did it again during the
+render. React `cache()` cannot span those: the proxy runs in a different
+runtime from the page. Three crossings per page load, two of them avoidable.
+
+The project signs its tokens with **ES256**, confirmed at the JWKS endpoint, so
+`getClaims()` verifies the signature locally with WebCrypto against a public key
+fetched once per instance. A warm instance now makes no auth call at all.
+
+What that gives up, stated plainly: a token stays valid until it expires, so
+revoking at the Auth server — an admin sign-out, a password reset — is not felt
+until then. Removing somebody from the company still bites immediately, because
+`getSession` still reads their `users` row. And the proxy is a routing gate; RLS
+and the action wrapper's role check are what guard the data.
+
+Not done: source maps. `experimental.turbopackSourceMaps: false` would drop
+54.8MB from the build, but nothing I found shows Vercel ships them into the
+function, and guessing is what cost two wrong turns above. Measure before
+touching it.

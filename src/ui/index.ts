@@ -9,6 +9,6 @@ export { Notice } from "./notice";
 export { Wordmark } from "./wordmark";
 export { Panel, PanelHeader, ListRow, SplitRow, SummaryStrip, Metric, CellGroup, Cell, EmptyState } from "./panel";
 export { StatusChip, Amount, AmountRow, CellLabel, formatMoney, Tabs, Timeline, StopItem, DataTable, SelectionBar, type Column, type Sort } from "./data";
-export { Field, Input, Select, Textarea, FormGrid, FormActions } from "./forms";
+export { Field, Input, AmountInput, Select, Textarea, FormGrid, FormActions } from "./forms";
 export { Board, BoardRow, LoadBlock, UnassignedLoad, DateRange } from "./board";
 export { DriverScreen, DriverCaption, DriverCard, DriverKeyValue, InsetNote, ChecklistRow, DriverTabBar } from "./driver";

@@ -42,12 +42,24 @@ export function Amount({ cents, decimals, className }: { cents: number; decimals
   return <span className={cn("font-mono", className)}>{formatMoney(cents, { decimals })}</span>;
 }
 
-/** A label/amount line inside a money Cell. `total` adds the divider and weight. */
-export function AmountRow({ label, cents, total }: { label: ReactNode; cents: number; total?: boolean }) {
+/**
+ * A label/amount line inside a money Cell. `total` adds the divider and weight.
+ *
+ * Pass `cents` to show the amount, or `amount` to put something else in that
+ * slot — an `AmountInput`, so the figure can be changed without leaving the
+ * row it is read in. One or the other, never both.
+ */
+export function AmountRow(
+  props: { label: ReactNode; total?: boolean } & (
+    | { cents: number; amount?: never }
+    | { amount: ReactNode; cents?: never }
+  ),
+) {
+  const { label, total } = props;
   return (
     <div className={cn("flex justify-between gap-3", total && "font-medium pt-2 border-t border-border")}>
       <span className={total ? undefined : "text-text-secondary"}>{label}</span>
-      <Amount cents={cents} />
+      {"amount" in props ? props.amount : <Amount cents={props.cents} />}
     </div>
   );
 }

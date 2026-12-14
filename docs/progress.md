@@ -2175,3 +2175,53 @@ Still untouched, deliberately: `experimental.turbopackSourceMaps: false` would
 drop 54.8MB from the build output, but nothing found shows Vercel ships source
 maps into the function. Two suspicions already died this session from being
 acted on before being measured. Measure before touching it.
+
+## 14 December 2026 — the money is changed where it is read
+
+Steve: "when I press edit what the hell is this... on the money part when
+pressed add or edit charges instead of it is going to the whole new page it
+should let the user change numbers right from the page they are standing on."
+
+He was right twice over. The Money panel's link said "Add or edit charges",
+and the Charges tab it led to could add and remove but **not edit** — there
+was no way to change an amount anywhere in the app short of removing the line
+and typing it again.
+
+Pressing Edit now turns each revenue line's figure into a field in the row it
+was being read in. Same mono font, same right edge, so nothing moves. Cancel
+and Save sit where Edit was. The total adds up as you type, before anything is
+saved.
+
+Asked first, per rule 7: the kit had `AmountRow` (read-only) and `Input`
+(full width, 38px tall), and dropping the latter into a money row would have
+shoved the number out of its place — the exact complaint. Approved and added:
+
+- `AmountInput` — narrow, right-aligned, Geist Mono, so the digits keep their
+  shape between reading and typing. It spells out its own classes rather than
+  composing `control`, because `cn()` joins and does not merge: appending a
+  width to `w-full` would leave both in the attribute.
+- `AmountRow` takes either `cents` or an `amount` node, never both.
+- `PanelHeader`'s action takes a node as well as a link, the way `ListRow`
+  already did, and groups what it is given — two buttons in a justify-between
+  row otherwise fly to opposite ends.
+
+Decisions worth keeping:
+
+- **Only the lines billed to the customer.** Driver pay and fuel are estimates
+  from rates per mile, not figures anybody typed, until phases 6 and 7.
+- **Adding and removing stay on the Charges tab.** Those need the kind and
+  who-it-touches dropdowns. That is a form; this is a number.
+- **Only what changed is sent.** Saving an untouched line would put somebody's
+  name in its audit trail for nothing.
+- **A total that cannot be trusted is not shown.** While an amount does not
+  read as money, the total shows a dash rather than quietly counting that line
+  as zero, and Save is refused.
+- **Profit waits.** Recomputing it live would mean a second copy of
+  `estimateProfit` on the client. It says "Updates when you save" instead.
+
+No server work: `saveCharge` already took an optional `id`, so editing an
+existing line was supported all along — the UI just never passed it.
+
+Checked by hand on the seeded demo load as well as in tests: $175.00 to
+$225.50 took the total to $2,025.50 and profit from $1,368.52 to $1,419.02,
+without the page moving.

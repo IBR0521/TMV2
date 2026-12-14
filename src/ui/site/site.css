@@ -1,5 +1,5 @@
 /*
-  HAUL — a website, at full length.
+  THE PUBLIC SITE.
 
   Written against six things the owner named, in his order.
 
@@ -24,10 +24,10 @@
   Sections are divided by changing the colour of the whole band and by rules
   that are thick enough to be a decision.
 
-  MOTION. In haul.tsx, and only where it says something.
+  MOTION. In the components, and only where it says something.
 */
 
-.haul {
+.tm {
   /*
    * Set after looking at what this market actually ships, rather than from
    * taste. Four sites measured: Samsara, Motive, Flexport, Linear.
@@ -85,7 +85,7 @@
   overflow-x: hidden;
 }
 
-body:has(.haul) {
+body:has(.tm) {
   background: #17130e;
 }
 
@@ -93,7 +93,7 @@ body:has(.haul) {
 
 /* Fine grain over the dark. Generated, not an image, and sits above the
    colour but below everything you read. */
-.haul .grain {
+.tm .grain {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -104,7 +104,7 @@ body:has(.haul) {
 }
 
 /* A coarser tooth on the bone bands, so paper reads as paper. */
-.haul .band.bone::before {
+.tm .band.bone::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -116,34 +116,34 @@ body:has(.haul) {
 
 /* ---------- bands: depth by tone, not by boxes ---------- */
 
-.haul .band {
+.tm .band {
   position: relative;
 }
 
-.haul .band.bone {
+.tm .band.bone {
   background: var(--bone);
   color: var(--bone-ink);
 }
 
-.haul .band.amber {
+.tm .band.amber {
   background: var(--gold);
   color: var(--gold-ink);
 }
 
-.haul .band.pine {
+.tm .band.pine {
   background: var(--pine);
   color: var(--pine-ink);
 }
 
-.haul .band.pine .say {
+.tm .band.pine .say {
   color: #b9d4c7;
 }
 
-.haul .band.deep {
+.tm .band.deep {
   background: var(--asphalt-2);
 }
 
-.haul .wrap {
+.tm .wrap {
   max-width: 1240px;
   margin: 0 auto;
   padding-inline: 44px;
@@ -153,7 +153,7 @@ body:has(.haul) {
 
 /* ---------- type ---------- */
 
-.haul .display {
+.tm .display {
   font-variation-settings: "wdth" 118;
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -162,15 +162,15 @@ body:has(.haul) {
   text-wrap: balance;
 }
 
-.haul h1.display {
+.tm h1.display {
   font-size: clamp(44px, 7.4vw, 104px);
 }
 
-.haul h2.display {
+.tm h2.display {
   font-size: clamp(32px, 4.4vw, 58px);
 }
 
-.haul .tag {
+.tm .tag {
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
@@ -178,18 +178,18 @@ body:has(.haul) {
   text-transform: uppercase;
 }
 
-.haul .say {
+.tm .say {
   font-size: 17px;
   line-height: 1.62;
   max-width: 56ch;
   color: var(--dim);
 }
 
-.haul .band.bone .say {
+.tm .band.bone .say {
   color: #4a4238;
 }
 
-.haul .band.amber .say {
+.tm .band.amber .say {
   color: #3d1d08;
 }
 
@@ -202,7 +202,11 @@ body:has(.haul) {
  * cut so it does not catch. No radius, no outline, no box-shadow — a shape
  * rather than a chip. The cut is deep enough to read at a glance.
  */
-.haul .plate {
+.tm a.plate {
+  text-decoration: none;
+}
+
+.tm .plate {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -223,20 +227,20 @@ body:has(.haul) {
     color 160ms ease;
 }
 
-.haul .plate::after {
+.tm .plate::after {
   content: "→";
   font-size: 14px;
   line-height: 1;
 }
 
-.haul .plate:hover {
+.tm .plate:hover {
   background: var(--cream);
   color: var(--asphalt);
 }
 
 /* The second action is not a button at all. It is a label with a rule under
    it that runs out to meet the arrow when you point at it. */
-.haul .plate.ghost {
+.tm .plate.ghost {
   background: none;
   color: var(--cream);
   padding: 8px 0 10px;
@@ -245,48 +249,48 @@ body:has(.haul) {
   transition: border-color 200ms ease;
 }
 
-.haul .plate.ghost::after {
+.tm .plate.ghost::after {
   transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.haul .plate.ghost:hover {
+.tm .plate.ghost:hover {
   background: none;
   color: var(--cream);
   border-bottom-color: var(--gold);
 }
 
-.haul .plate.ghost:hover::after {
+.tm .plate.ghost:hover::after {
   transform: translateX(6px);
 }
 
-.haul .band.bone .plate.ink {
+.tm .band.bone .plate.ink {
   background: var(--bone-ink);
   color: var(--bone);
 }
 
-.haul .band.bone .plate.ink:hover {
+.tm .band.bone .plate.ink:hover {
   background: var(--gold);
   color: var(--gold-ink);
 }
 
-.haul .band.pine .plate {
+.tm .band.pine .plate {
   background: var(--bone);
   color: var(--pine-2);
 }
 
-.haul .band.pine .plate:hover {
+.tm .band.pine .plate:hover {
   background: var(--gold);
   color: var(--gold-ink);
 }
 
-.haul .band.amber .plate.ink {
+.tm .band.amber .plate.ink {
   background: var(--gold-ink);
   color: var(--gold);
 }
 
 /* ---------- nav ---------- */
 
-.haul .nav {
+.tm .nav {
   position: relative;
   z-index: 4;
   display: flex;
@@ -298,7 +302,7 @@ body:has(.haul) {
   padding-inline: 44px;
 }
 
-.haul .nav .mark {
+.tm .nav .mark {
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 600;
@@ -306,13 +310,16 @@ body:has(.haul) {
   text-transform: uppercase;
 }
 
-.haul .nav .links {
+.tm .nav .links {
   display: flex;
   align-items: center;
   gap: 32px;
 }
 
-.haul .nav a {
+/* :not(.plate) matters. Start free is a link, not a button — it has to go
+   somewhere — so without this the nav's own link colour wins on specificity
+   and paints muted grey text onto a gold plate. */
+.tm .nav a:not(.plate) {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.16em;
@@ -321,47 +328,52 @@ body:has(.haul) {
   text-decoration: none;
 }
 
-.haul .nav a:hover {
+.tm .nav a:not(.plate):hover {
   color: var(--cream);
+}
+
+.tm .nav .plate {
+  text-decoration: none;
+  padding: 13px 20px;
 }
 
 /* ---------- hero ---------- */
 
-.haul .hero {
+.tm .hero {
   padding-block: 76px 0;
 }
 
-.haul .hero .tag {
+.tm .hero .tag {
   color: var(--gold);
   display: flex;
   align-items: center;
   gap: 16px;
 }
 
-.haul .hero .tag i {
+.tm .hero .tag i {
   display: block;
   height: 3px;
   width: 0;
   background: var(--gold);
-  animation: haul-draw 820ms cubic-bezier(0.2, 0.7, 0.2, 1) 220ms forwards;
+  animation: tm-draw 820ms cubic-bezier(0.2, 0.7, 0.2, 1) 220ms forwards;
 }
 
-@keyframes haul-draw {
+@keyframes tm-draw {
   to {
     width: 86px;
   }
 }
 
-.haul .hero h1 {
+.tm .hero h1 {
   margin: 30px 0 0;
   max-width: 13ch;
 }
 
-.haul .hero .say {
+.tm .hero .say {
   margin: 30px 0 0;
 }
 
-.haul .hero .acts {
+.tm .hero .acts {
   margin: 40px 0 0;
   display: flex;
   align-items: center;
@@ -369,7 +381,7 @@ body:has(.haul) {
   flex-wrap: wrap;
 }
 
-.haul .hero .fine {
+.tm .hero .fine {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.1em;
@@ -378,7 +390,7 @@ body:has(.haul) {
 
 /* ---------- the lane ticker: the one thing that never stops ---------- */
 
-.haul .lanes {
+.tm .lanes {
   margin-top: 72px;
   border-top: 1px solid var(--line);
   border-bottom: 2px solid var(--asphalt-3);
@@ -388,14 +400,14 @@ body:has(.haul) {
   z-index: 1;
 }
 
-.haul .lanes .track {
+.tm .lanes .track {
   display: flex;
   gap: 52px;
   width: max-content;
-  animation: haul-roll 42s linear infinite;
+  animation: tm-roll 42s linear infinite;
 }
 
-.haul .lanes span {
+.tm .lanes span {
   font-family: var(--mono);
   font-size: 12px;
   letter-spacing: 0.14em;
@@ -404,12 +416,12 @@ body:has(.haul) {
   white-space: nowrap;
 }
 
-.haul .lanes span b {
+.tm .lanes span b {
   color: var(--gold);
   font-weight: 500;
 }
 
-@keyframes haul-roll {
+@keyframes tm-roll {
   to {
     transform: translateX(-50%);
   }
@@ -417,14 +429,14 @@ body:has(.haul) {
 
 /* ---------- the figures band: a whole band of colour ---------- */
 
-.haul .figs {
+.tm .figs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding-block: 54px;
   gap: 32px;
 }
 
-.haul .figs .k {
+.tm .figs .k {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.18em;
@@ -432,7 +444,7 @@ body:has(.haul) {
   opacity: 0.68;
 }
 
-.haul .figs .v {
+.tm .figs .v {
   font-family: var(--mono);
   font-size: clamp(30px, 3.6vw, 46px);
   font-weight: 500;
@@ -441,24 +453,24 @@ body:has(.haul) {
   line-height: 1;
 }
 
-.haul .figs .s {
+.tm .figs .s {
   font-size: 13px;
   margin-top: 10px;
   opacity: 0.74;
   max-width: 30ch;
 }
 
-.haul .band.pine .figs .v {
+.tm .band.pine .figs .v {
   color: #f0b98a;
 }
 
 /* ---------- generic section rhythm ---------- */
 
-.haul .sec {
+.tm .sec {
   padding-block: 104px;
 }
 
-.haul .sechead {
+.tm .sechead {
   display: grid;
   grid-template-columns: 180px 1fr;
   gap: 36px;
@@ -467,22 +479,22 @@ body:has(.haul) {
   border-bottom: 3px solid currentColor;
 }
 
-.haul .band.bone .sechead {
+.tm .band.bone .sechead {
   border-color: var(--bone-ink);
 }
 
-.haul .sechead .tag {
+.tm .sechead .tag {
   opacity: 0.6;
   padding-top: 10px;
 }
 
 /* ---------- the problem: a ruled list, no boxes ---------- */
 
-.haul .pains {
+.tm .pains {
   margin-top: 8px;
 }
 
-.haul .pain {
+.tm .pain {
   display: grid;
   grid-template-columns: 180px 1fr 1fr;
   gap: 36px;
@@ -491,7 +503,7 @@ body:has(.haul) {
   align-items: baseline;
 }
 
-.haul .pain .when {
+.tm .pain .when {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.14em;
@@ -499,7 +511,7 @@ body:has(.haul) {
   color: var(--rust);
 }
 
-.haul .pain h3 {
+.tm .pain h3 {
   font-size: 20px;
   font-weight: 600;
   margin: 0;
@@ -507,7 +519,7 @@ body:has(.haul) {
   font-variation-settings: "wdth" 106;
 }
 
-.haul .pain p {
+.tm .pain p {
   margin: 0;
   font-size: 15px;
   line-height: 1.6;
@@ -516,7 +528,7 @@ body:has(.haul) {
 
 /* ---------- the product, sticky ---------- */
 
-.haul .showcase {
+.tm .showcase {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
   gap: 64px;
@@ -524,22 +536,22 @@ body:has(.haul) {
   margin-top: 56px;
 }
 
-.haul .showcase .rail {
+.tm .showcase .rail {
   position: sticky;
   top: 112px;
 }
 
-.haul .showcase .step {
+.tm .showcase .step {
   padding: 18px 0 18px 22px;
   border-left: 3px solid var(--asphalt-3);
   cursor: default;
 }
 
-.haul .showcase .step.on {
+.tm .showcase .step.on {
   border-left-color: var(--gold);
 }
 
-.haul .showcase .step h3 {
+.tm .showcase .step h3 {
   font-size: 19px;
   font-weight: 600;
   margin: 0;
@@ -548,11 +560,11 @@ body:has(.haul) {
   transition: color 240ms ease;
 }
 
-.haul .showcase .step.on h3 {
+.tm .showcase .step.on h3 {
   color: var(--cream);
 }
 
-.haul .showcase .step p {
+.tm .showcase .step p {
   margin: 8px 0 0;
   font-size: 14px;
   line-height: 1.6;
@@ -566,13 +578,13 @@ body:has(.haul) {
     max-height 320ms ease;
 }
 
-.haul .showcase .step.on p {
+.tm .showcase .step.on p {
   opacity: 1;
   max-height: 140px;
 }
 
 /* the screen itself */
-.haul .screen {
+.tm .screen {
   background: var(--lift);
   border: 1px solid var(--line);
   border-top: 3px solid var(--gold);
@@ -580,7 +592,7 @@ body:has(.haul) {
   overflow: hidden;
 }
 
-.haul .screen .chrome {
+.tm .screen .chrome {
   display: flex;
   justify-content: space-between;
   padding: 13px 20px;
@@ -592,7 +604,7 @@ body:has(.haul) {
   border-bottom: 1px solid var(--line);
 }
 
-.haul .screen .row {
+.tm .screen .row {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -601,28 +613,28 @@ body:has(.haul) {
   border-bottom: 1px solid var(--line);
 }
 
-.haul .screen .row:last-child {
+.tm .screen .row:last-child {
   border-bottom: 0;
 }
 
-.haul .screen .row.a {
+.tm .screen .row.a {
   border-left-color: var(--gold);
 }
 
-.haul .screen .row.g {
+.tm .screen .row.g {
   border-left-color: var(--moss);
 }
 
-.haul .screen .row.r {
+.tm .screen .row.r {
   border-left-color: var(--rust);
 }
 
-.haul .screen .row .body {
+.tm .screen .row .body {
   flex: 1;
   min-width: 0;
 }
 
-.haul .screen .row .k {
+.tm .screen .row .k {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.14em;
@@ -630,17 +642,17 @@ body:has(.haul) {
   color: var(--dim-2);
 }
 
-.haul .screen .row .t {
+.tm .screen .row .t {
   font-size: 14px;
   margin-top: 6px;
   color: var(--cream);
 }
 
-.haul .screen .row .t .m {
+.tm .screen .row .t .m {
   font-family: var(--mono);
 }
 
-.haul .screen .row .go {
+.tm .screen .row .go {
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 600;
@@ -654,14 +666,14 @@ body:has(.haul) {
   border-radius: var(--r);
 }
 
-.haul .screen .row.a .go {
+.tm .screen .row.a .go {
   background: var(--gold);
   color: var(--gold-ink);
 }
 
 /* ---------- what it replaces ---------- */
 
-.haul .swap {
+.tm .swap {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin-top: 54px;
@@ -671,12 +683,12 @@ body:has(.haul) {
   overflow: hidden;
 }
 
-.haul .swap > div {
+.tm .swap > div {
   background: var(--asphalt);
   padding: 32px 28px 36px;
 }
 
-.haul .swap .out {
+.tm .swap .out {
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.14em;
@@ -685,7 +697,7 @@ body:has(.haul) {
   text-decoration: line-through;
 }
 
-.haul .swap h3 {
+.tm .swap h3 {
   font-size: 21px;
   font-weight: 600;
   margin: 16px 0 0;
@@ -693,7 +705,7 @@ body:has(.haul) {
   letter-spacing: -0.015em;
 }
 
-.haul .swap p {
+.tm .swap p {
   margin: 12px 0 0;
   font-size: 14px;
   line-height: 1.62;
@@ -702,7 +714,7 @@ body:has(.haul) {
 
 /* ---------- pricing ---------- */
 
-.haul .price {
+.tm .price {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   gap: 64px;
@@ -710,7 +722,7 @@ body:has(.haul) {
   align-items: start;
 }
 
-.haul .price .big {
+.tm .price .big {
   font-family: var(--mono);
   font-size: clamp(60px, 9vw, 116px);
   font-weight: 500;
@@ -718,7 +730,7 @@ body:has(.haul) {
   line-height: 0.9;
 }
 
-.haul .price .per {
+.tm .price .per {
   font-family: var(--mono);
   font-size: 13px;
   letter-spacing: 0.14em;
@@ -727,13 +739,13 @@ body:has(.haul) {
   opacity: 0.7;
 }
 
-.haul .price ul {
+.tm .price ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.haul .price li {
+.tm .price li {
   display: grid;
   grid-template-columns: 26px 1fr;
   gap: 14px;
@@ -743,7 +755,7 @@ body:has(.haul) {
   line-height: 1.5;
 }
 
-.haul .price li .n {
+.tm .price li .n {
   font-family: var(--mono);
   font-size: 11px;
   opacity: 0.5;
@@ -752,11 +764,11 @@ body:has(.haul) {
 
 /* ---------- questions ---------- */
 
-.haul .qs {
+.tm .qs {
   margin-top: 46px;
 }
 
-.haul .q {
+.tm .q {
   display: grid;
   grid-template-columns: 1fr 1.3fr;
   gap: 48px;
@@ -765,7 +777,7 @@ body:has(.haul) {
   align-items: baseline;
 }
 
-.haul .q h3 {
+.tm .q h3 {
   font-size: 18px;
   font-weight: 600;
   margin: 0;
@@ -773,7 +785,7 @@ body:has(.haul) {
   letter-spacing: -0.01em;
 }
 
-.haul .q p {
+.tm .q p {
   margin: 0;
   font-size: 15px;
   line-height: 1.65;
@@ -782,16 +794,16 @@ body:has(.haul) {
 
 /* ---------- close + foot ---------- */
 
-.haul .close {
+.tm .close {
   padding-block: 110px 96px;
   text-align: left;
 }
 
-.haul .close h2 {
+.tm .close h2 {
   max-width: 15ch;
 }
 
-.haul .close .acts {
+.tm .close .acts {
   margin-top: 40px;
   display: flex;
   align-items: center;
@@ -799,7 +811,7 @@ body:has(.haul) {
   flex-wrap: wrap;
 }
 
-.haul .foot {
+.tm .foot {
   border-top: 1px solid var(--line);
   padding-block: 34px 56px;
   display: flex;
@@ -808,16 +820,16 @@ body:has(.haul) {
   flex-wrap: wrap;
 }
 
-.haul .foot .tag {
+.tm .foot .tag {
   color: var(--dim-2);
 }
 
-.haul .foot .cols {
+.tm .foot .cols {
   display: flex;
   gap: 56px;
 }
 
-.haul .foot a {
+.tm .foot a {
   display: block;
   font-size: 13px;
   color: var(--dim);
@@ -830,7 +842,7 @@ body:has(.haul) {
 /* A wipe, not a fade. Things arrive from behind an edge, the way a sheet
    comes off a press — a fade-up on every block is the house style of every
    generated page there is. */
-.haul .cut {
+.tm .cut {
   clip-path: inset(0 0 100% 0);
   transform: translateY(14px);
   transition:
@@ -839,69 +851,69 @@ body:has(.haul) {
   transition-delay: calc(var(--i, 0) * 80ms);
 }
 
-.haul .cut.in {
+.tm .cut.in {
   clip-path: inset(0 0 0 0);
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .haul .cut {
+  .tm .cut {
     clip-path: none;
     transform: none;
     transition: none;
   }
 
-  .haul .lanes .track {
+  .tm .lanes .track {
     animation: none;
   }
 
-  .haul .hero .tag i {
+  .tm .hero .tag i {
     animation: none;
     width: 86px;
   }
 }
 
 @media (max-width: 920px) {
-  .haul .lanemap .names text {
+  .tm .lanemap .names text {
     font-size: 30px;
   }
 
-  .haul .lanemap .pins circle {
+  .tm .lanemap .pins circle {
     r: 8;
   }
 
-  .haul .wrap,
-  .haul .nav {
+  .tm .wrap,
+  .tm .nav {
     padding-inline: 22px;
   }
 
-  .haul .sec {
+  .tm .sec {
     padding-block: 72px;
   }
 
   /* A phone gets the name and the one thing to do. Three links squeezed
      into two lines each, with the button hanging off the edge, is not a
      menu — it is a mess that happens to contain a menu. */
-  .haul .nav .links a {
+  .tm .nav .links a {
     display: none;
   }
 
-  .haul .nav .plate {
+  .tm .nav .plate {
     padding: 12px 18px;
   }
 
-  .haul .figs,
-  .haul .swap,
-  .haul .showcase,
-  .haul .price,
-  .haul .q,
-  .haul .pain,
-  .haul .sechead {
+  .tm .figs,
+  .tm .swap,
+  .tm .showcase,
+  .tm .price,
+  .tm .q,
+  .tm .pain,
+  .tm .sechead {
     grid-template-columns: 1fr;
     gap: 18px;
   }
 
-  .haul .showcase .rail {
+  .tm .showcase .rail {
     position: static;
   }
 }
@@ -924,7 +936,7 @@ body:has(.haul) {
    and they stay sharp at any size.
    ========================================================================== */
 
-.haul .read {
+.tm .read {
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
   gap: 56px;
@@ -934,7 +946,7 @@ body:has(.haul) {
 
 /* ---- the sheet ---- */
 
-.haul .sheet {
+.tm .sheet {
   background: var(--bone);
   color: var(--bone-ink);
   padding: 30px 32px 34px;
@@ -943,7 +955,7 @@ body:has(.haul) {
   border-radius: var(--r);
 }
 
-.haul .sheet::after {
+.tm .sheet::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -953,7 +965,7 @@ body:has(.haul) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='q'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23q)' opacity='0.2'/%3E%3C/svg%3E");
 }
 
-.haul .sheet .sheethead {
+.tm .sheet .sheethead {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -961,14 +973,14 @@ body:has(.haul) {
   padding-bottom: 12px;
 }
 
-.haul .sheet .sheethead .who {
+.tm .sheet .sheethead .who {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.haul .sheet .sheethead .what {
+.tm .sheet .sheethead .what {
   font-size: 9px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -976,7 +988,7 @@ body:has(.haul) {
   margin-top: 5px;
 }
 
-.haul .sheet .sheethead .ref {
+.tm .sheet .sheethead .ref {
   font-size: 9px;
   letter-spacing: 0.12em;
   text-align: right;
@@ -984,14 +996,14 @@ body:has(.haul) {
   line-height: 1.7;
 }
 
-.haul .sheet dl {
+.tm .sheet dl {
   margin: 0;
   display: grid;
   grid-template-columns: 96px 1fr;
   gap: 0 16px;
 }
 
-.haul .sheet dt {
+.tm .sheet dt {
   font-size: 9px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1000,7 +1012,7 @@ body:has(.haul) {
   border-bottom: 1px solid rgb(26 22 15 / 14%);
 }
 
-.haul .sheet dd {
+.tm .sheet dd {
   margin: 0;
   font-size: 11.5px;
   line-height: 1.5;
@@ -1010,14 +1022,14 @@ body:has(.haul) {
 }
 
 /* What the reader lifted. The number ties the line to its answer. */
-.haul .sheet dd.lift {
+.tm .sheet dd.lift {
   background: rgb(242 165 28 / 22%);
   box-shadow:
     -7px 0 0 rgb(242 165 28 / 22%),
     7px 0 0 rgb(242 165 28 / 22%);
 }
 
-.haul .sheet dd.lift i {
+.tm .sheet dd.lift i {
   position: absolute;
   right: -34px;
   top: 50%;
@@ -1033,7 +1045,7 @@ body:has(.haul) {
   place-items: center;
 }
 
-.haul .sheet .sign {
+.tm .sheet .sign {
   margin-top: 22px;
   display: flex;
   justify-content: space-between;
@@ -1044,7 +1056,7 @@ body:has(.haul) {
   opacity: 0.5;
 }
 
-.haul .sheet .sign span:first-child {
+.tm .sheet .sign span:first-child {
   border-top: 1px solid var(--bone-ink);
   padding-top: 6px;
   width: 150px;
@@ -1052,13 +1064,13 @@ body:has(.haul) {
 
 /* ---- what came off it ---- */
 
-.haul .got .tag {
+.tm .got .tag {
   color: var(--gold);
   display: block;
   margin-bottom: 20px;
 }
 
-.haul .got .line {
+.tm .got .line {
   display: grid;
   grid-template-columns: 22px 1fr;
   gap: 16px;
@@ -1067,7 +1079,7 @@ body:has(.haul) {
   align-items: baseline;
 }
 
-.haul .got .line .n {
+.tm .got .line .n {
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 600;
@@ -1079,7 +1091,7 @@ body:has(.haul) {
   place-items: center;
 }
 
-.haul .got .line .k {
+.tm .got .line .k {
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.16em;
@@ -1087,18 +1099,18 @@ body:has(.haul) {
   color: var(--dim-2);
 }
 
-.haul .got .line .v {
+.tm .got .line .v {
   font-size: 16px;
   margin-top: 5px;
   font-variation-settings: "wdth" 104;
 }
 
-.haul .got .line .v .m {
+.tm .got .line .v .m {
   font-family: var(--mono);
   font-size: 15px;
 }
 
-.haul .got .checked {
+.tm .got .checked {
   margin-top: 26px;
   font-size: 13px;
   line-height: 1.6;
@@ -1107,19 +1119,19 @@ body:has(.haul) {
   padding-left: 16px;
 }
 
-.haul .got .checked b {
+.tm .got .checked b {
   color: var(--moss);
   font-weight: 600;
 }
 
 /* ---- one run, drawn ---- */
 
-.haul .run {
+.tm .run {
   margin-top: 54px;
   position: relative;
 }
 
-.haul .runline {
+.tm .runline {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   position: relative;
@@ -1127,7 +1139,7 @@ body:has(.haul) {
 }
 
 /* the road */
-.haul .runline::before {
+.tm .runline::before {
   content: "";
   position: absolute;
   left: 0;
@@ -1137,7 +1149,7 @@ body:has(.haul) {
   background: var(--steel);
 }
 
-.haul .runline::after {
+.tm .runline::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1147,12 +1159,12 @@ body:has(.haul) {
   background: var(--gold);
 }
 
-.haul .leg {
+.tm .leg {
   position: relative;
   padding-right: 26px;
 }
 
-.haul .leg .dot {
+.tm .leg .dot {
   position: absolute;
   top: -36px;
   left: 0;
@@ -1163,17 +1175,17 @@ body:has(.haul) {
   transform: rotate(45deg);
 }
 
-.haul .leg.done .dot {
+.tm .leg.done .dot {
   background: var(--gold);
   border-color: var(--gold);
 }
 
-.haul .leg.now .dot {
+.tm .leg.now .dot {
   background: var(--asphalt);
   border-color: var(--gold);
 }
 
-.haul .leg .when {
+.tm .leg .when {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.14em;
@@ -1181,12 +1193,12 @@ body:has(.haul) {
   color: var(--dim-2);
 }
 
-.haul .leg.done .when,
-.haul .leg.now .when {
+.tm .leg.done .when,
+.tm .leg.now .when {
   color: var(--gold);
 }
 
-.haul .leg .where {
+.tm .leg .where {
   font-size: 18px;
   font-weight: 600;
   margin-top: 8px;
@@ -1194,14 +1206,14 @@ body:has(.haul) {
   letter-spacing: -0.015em;
 }
 
-.haul .leg .note {
+.tm .leg .note {
   font-size: 13px;
   color: var(--dim-2);
   margin-top: 6px;
   line-height: 1.55;
 }
 
-.haul .leg .gap {
+.tm .leg .gap {
   position: absolute;
   top: -31px;
   right: 30px;
@@ -1213,7 +1225,7 @@ body:has(.haul) {
   padding: 0 8px;
 }
 
-.haul .runfoot {
+.tm .runfoot {
   margin-top: 46px;
   border-top: 1px solid var(--line);
   padding-top: 22px;
@@ -1222,7 +1234,7 @@ body:has(.haul) {
   gap: 24px;
 }
 
-.haul .runfoot .k {
+.tm .runfoot .k {
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.16em;
@@ -1230,45 +1242,45 @@ body:has(.haul) {
   color: var(--dim-2);
 }
 
-.haul .runfoot .v {
+.tm .runfoot .v {
   font-family: var(--mono);
   font-size: 24px;
   margin-top: 9px;
   letter-spacing: -0.02em;
 }
 
-.haul .runfoot .v.good {
+.tm .runfoot .v.good {
   color: var(--moss);
 }
 
-.haul .runfoot .v.act {
+.tm .runfoot .v.act {
   color: var(--gold);
 }
 
 @media (max-width: 920px) {
-  .haul .read,
-  .haul .runline,
-  .haul .runfoot {
+  .tm .read,
+  .tm .runline,
+  .tm .runfoot {
     grid-template-columns: 1fr;
     gap: 26px;
   }
 
-  .haul .sheet dd.lift i {
+  .tm .sheet dd.lift i {
     right: 4px;
   }
 
-  .haul .runline::before,
-  .haul .runline::after,
-  .haul .leg .gap {
+  .tm .runline::before,
+  .tm .runline::after,
+  .tm .leg .gap {
     display: none;
   }
 
-  .haul .leg {
+  .tm .leg {
     border-left: 2px solid var(--steel);
     padding: 0 0 22px 20px;
   }
 
-  .haul .leg .dot {
+  .tm .leg .dot {
     top: 2px;
     left: -7px;
   }
@@ -1276,25 +1288,25 @@ body:has(.haul) {
 
 /* ---- the lane map ---- */
 
-.haul .mapwrap {
+.tm .mapwrap {
   margin-top: 46px;
   position: relative;
 }
 
-.haul .lanemap {
+.tm .lanemap {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.haul .lanemap .land path {
+.tm .lanemap .land path {
   fill: var(--asphalt-3);
   stroke: rgb(255 255 255 / 14%);
   stroke-width: 0.9;
   vector-effect: non-scaling-stroke;
 }
 
-.haul .lanemap .lanes path {
+.tm .lanemap .lanes path {
   fill: none;
   stroke: var(--steel-2);
   stroke-width: 1.6;
@@ -1305,29 +1317,29 @@ body:has(.haul) {
   stroke-dashoffset: 1400;
 }
 
-.haul .lanemap .lanes path.live {
+.tm .lanemap .lanes path.live {
   stroke: var(--gold);
   stroke-width: 2.6;
   opacity: 1;
 }
 
-.haul .lanemap.drawn .lanes path {
+.tm .lanemap.drawn .lanes path {
   transition: stroke-dashoffset 1500ms cubic-bezier(0.3, 0.6, 0.2, 1);
   transition-delay: calc(var(--i, 0) * 180ms);
   stroke-dashoffset: 0;
 }
 
-.haul .lanemap .pins circle {
+.tm .lanemap .pins circle {
   fill: var(--cream);
   opacity: 0;
 }
 
-.haul .lanemap.drawn .pins circle {
+.tm .lanemap.drawn .pins circle {
   opacity: 1;
   transition: opacity 500ms ease 900ms;
 }
 
-.haul .lanemap .names text {
+.tm .lanemap .names text {
   font-family: var(--mono);
   font-size: 15px;
   letter-spacing: 0.1em;
@@ -1336,12 +1348,12 @@ body:has(.haul) {
   opacity: 0;
 }
 
-.haul .lanemap.drawn .names text {
+.tm .lanemap.drawn .names text {
   opacity: 1;
   transition: opacity 600ms ease 1100ms;
 }
 
-.haul .maplegend {
+.tm .maplegend {
   display: flex;
   gap: 34px;
   flex-wrap: wrap;
@@ -1350,7 +1362,7 @@ body:has(.haul) {
   border-top: 1px solid var(--line);
 }
 
-.haul .maplegend div {
+.tm .maplegend div {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.14em;
@@ -1361,28 +1373,265 @@ body:has(.haul) {
   gap: 10px;
 }
 
-.haul .maplegend i {
+.tm .maplegend i {
   width: 22px;
   height: 2px;
   background: var(--steel-2);
 }
 
-.haul .maplegend .on i {
+.tm .maplegend .on i {
   background: var(--gold);
   height: 3px;
 }
 
-.haul .maplegend .on {
+.tm .maplegend .on {
   color: var(--gold);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .haul .lanemap .lanes path {
+  .tm .lanemap .lanes path {
     stroke-dashoffset: 0;
   }
 
-  .haul .lanemap .pins circle,
-  .haul .lanemap .names text {
+  .tm .lanemap .pins circle,
+  .tm .lanemap .names text {
     opacity: 1;
   }
+}
+
+/* The second line of the promise: the specific one, under the one everybody
+   remembers. Same size as the headline, in the dim, so it reads as the same
+   sentence continuing rather than as a subtitle apologising for it. */
+.tm .hero .sub {
+  font-variation-settings: "wdth" 118;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+  font-size: clamp(30px, 4.6vw, 62px);
+  color: var(--dim-2);
+  margin: 10px 0 0;
+  max-width: 18ch;
+}
+
+/* ==========================================================================
+   THE INNER PAGES — pricing, terms, privacy
+   ========================================================================== */
+
+.tm .pagehead {
+  padding-block: 86px 56px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tm .pagehead .tag {
+  color: var(--gold);
+}
+
+.tm .pagehead h1 {
+  margin: 22px 0 0;
+  max-width: 16ch;
+  font-size: clamp(38px, 5.6vw, 76px);
+}
+
+.tm .pagehead .say {
+  margin-top: 24px;
+}
+
+.tm .prose {
+  padding-block: 64px 86px;
+}
+
+.tm .prose h2 {
+  font-size: 23px;
+  font-weight: 600;
+  font-variation-settings: "wdth" 108;
+  letter-spacing: -0.02em;
+  margin: 54px 0 14px;
+  max-width: 30ch;
+}
+
+.tm .prose h2:first-child {
+  margin-top: 0;
+}
+
+.tm .prose p,
+.tm .prose li {
+  font-size: 16px;
+  line-height: 1.68;
+  color: var(--dim);
+  max-width: 68ch;
+  margin: 0 0 16px;
+}
+
+.tm .prose strong {
+  color: var(--cream);
+  font-weight: 600;
+}
+
+.tm .prose ul {
+  padding-left: 20px;
+  margin: 0 0 16px;
+}
+
+.tm .prose .stamp {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim-2);
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 54px;
+}
+
+/* ---- ruled rows ---- */
+
+.tm .rows {
+  margin-top: 64px;
+}
+
+.tm .rowstitle {
+  font-size: 11px;
+  font-family: var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim-2);
+  font-weight: 500;
+  margin: 0 0 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tm .rowsrow {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 36px;
+  padding: 26px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+
+.tm .rowsrow .k {
+  font-size: 15px;
+  font-weight: 600;
+  font-variation-settings: "wdth" 106;
+  color: var(--cream);
+}
+
+.tm .rowsrow .v {
+  font-size: 15px;
+  line-height: 1.66;
+  color: var(--dim);
+  max-width: 68ch;
+}
+
+/* ---- the price table ---- */
+
+.tm .pricetable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 64px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm .pricetable caption {
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim-2);
+  padding-bottom: 16px;
+}
+
+.tm .pricetable th,
+.tm .pricetable td {
+  text-align: left;
+  padding: 16px 20px 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tm .pricetable thead th {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim-2);
+  border-bottom-color: var(--cream);
+}
+
+.tm .pricetable tbody th {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--cream);
+}
+
+.tm .pricetable .num {
+  text-align: right;
+  padding-right: 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--dim);
+}
+
+.tm .pricetable tbody tr:hover td,
+.tm .pricetable tbody tr:hover th {
+  background: var(--lift);
+}
+
+@media (max-width: 920px) {
+  .tm .rowsrow {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .tm .pricetable th,
+  .tm .pricetable td {
+    padding: 13px 10px 13px 0;
+    font-size: 13px;
+  }
+
+  .tm .pricetable .num {
+    font-size: 13px;
+  }
+}
+
+/* ---- legal prose ---- */
+
+.tm .prose .clause:first-of-type h2 {
+  margin-top: 0;
+}
+
+.tm .prose .clause h2 {
+  font-size: 17px;
+  font-variation-settings: "wdth" 104;
+  margin: 44px 0 12px;
+  color: var(--cream);
+}
+
+.tm .tlink {
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tm .prose .draft {
+  border-left: 3px solid var(--gold);
+  padding: 2px 0 2px 18px;
+  color: var(--dim);
+  margin-bottom: 44px;
+}
+
+.tm .prose .draft b {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.tm .prose .acts {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }

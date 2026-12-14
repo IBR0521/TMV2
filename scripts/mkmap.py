@@ -1,7 +1,7 @@
 import json, math
 
 SRC = "/private/tmp/claude-502/s/398746615917/scratchpad/states-10m.json"
-OUT = "/Users/ibrohimrahmat/Truckmates v2/src/ui/directions/usa.ts"
+OUT = "/Users/ibrohimrahmat/Truckmates v2/src/ui/site/usa.ts"
 
 topo = json.load(open(SRC))
 sx, sy = topo["transform"]["scale"]

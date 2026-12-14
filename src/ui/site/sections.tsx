@@ -1,11 +1,20 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import {
+  EXTRA_TRUCK_CENTS,
+  INCLUDED_TRUCKS,
+  money,
+  MONTHLY_CENTS,
+  priceWords,
+} from "@/domain/pricing";
+import { TRIAL_DAYS } from "@/domain/trial";
 import { LaneMap } from "./LaneMap";
-import "./haul.css";
+import "./site.css";
 
 /**
- * HAUL — the website at full length.
+ * The public home page, below the chrome.
  *
  * Eleven bands, not a hero and a list: nav, hero, a ticker that never stops,
  * the figures, what Friday costs now, the product shown while the reasons
@@ -143,7 +152,7 @@ function Showcase() {
   const [live, setLive] = useState(0);
 
   useEffect(() => {
-    const steps = Array.from(document.querySelectorAll<HTMLElement>(".haul .showcase .step"));
+    const steps = Array.from(document.querySelectorAll<HTMLElement>(".tm .showcase .step"));
     if (steps.length === 0) return;
 
     let frame = 0;
@@ -202,7 +211,7 @@ function Showcase() {
   );
 }
 
-export function Haul() {
+export function HomeSections() {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -250,21 +259,11 @@ export function Haul() {
   }, []);
 
   return (
-    <div className="haul" ref={root}>
+    <div className="tm" ref={root}>
       <noscript>
-        <style>{".haul .cut{clip-path:none;transform:none}"}</style>
+        <style>{".tm .cut{clip-path:none;transform:none}"}</style>
       </noscript>
       <div className="grain" />
-
-      <div className="nav">
-        <div className="mark">TruckMates</div>
-        <div className="links">
-          <a href="#price">Price</a>
-          <a href="#how">How it works</a>
-          <a href="#in">Sign in</a>
-          <button className="plate">Start free</button>
-        </div>
-      </div>
 
       {/* ---- hero ---- */}
       <div className="band">
@@ -273,16 +272,29 @@ export function Haul() {
             <span>Dispatch · Billing · Settlement</span>
             <i />
           </div>
-          <h1 className="display cut">Every load, all the way to the money.</h1>
-          <p className="say cut" style={{ ["--i" as string]: 1 }}>
+          <h1 className="display cut">
+            The whole job, in one place.
+          </h1>
+          <p className="sub cut" style={{ ["--i" as string]: 1 }}>
+            Every load, all the way to the money.
+          </p>
+          <p className="say cut" style={{ ["--i" as string]: 2 }}>
             TruckMates runs the whole job for US carriers with 5 to 50 trucks. Book the load off
             the rate con, send the driver, get the POD off their phone at the dock, invoice the
             broker and pay the driver — without a spreadsheet in the middle of it.
           </p>
-          <div className="acts cut" style={{ ["--i" as string]: 2 }}>
-            <button className="plate">Start free</button>
-            <button className="plate ghost">See the price</button>
-            <span className="fine">14 DAYS · NO CARD · $99/MO FOR 5 TRUCKS</span>
+          <div className="acts cut" style={{ ["--i" as string]: 3 }}>
+            <Link className="plate" href="/signup">
+              Start free
+            </Link>
+            <Link className="plate ghost" href="/pricing">
+              See the price
+            </Link>
+              {/* Quoted from src/domain/pricing, never typed in: a price that
+                differs by a dollar between two screens is a refund. */}
+            <span className="fine">
+              {TRIAL_DAYS} DAYS · NO CARD · {priceWords().toUpperCase()}
+            </span>
           </div>
         </div>
 
@@ -302,7 +314,7 @@ export function Haul() {
         <div className="wrap figs">
           <div className="cut">
             <div className="k">Built for</div>
-            <div className="v">5—50</div>
+            <div className="v">5&#8212;50</div>
             <div className="s">trucks. Owner, dispatcher, accounting and driver, one price.</div>
           </div>
           <div className="cut" style={{ ["--i" as string]: 1 }}>
@@ -580,10 +592,15 @@ export function Haul() {
           </div>
           <div className="price">
             <div className="cut">
-              <div className="big">$99</div>
-              <div className="per">a month · 5 trucks · then $12 a truck</div>
+              <div className="big">{money(MONTHLY_CENTS)}</div>
+              <div className="per">
+                {money(MONTHLY_CENTS)} a month · {INCLUDED_TRUCKS} trucks · then{" "}
+                {money(EXTRA_TRUCK_CENTS)} a truck
+              </div>
               <div style={{ marginTop: 34 }}>
-                <button className="plate ink">Start free</button>
+                <Link className="plate ink" href="/signup">
+                  Start free
+                </Link>
               </div>
             </div>
             <ul className="cut" style={{ ["--i" as string]: 1 }}>
@@ -601,7 +618,9 @@ export function Haul() {
               </li>
               <li>
                 <span className="n">04</span>
-                <span>14 days free, no card. Nothing to cancel if you walk away.</span>
+                <span>
+                  {TRIAL_DAYS} days free, no card. Nothing to cancel if you walk away.
+                </span>
               </li>
             </ul>
           </div>
@@ -631,38 +650,16 @@ export function Haul() {
         <div className="wrap close">
           <h2 className="display cut">Run next week from one screen.</h2>
           <div className="acts cut" style={{ ["--i" as string]: 1 }}>
-            <button className="plate ink">Start free</button>
+            <Link className="plate ink" href="/signup">
+              Start free
+            </Link>
             <span className="fine" style={{ color: "#3d1d08" }}>
-              14 DAYS · NO CARD · NOTHING TO CANCEL
+              {TRIAL_DAYS} DAYS · NO CARD · NOTHING TO CANCEL
             </span>
           </div>
         </div>
       </div>
 
-      <div className="band">
-        <div className="wrap foot">
-          <div>
-            <div className="mark" style={{ fontFamily: "var(--mono)", letterSpacing: "0.24em" }}>
-              TRUCKMATES
-            </div>
-            <div className="tag" style={{ marginTop: 12 }}>
-              Dispatch · Billing · Settlement
-            </div>
-          </div>
-          <div className="cols">
-            <div>
-              <a href="#price">Price</a>
-              <a href="#how">How it works</a>
-              <a href="#in">Sign in</a>
-            </div>
-            <div>
-              <a href="#terms">Terms</a>
-              <a href="#privacy">Privacy</a>
-              <a href="#contact">Contact</a>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

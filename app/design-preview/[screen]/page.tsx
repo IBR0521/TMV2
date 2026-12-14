@@ -10,8 +10,11 @@ import { DriverPreview } from "@/ui/previews/DriverPreview";
 // screens above keep their names, so tests/visual still shoots exactly what
 // it shot before and the baselines cannot move.
 import { DirectionsIndex } from "@/ui/directions/Index";
-import { typeVars } from "@/ui/directions/fonts";
-import { Haul } from "@/ui/directions/Haul";
+// The adopted direction now lives in src/ui/site and is the real site;
+// this preview renders its sections so the look can still be checked in
+// isolation, without a session or a redirect in the way.
+import { typeVars } from "@/ui/site/fonts";
+import { HomeSections } from "@/ui/site/sections";
 import { SheetToday, SheetSite as SheetSiteStill } from "@/ui/directions/Sheet";
 import { SheetSite } from "@/ui/directions/SheetSite";
 import { BoardToday, BoardSite } from "@/ui/directions/Board";
@@ -25,7 +28,7 @@ const SCREENS = {
 
   directions: DirectionsIndex,
   "sheet-today": SheetToday,
-  haul: Haul,
+  haul: HomeSections,
   "sheet-site": SheetSite,
   "sheet-site-still": SheetSiteStill,
   "board-today": BoardToday,

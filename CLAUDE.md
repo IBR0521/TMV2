@@ -74,7 +74,7 @@ Read the relevant spec section before starting any task.
 - Tokens only: theme.css removed Tailwind's default colors, shadows, radii and text sizes on purpose. Never add them back. Never use hex colors, rgb(), inline styles, arbitrary values like text-[13px], gradients, shadows, blur, decorative animation, emoji, or UI libraries (shadcn, Radix, MUI, lucide-react, framer-motion...).
 - Never use raw <button>, <input>, <select>, <textarea> or <table> in pages: use Button, Input, Select, Textarea, DataTable. (<input type="file"> for uploads is allowed.)
 - One primary button per screen: the next step for the record on screen. Orange (warning) only for problems, always with words.
-- Dark mode is the default. Geist for text, Geist Mono for money (Amount, AmountRow).
+- Light and dark both exist: the screen follows the person's computer unless they pick one in Settings (owner's decision, 14 December 2026; src/ui/appearance.tsx). Tokens only, so every screen works in both. Geist for text, Geist Mono for money (Amount, AmountRow).
 - One screen per thing: "new" and "edit" share one form. Each role sees only its own menu (src/ui/navigation.ts).
 - If a needed component does not exist, STOP and ask the owner. Do not improvise one inside a page.
 - `pnpm check:ui` and `pnpm test:visual` must pass. Never update the visual baselines (tests/visual/__baseline__) without the owner's written approval.

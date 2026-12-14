@@ -2428,3 +2428,38 @@ and passed on rerun; it does not touch anything changed here, so it looks
 like a timing flake in the Today checklist and is worth watching.
 
 Next: part 1, light and dark mode (`docs/platform-ui-plan.md`).
+
+### 14 December 2026 — the platform, part 1: light and dark
+
+The owner's decision: the screen matches the person's computer, and anyone
+can pick Light or Dark instead. CLAUDE.md rule 7 now says so.
+
+Done:
+- A light colour set under the same token names (design/tokens.json
+  "color-light", src/ui/theme.css), so no screen changed its code. Every
+  text colour is at least 4.5:1 on every light background; the token test
+  now checks that, and that light has exactly the colours dark has.
+- `src/ui/appearance.tsx`: a small script in <head> sets
+  <html data-theme> before the first paint, from the pick or the computer,
+  and follows the computer when it switches. The pick is kept in the
+  browser, not a cookie, so the public pages stay static.
+- Settings has an Appearance panel: Match my computer, Light, Dark. It
+  applies at once, with no save button.
+- The app pictures on the public site stay dark, as designed, whatever the
+  visitor's computer says (pinned in site.css, held equal by the token test).
+- Light visual baselines for the four approved screens
+  (`tests/visual/__baseline__/*-light.png`), approved by the owner, rendered
+  from a production build so the dev badge is not in them. The four dark
+  baselines are byte-for-byte unchanged.
+- `tests/e2e/appearance.spec.ts`: follows the computer, a pick wins and
+  survives a reload, Match my computer hands it back.
+
+Checks: typecheck, lint, UI guard (289 files), unit 703, e2e and visual 34/34.
+
+Next / open:
+- The driver app follows the phone; it has no pick of its own yet. Easy to
+  add to the Me screen if drivers ask.
+- The light baselines were rendered on a Mac; CI renders on Linux. They
+  passed locally against the production build; if CI differs by more than
+  the 2% tolerance, re-render from CI's report rather than loosening it.
+- Part 2 (keeping track) is next and needs the owner's go-ahead.

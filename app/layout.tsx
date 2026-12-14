@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
+import { AppearanceScript, THEME_COLORS } from '@/ui';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -13,11 +14,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#05080F',
-  colorScheme: 'dark',
+  themeColor: THEME_COLORS,
+  colorScheme: 'dark light',
 };
 
-/** Dark is the default and, in v2, the only theme (CLAUDE.md, rule 7). */
+/**
+ * Light or dark follows the person's pick in Settings, or their computer if
+ * they made none (owner's decision, 14 December 2026). AppearanceScript sets
+ * it before the first paint; see src/ui/appearance.tsx.
+ */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -36,6 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
        */
       suppressHydrationWarning
     >
+      <head>
+        <AppearanceScript />
+      </head>
       <body>{children}</body>
     </html>
   );

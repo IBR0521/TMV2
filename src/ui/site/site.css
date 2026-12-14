@@ -389,9 +389,32 @@
   background: var(--night);
 }
 
+/* The app screens on the site are shown dark, as approved, whatever the
+   visitor's computer is set to. These are the dark tokens from
+   design/tokens.json "color"; tests/domain/tokens.test.ts keeps them equal. */
 .app-frame {
   text-align: left;
   letter-spacing: normal;
+  color-scheme: dark;
+  --color-bg: #05080f;
+  --color-surface: #070b14;
+  --color-surface-raised: #0b111c;
+  --color-selected: #0f1a2c;
+  --color-border: #141b24;
+  --color-border-input: #1c2636;
+  --color-border-control: #233047;
+  --color-text: #f1f3f6;
+  --color-text-secondary: #a3acbb;
+  --color-text-muted: #8a94a6;
+  --color-primary: #1767d2;
+  --color-on-primary: #ffffff;
+  --color-link: #7fb0ff;
+  --color-load-fill: #0f2240;
+  --color-load-border: #1e3a66;
+  --color-warning: #e5a13a;
+  --color-warning-fill: #2a1d0b;
+  --color-warning-border: #5c3f14;
+  --color-neutral-fill: #10141c;
 }
 
 .screen-canvas {

@@ -91,3 +91,40 @@
     font: inherit;
   }
 }
+
+/*
+  Light. The same token names with light values, so no screen changes its
+  code. <html data-theme="light"> switches to it: the appearance script in
+  src/ui/appearance.ts sets that before the first paint, from the person's
+  choice in Settings or, if they made none, from their computer. With no
+  script (or no choice and a dark computer) the page stays dark.
+  Values come from design/tokens.json ("color-light"); change them there first.
+  Every text colour is at least 4.5:1 on every light background.
+*/
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --color-bg: #eef1f5;
+    --color-surface: #ffffff;
+    --color-surface-raised: #f5f7fa;
+    --color-selected: #e4edfa;
+    --color-border: #dde3ea;
+    --color-border-input: #c3cbd6;
+    --color-border-control: #a9b4c3;
+    --color-text: #0e1420;
+    --color-text-secondary: #3d4656;
+    --color-text-muted: #566072;
+    --color-primary: #1767d2;
+    --color-on-primary: #ffffff;
+    --color-link: #1559b5;
+    --color-load-fill: #e3edfb;
+    --color-load-border: #9fbde9;
+    --color-warning: #9a5200;
+    --color-warning-fill: #fdf2df;
+    --color-warning-border: #ebc583;
+    --color-neutral-fill: #eceff4;
+  }
+}

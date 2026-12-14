@@ -14,6 +14,11 @@ export function Panel({ children, className, label }: { children: ReactNode; cla
   );
 }
 
+/** A plain object with a label and an href, rather than something to render. */
+function isLinkAction(action: unknown): action is { label: string; href: string } {
+  return typeof action === "object" && action !== null && "href" in action && "label" in action;
+}
+
 export function PanelHeader({
   title,
   count,
@@ -21,8 +26,12 @@ export function PanelHeader({
 }: {
   title: ReactNode;
   count?: number | string;
-  /** Usually a TextLink: "View all", "Dispatch board". */
-  action?: { label: string; href: string };
+  /**
+   * Usually a TextLink: "View all", "Dispatch board". Pass a node instead when
+   * the header carries buttons — Edit, or Save and Cancel — the way ListRow
+   * already takes one.
+   */
+  action?: { label: string; href: string } | ReactNode;
 }) {
   return (
     <div className="flex justify-between items-center gap-3 px-5 py-3.5 border-b border-border">
@@ -30,7 +39,13 @@ export function PanelHeader({
         {title}
         {count !== undefined ? <span className="text-text-muted font-normal"> {count}</span> : null}
       </h2>
-      {action ? <TextLink href={action.href}>{action.label}</TextLink> : null}
+      {action === undefined || action === null ? null : isLinkAction(action) ? (
+        <TextLink href={action.href}>{action.label}</TextLink>
+      ) : (
+        // Grouped, or the row's justify-between throws two buttons to
+        // opposite ends of the header.
+        <div className="flex items-center gap-2">{action}</div>
+      )}
     </div>
   );
 }

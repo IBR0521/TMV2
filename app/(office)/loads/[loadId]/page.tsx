@@ -24,6 +24,7 @@ import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
 import { LoadHeader } from './load-header';
 import { Charges } from './charges';
+import { Money } from './money';
 import { CheckCalls, type CheckCallView } from './check-calls';
 import { Stops, type StopView } from './stops';
 import { refusedReadingFor } from '@/server/services/rate-con';
@@ -251,55 +252,13 @@ export default async function LoadPage({
               />
             )}
 
-            <Panel label="Money">
-              {/* The money is read here and changed on the Charges tab, and
-                  until this link existed there was nothing on screen saying
-                  so: a panel of zeroes with no way out of it, which reads as
-                  "you cannot touch this" rather than "it is next door". */}
-              <PanelHeader
-                title="Money"
-                action={{ label: 'Add or edit charges', href: `/loads/${load.id}?tab=charges` }}
-              />
-              <CellGroup>
-                <Cell>
-                  <CellLabel>Revenue</CellLabel>
-                  {charges
-                    .filter((charge) => charge.billCustomer)
-                    .map((charge) => (
-                      <AmountRow
-                        key={charge.id}
-                        label={charge.description ?? chargeKindLabel(charge.kind)}
-                        cents={charge.amountCents}
-                      />
-                    ))}
-                  <AmountRow label="Total" cents={load.rateCents} total />
-                </Cell>
-
-                <Cell>
-                  <CellLabel>Costs, estimated</CellLabel>
-                  <AmountRow label="Driver pay" cents={load.estimate.driverCents} />
-                  <AmountRow label="Fuel" cents={load.estimate.fuelCents} />
-                  <AmountRow
-                    label="Total"
-                    cents={load.estimate.driverCents + load.estimate.fuelCents}
-                    total
-                  />
-                </Cell>
-
-                <Cell basis="sm">
-                  <CellLabel>Profit, estimated</CellLabel>
-                  <Amount cents={load.estimate.profitCents} className="text-24 font-medium" />
-                  <div className="text-text-muted">
-                    {load.estimate.perMileCents === null
-                      ? 'Miles not entered yet'
-                      : `${(load.estimate.perMileCents / 100).toFixed(2)} per mile`}
-                  </div>
-                  <div className="text-12 text-text-muted">
-                    Driver pay and fuel are placeholders until phases 6 and 7.
-                  </div>
-                </Cell>
-              </CellGroup>
-            </Panel>
+            <Money
+              loadId={load.id}
+              charges={charges}
+              rateCents={load.rateCents}
+              estimate={load.estimate}
+              canEdit={canEdit}
+            />
           </MainColumn>
 
           <SideColumn>

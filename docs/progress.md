@@ -2114,3 +2114,114 @@ Not done: source maps. `experimental.turbopackSourceMaps: false` would drop
 54.8MB from the build, but nothing I found shows Vercel ships them into the
 function, and guessing is what cost two wrong turns above. Measure before
 touching it.
+
+## 14 December 2026 — what the speed work actually bought
+
+Measured on the live site from a signed-in session, before and after
+getClaims. Every figure is best-of-N with the network baseline subtracted,
+because the baseline moved a great deal during the session (see below) and
+raw page times are not comparable without it.
+
+**Warm pages, server-side time:**
+
+| page | before | after, round 1 | after, round 2 |
+|---|---|---|---|
+| /today | ~1190ms | ~370ms | ~500ms |
+| /loads | ~685ms | ~315ms | ~426ms |
+
+The spread between the two after-rounds is noise; both are less than half of
+before. Two auth round trips per page load, removed, did what the mechanism
+said it would. This is most of what using the app feels like.
+
+**Cold start: 4.4s before, 5.0s after.** Not an improvement. That sample
+carried a 321ms network baseline, and cold starts are dominated by Vercel
+provisioning a container, so the honest reading is unchanged within noise —
+not better, not worse.
+
+**The network is not a constant.** The static-file baseline from Steve's Mac
+to Sydney measured 105ms, then 175ms, 199ms, 260ms and 321ms over about an
+hour. Three times the difference, nothing to do with this code, and enough to
+swamp any server-side change if it is not subtracted. Any future measurement
+has to carry its own baseline or it means nothing.
+
+### Where the remaining cold start lives
+
+Not in our code, and this was measured rather than assumed:
+
+| | |
+|---|---|
+| cold process, launch to first page served, locally | 0.89s |
+| page render, locally | 7 – 22ms |
+| @sentry/nextjs, loaded in a cold Node process | 87ms |
+| all six heavy dependencies together | 255ms |
+| real server JavaScript | 11.8MB |
+| source maps in the same build output | 54.8MB |
+
+The app boots in under a second and renders in milliseconds. The rest of the
+five seconds is Vercel provisioning, and no change to this repository reaches
+it.
+
+Two levers remain and neither is worth pulling yet:
+
+- **Real traffic.** Cold starts happen because there is one visitor. Carriers
+  logging in across a working day keep instances warm, and the problem largely
+  goes away on its own. Do not spend money solving something the first week of
+  real use solves for free.
+- **A keep-warm ping.** A cron on a cheap endpoint every few minutes would
+  paper over it. It works, it burns invocations, and it is a workaround for a
+  problem that users fix. Not taken.
+
+Still untouched, deliberately: `experimental.turbopackSourceMaps: false` would
+drop 54.8MB from the build output, but nothing found shows Vercel ships source
+maps into the function. Two suspicions already died this session from being
+acted on before being measured. Measure before touching it.
+
+## 14 December 2026 — the money is changed where it is read
+
+Steve: "when I press edit what the hell is this... on the money part when
+pressed add or edit charges instead of it is going to the whole new page it
+should let the user change numbers right from the page they are standing on."
+
+He was right twice over. The Money panel's link said "Add or edit charges",
+and the Charges tab it led to could add and remove but **not edit** — there
+was no way to change an amount anywhere in the app short of removing the line
+and typing it again.
+
+Pressing Edit now turns each revenue line's figure into a field in the row it
+was being read in. Same mono font, same right edge, so nothing moves. Cancel
+and Save sit where Edit was. The total adds up as you type, before anything is
+saved.
+
+Asked first, per rule 7: the kit had `AmountRow` (read-only) and `Input`
+(full width, 38px tall), and dropping the latter into a money row would have
+shoved the number out of its place — the exact complaint. Approved and added:
+
+- `AmountInput` — narrow, right-aligned, Geist Mono, so the digits keep their
+  shape between reading and typing. It spells out its own classes rather than
+  composing `control`, because `cn()` joins and does not merge: appending a
+  width to `w-full` would leave both in the attribute.
+- `AmountRow` takes either `cents` or an `amount` node, never both.
+- `PanelHeader`'s action takes a node as well as a link, the way `ListRow`
+  already did, and groups what it is given — two buttons in a justify-between
+  row otherwise fly to opposite ends.
+
+Decisions worth keeping:
+
+- **Only the lines billed to the customer.** Driver pay and fuel are estimates
+  from rates per mile, not figures anybody typed, until phases 6 and 7.
+- **Adding and removing stay on the Charges tab.** Those need the kind and
+  who-it-touches dropdowns. That is a form; this is a number.
+- **Only what changed is sent.** Saving an untouched line would put somebody's
+  name in its audit trail for nothing.
+- **A total that cannot be trusted is not shown.** While an amount does not
+  read as money, the total shows a dash rather than quietly counting that line
+  as zero, and Save is refused.
+- **Profit waits.** Recomputing it live would mean a second copy of
+  `estimateProfit` on the client. It says "Updates when you save" instead.
+
+No server work: `saveCharge` already took an optional `id`, so editing an
+existing line was supported all along — the UI just never passed it.
+
+Checked by hand on the seeded demo load as well as in tests: $175.00 to
+$225.50 took the total to $2,025.50 and profit from $1,368.52 to $1,419.02,
+without the page moving.

@@ -40,6 +40,30 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(control, props.className)} />;
 }
 
+/**
+ * An amount, typed where it already sits.
+ *
+ * Same mono font and right alignment as `Amount`, so a row that turns from
+ * reading to editing does not move its digits or change their shape — which is
+ * the whole reason this exists rather than a plain `Input` in the row.
+ *
+ * It spells out its own classes instead of composing `control`: cn() joins,
+ * it does not merge, so appending a width to `w-full` would leave both in the
+ * attribute and let stylesheet order pick the winner.
+ */
+export function AmountInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      inputMode="decimal"
+      {...props}
+      className={cn(
+        "h-8 w-28 px-2 text-right font-mono rounded-md bg-surface border border-border-input text-14 text-text placeholder:text-text-muted outline-none focus:border-primary",
+        props.className,
+      )}
+    />
+  );
+}
+
 export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
   return (
     <select {...props} className={cn(control, "appearance-none", props.className)}>

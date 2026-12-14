@@ -200,6 +200,12 @@ importers:
       '@capacitor/push-notifications':
         specifier: 9.0.2
         version: 9.0.2(@capacitor/core@9.2.0)
+      '@paddle/paddle-js':
+        specifier: 1.6.6
+        version: 1.6.6
+      '@paddle/paddle-node-sdk':
+        specifier: 3.13.0
+        version: 3.13.0
       '@sentry/nextjs':
         specifier: 11.17.0
         version: 11.17.0(next@16.4.6(@babel/core@7.29.13(supports-color@7.2.0))(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
@@ -1107,6 +1113,13 @@ packages:
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
+
+  '@paddle/paddle-js@1.6.6':
+    resolution: {integrity: sha512-MHkqW4b7DP6F0HvbNG6HnGcSUdX2znwsvENIqJQuMqTtwcRPo6tTg8m1ail02mAODbFu/wsWUcRdsW7a9DVyTQ==}
+
+  '@paddle/paddle-node-sdk@3.13.0':
+    resolution: {integrity: sha512-+wj5i69R03vO4vTZeUXEql/wgCs9Sd8Ec48lOxmBaUBCewYJPMy7+UNwBg3rmcCh0/0aNZSy7rjNqub89dEnLg==}
+    engines: {node: '>=20'}
 
   '@pdf-lib/standard-fonts@1.0.0':
     resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
@@ -4586,6 +4599,10 @@ snapshots:
   '@oxc-project/types@0.152.0': {}
 
   '@oxc-project/types@0.156.0': {}
+
+  '@paddle/paddle-js@1.6.6': {}
+
+  '@paddle/paddle-node-sdk@3.13.0': {}
 
   '@pdf-lib/standard-fonts@1.0.0':
     dependencies:

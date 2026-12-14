@@ -2002,3 +2002,53 @@ types, one of them excluding the format an iPhone writes.
 
 Next: Paddle is the last unbuilt thing in the plan. The worker still
 runs on the owner's laptop.
+
+## 14 December 2026 — Paddle, as far as it goes without an account
+
+Phase 8's billing, built and tested against everything except Paddle itself.
+
+**Done**
+- `subscriptions` gained the Paddle columns: customer and subscription ids,
+  `cancel_at_period_end` (cancelled but paid up is not the same as cancelled),
+  `billing_period`, and `billed_extra_trucks` — what Paddle currently bills, so
+  the worker can tell whether anything needs moving.
+- `billing_events`: every webhook, by Paddle's own event id. That id is the
+  idempotency key, so a retry is dropped by the insert and never reaches the
+  worker twice.
+- The letterbox. The route cannot write anything — worker/ holds the only
+  service-role key — so `app/api/webhooks/paddle` checks the signature and
+  posts the signed body through `tm_record_billing_event`, and the worker is
+  the only thing that acts. If the website is ever compromised, the attacker
+  gains the ability to post things signed by Paddle, which they cannot
+  produce. Not the ability to mark any carrier as paid.
+- `src/domain/paddle-signature.ts`: HMAC over `ts:body`, constant time, fails
+  shut with no secret, refuses a replay. Checked by the route and again by the
+  worker, because a row in `billing_events` is only a claim that something
+  arrived.
+- `src/domain/billing.ts`: Paddle's statuses in our words (a pause reads as
+  "subscription ended", not "we could not take the payment", because the
+  second one is a lie), and the truck arithmetic.
+- `worker/tasks/apply-billing-events.ts` — the only writer of `subscriptions`.
+- `worker/tasks/reconcile-trucks.ts` — hourly, and only when the count and
+  Paddle genuinely disagree, because every move is a proration line the
+  carrier reads on their next invoice.
+- Settings → Plan: the disabled button is now a real checkout, monthly or
+  yearly. No card number touches this app.
+
+**Open, and only Steve can close it**
+- A Paddle sandbox account. Everything above is wired to environment
+  variables and does nothing until the client token, the four price ids, the
+  webhook secret and the API key are set.
+- Going live needs Paddle to verify the domain and the seller's identity.
+  Sandbox needs neither, so this can all be finished and proven first.
+
+**Known, and worth saying plainly**
+- `tm_record_billing_event` is the first function in this schema that anon can
+  call, and the anon key is public. It returns void, stores nothing anybody can
+  read, and changes nothing until the worker has checked the signature — but it
+  does let a stranger add rows. The function caps the unapplied backlog at
+  10,000 as a floor; the proper answer is rate limiting in front of the route.
+
+**Next**
+- Paste the sandbox keys in and run the whole thing: sign up, trial, pay,
+  watch the plan change. Then a sixth truck, then archive it.

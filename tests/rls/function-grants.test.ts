@@ -85,6 +85,12 @@ const AGREED: Record<string, string> = {
   tm_charge_words: 'What to call a charge with no description. Reads nothing.',
   tm_create_company_with_owner: 'Signup, and it refuses a null auth_user_id().',
   tm_rate_take: 'The rate limiter. Takes no subject, so only its caller pays.',
+  tm_record_billing_event:
+    'The Paddle letterbox. A webhook arrives with no session, and worker/ holds '
+    + 'the only service-role key, so the route can do nothing but post the signed '
+    + 'body here. It returns void, so a caller learns nothing — not even whether '
+    + 'the event was new — and the worker checks the signature again before any '
+    + 'of it reaches subscriptions.',
 };
 
 describe('what a browser can call', () => {
@@ -142,6 +148,7 @@ describe('what a browser can call', () => {
       'tm_accept_invitation',
       'tm_create_company_with_owner',
       'tm_rate_take',
+      'tm_record_billing_event',
     ];
 
     const found = reachable()
@@ -166,17 +173,29 @@ describe('what a browser can call', () => {
   });
 
   /**
-   * anon is the role a browser holds before anybody signs in. Nothing in this
-   * schema has anything to say to it: every policy in the database is `to
-   * authenticated`, so an anonymous request is refused by RLS without a policy
-   * expression ever being evaluated, and no part of the app calls an RPC
-   * before sign-in.
+   * anon is the role a browser holds before anybody signs in, and until Paddle
+   * this list was empty: every policy in the database is `to authenticated`,
+   * and no part of the app called an RPC before sign-in.
+   *
+   * The webhook is the one thing that genuinely cannot sign in. Paddle posts
+   * to us with no session and never will have one, and worker/ holds the only
+   * service-role key (CLAUDE.md), so the route has nothing to act under. The
+   * letterbox is the narrowest door that works: it returns void, so a caller
+   * cannot read anything or even learn whether the event was new; it stores
+   * the post and nothing more; and the worker checks Paddle's signature again
+   * before any of it reaches subscriptions.
+   *
+   * What the anon key buys is therefore the ability to put an unsigned row in
+   * a table nobody can read. The function caps how many of those can be
+   * waiting at once, because the anon key is public and the disk is not.
+   *
+   * One entry. A second one is a conversation, not an edit.
    */
-  it('is shut to anyone who has not signed in', () => {
+  it('is shut to anyone who has not signed in, bar the letterbox', () => {
     const open = routines
       .filter((routine) => routine.callers.includes('anon'))
       .map((routine) => routine.name);
 
-    expect(open).toEqual([]);
+    expect(open).toEqual(['tm_record_billing_event']);
   });
 });

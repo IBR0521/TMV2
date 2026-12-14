@@ -91,4 +91,20 @@ test('a reading that does not add up is refused, and the load can be typed in', 
 
   // And the form is right there, which is the whole point of refusing.
   await expect(page.getByRole('button', { name: 'Create load' })).toBeVisible();
+
+  /*
+   * What it read is shown, even though it is refused.
+   *
+   * Refusing to offer it as a draft was right. Hiding it was not, and the two
+   * got conflated: the screen said the reading did not hold up, over an empty
+   * form, and everything the model had found was invisible. The owner hit
+   * that on the live site with a manifest the models had read perfectly —
+   * seven stores with addresses and appointment windows — and reasonably
+   * asked whether the AI worked at all.
+   */
+  const read = page.getByRole('region', { name: 'What was read' });
+  await expect(read).toBeVisible();
+
+  // Shown, not offered: nothing in that panel saves anything.
+  await expect(read.getByRole('button')).toHaveCount(0);
 });

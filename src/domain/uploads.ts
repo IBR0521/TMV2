@@ -34,6 +34,30 @@ export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 /** The same list without the PDF, for a screen whose input is a camera. */
 export const PHOTO_TYPES = DOCUMENT_TYPES.filter((type) => type.startsWith('image/'));
 
+/**
+ * What the document reader can actually read, which is a shorter list.
+ *
+ * HEIC is stored happily and shown back happily — it is a photograph like any
+ * other once it is in the bucket. It cannot be sent to a model: the API takes
+ * JPEG, PNG, WebP and GIF, and HEIC is none of them.
+ *
+ * So the two lists are different on purpose, and the difference is not a
+ * tidiness problem to be smoothed away. A screen whose whole point is reading
+ * the file — the one with the "Read it" button on it — must offer only this
+ * list, or an iPhone photo is accepted, uploaded, and then refused, which is a
+ * worse experience than never offering it. (I made exactly that mistake
+ * earlier today by assuming the shorter list was an oversight.) A screen that
+ * only keeps the file takes the longer one.
+ */
+export const READABLE_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const;
+
+export type ReadableType = (typeof READABLE_TYPES)[number];
+
 /** 25 MB. A photo of a CDL or a scanned rate confirmation, not a video. */
 export const MOST_BYTES = 26_214_400;
 

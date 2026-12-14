@@ -108,6 +108,12 @@ export type DraftView = {
   draft: RateConDraft | null;
   /** Why there is no draft, in the words the worker left. */
   problem: string | null;
+  /**
+   * What the model read, when the checks refused it. Shown, never saved: it
+   * is the difference between "the AI failed" and "the AI read your document
+   * and it is not a rate confirmation".
+   */
+  refused: RateConDraft | null;
   /** True when no reading key is set up and the draft was invented. */
   standIn: boolean;
   /** Set once the load has been made, so the screen can point at it. */
@@ -148,11 +154,33 @@ export async function getRateCon(ctx: Ctx, documentId: string): Promise<DraftVie
       ? draftIn(document.extracted)
       : null;
 
+  /*
+   * The refused reading, to show rather than to save.
+   *
+   * Not offering a failed reading for review was right. Hiding it was not,
+   * and the two got conflated: the screen said "the reading does not hold up"
+   * over an empty form, and everything the model had found went in the bin as
+   * far as the person at the desk could tell.
+   *
+   * What that cost, the first time it happened on the live site: seven Costco
+   * stores, with street addresses, ZIPs and appointment windows, read
+   * correctly out of a scanned manifest by two models in succession and
+   * charged for — and the owner was looking at a blank form wondering whether
+   * the AI worked at all. It did. He just could not see it.
+   *
+   * So it comes back as evidence, which is what the comment above already
+   * called it. Read-only, no Save, problems named against it. A person can
+   * then do the one thing they could not do before: look at what was read and
+   * decide whether to type it in or fix the document.
+   */
+  const refused = draft === null ? draftIn(document.extracted) : null;
+
   const base: DraftView = {
     documentId: document.id,
     status: document.extraction_status,
     draft,
     problem: document.extraction_error,
+    refused,
     standIn: document.extracted_by === 'stand-in',
     loadId: document.load_id,
     customers: [],

@@ -6,7 +6,7 @@ import { Button, Field, FormActions, FormGrid, Input, Notice } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { browserDb } from '@/server/db/browser';
 import { requestRateConUpload, startRateCon } from '@/server/actions/rate-con';
-import { accepts } from '@/domain/uploads';
+import { READABLE_TYPES, type ReadableType, accepts } from '@/domain/uploads';
 
 /**
  * Drop a rate con here (docs/spec/screens.md, row 3).
@@ -17,12 +17,8 @@ import { accepts } from '@/domain/uploads';
  * the reading: a trigger writes the event and queues the worker's job in the
  * same transaction, so by the time this screen moves on, the work has begun.
  */
-const READABLE = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] as const;
-
-type Readable = (typeof READABLE)[number];
-
-function asReadable(mime: string): Readable | null {
-  return (READABLE as readonly string[]).includes(mime) ? (mime as Readable) : null;
+function asReadable(mime: string): ReadableType | null {
+  return (READABLE_TYPES as readonly string[]).includes(mime) ? (mime as ReadableType) : null;
 }
 
 export function RateConDrop() {
@@ -92,7 +88,7 @@ export function RateConDrop() {
         >
           <Input
             type="file"
-            accept={accepts()}
+            accept={accepts(READABLE_TYPES)}
             aria-label="Rate confirmation"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />

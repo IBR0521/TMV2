@@ -142,12 +142,35 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   const stops = page.getByRole('region', { name: 'Stops' });
   await expect(stops).toContainText('No stops yet');
 
-  await onTheLoad.getByRole('button', { name: /Make \d+ stops? from this/ }).click();
+  await onTheLoad.getByRole('button', { name: /Use this reading/ }).click();
 
   await expect(stops).toContainText('Memphis Rail Yard', { timeout: 30_000 });
   await expect(stops).not.toContainText('No stops yet');
 
+  /*
+   * And the rest of it, piece by piece, which is the rule the button runs on:
+   * everything the checker had no complaint about goes on, and what it
+   * refused does not.
+   *
+   * This document was refused over money — $2,220 of lines under a $2,400
+   * total — so the money stays off. Its broker, their reference and its 612
+   * miles were never in question, so they go on. Before this they were left
+   * on the page for somebody to copy out, and the estimate sat at zero for
+   * want of miles that were printed on the document all along.
+   */
+  const details = page.getByRole('region', { name: 'Details' });
+  await expect(details.getByLabel('Broker reference')).toHaveValue('GL-20918', {
+    timeout: 30_000,
+  });
+  await expect(details.getByLabel('Total miles')).toHaveValue('612');
+  await expect(details.getByLabel('Customer')).toHaveValue(/.+/);
+
   // Still not bookable: the rate is what was wrong and nothing here invented
-  // one.
-  await expect(page.getByRole('region', { name: 'Money' })).toContainText('$0.00');
+  // one. The revenue is nil and no charge was written.
+  const money = page.getByRole('region', { name: 'Money' });
+  await expect(money).toContainText('$0.00');
+  await expect(page.getByRole('tab', { name: /Charges/ })).toContainText('0');
+
+  // The miles do reach the estimate, which is the whole reason they matter.
+  await expect(money).not.toContainText('Miles not entered yet');
 });

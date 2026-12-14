@@ -135,8 +135,8 @@ export const makeStopsFromReading = action(
   z.object({ loadId: z.uuid() }),
   DISPATCH,
   async (ctx, input) => {
-    const stops = await rateCon.useTheReading(ctx, input.loadId);
+    const used = await rateCon.useTheReading(ctx, input.loadId);
     revalidatePath(`/loads/${input.loadId}`);
-    return { stops };
+    return used;
   },
 );

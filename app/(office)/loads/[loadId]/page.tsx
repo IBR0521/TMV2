@@ -277,7 +277,22 @@ export default async function LoadPage({
             {!canEditDetails ? null : (
               <Panel label="Details">
                 <PanelHeader title="Details" />
+                {/* Keyed on the saved values, because the form seeds its
+                    boxes from these once and then owns them. Without this, a
+                    load changed by anything other than the form itself — the
+                    reading filling in the broker, the reference and the miles
+                    — saves correctly and goes on showing the old blanks, which
+                    is the page lying about what is in the database. The key
+                    only moves when the saved values do, so typing that has not
+                    been saved is never thrown away. */}
                 <LoadForm
+                  key={[
+                    load.customerId,
+                    load.brokerRef,
+                    load.totalMiles,
+                    load.emptyMiles,
+                    load.notes,
+                  ].join('|')}
                   inPlace
                   load={{
                     id: load.id,

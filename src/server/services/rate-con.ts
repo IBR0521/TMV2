@@ -503,7 +503,10 @@ export async function refusedReadingFor(
  * this way is a guess nobody has checked, which is why every one of them is
  * editable and why the screen says where they came from.
  */
-export async function useTheReading(ctx: Ctx, loadId: string): Promise<number> {
+export async function useTheReading(
+  ctx: Ctx,
+  loadId: string,
+): Promise<{ stops: number; filled: string[] }> {
   const reading = await refusedReadingFor(ctx, loadId);
   if (reading === null) throw new ActionError('There is no reading on this load to use.');
 
@@ -559,12 +562,120 @@ export async function useTheReading(ctx: Ctx, loadId: string): Promise<number> {
     made += 1;
   }
 
+  /*
+   * The rest of the reading, into whatever the load has not got.
+   *
+   * Stops alone left the broker, their reference, the miles and the money on
+   * the document for somebody to copy out by hand — the very thing the note
+   * above calls "not a feature", one field further along. The owner found it
+   * the obvious way: a load with seven stops, no miles, and an estimate stuck
+   * at zero because miles are what it is made of.
+   *
+   * Two rules keep it honest.
+   *
+   * Only into an empty field. A figure a person has typed is theirs, and a
+   * document does not get to overwrite it.
+   *
+   * And only the parts that pass their own check. This reading was refused,
+   * so something on it is wrong — but the refusal is per field, and the money
+   * failing says nothing about the miles. Each piece is applied only if the
+   * checker found no problem with that piece, which is why charges whose
+   * lines do not add up, and a mileage nobody could drive, stay off the load
+   * while the rest goes on. Nothing here books or invoices anything: what is
+   * still missing is still missing, and a person still has to supply it.
+   */
+  const checked = checkDraft(reading);
+  const broken = new Set(checked.problems.map((problem) => problem.field.split('.')[0]));
+
+  const { data: load, error: loadError } = await ctx.db
+    .from('loads')
+    .select('customer_id, broker_ref, total_miles, empty_miles, notes')
+    .eq('company_id', ctx.companyId)
+    .eq('id', loadId)
+    .single();
+
+  if (loadError) fail(loadError, 'That load could not be read.');
+
+  const filled: string[] = [];
+
+  let customerId = load.customer_id;
+  if (customerId === null && reading.brokerName !== null) {
+    customerId = await saveCustomer(ctx, {
+      name: reading.brokerName,
+      type: 'broker',
+      mcNumber: normalizeMc(reading.brokerMcNumber),
+      billingEmail: null,
+      // The carrier's own default answers until somebody types this broker's
+      // real terms on the customer screen.
+      paymentTermsDays: null,
+      sendMode: 'email',
+    });
+    filled.push('the broker');
+  }
+
+  const takeRef = load.broker_ref === null && reading.brokerRef !== null;
+  const takeMiles =
+    load.total_miles === null && reading.totalMiles !== null && !broken.has('totalMiles');
+
+  if (takeRef) filled.push('their reference');
+  if (takeMiles) filled.push('the miles');
+
+  if (filled.length > 0) {
+    await saveLoad(ctx, {
+      id: loadId,
+      customerId,
+      brokerRef: takeRef ? reading.brokerRef : load.broker_ref,
+      totalMiles: takeMiles ? reading.totalMiles : load.total_miles,
+      emptyMiles: load.empty_miles,
+      notes: load.notes,
+    });
+  }
+
+  const { count: charged, error: chargeCountError } = await ctx.db
+    .from('load_charges')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId);
+
+  if (chargeCountError) fail(chargeCountError, 'That load\'s charges could not be read.');
+
+  if ((charged ?? 0) === 0 && !broken.has('charges')) {
+    // The same rule as a reading that became a load by itself: the lines as
+    // the document printed them, or one linehaul line where it printed only a
+    // total.
+    const charges =
+      reading.charges.length > 0
+        ? reading.charges
+        : reading.totalRateCents === null
+          ? []
+          : [
+              {
+                kind: 'linehaul' as const,
+                description: null,
+                amountCents: reading.totalRateCents,
+              },
+            ];
+
+    for (const charge of charges) {
+      await saveCharge(ctx, {
+        loadId,
+        kind: charge.kind,
+        description: charge.description,
+        amountCents: charge.amountCents,
+        billCustomer: true,
+        payDriver: false,
+      });
+    }
+
+    if (charges.length > 0) filled.push('the money');
+  }
+
   await audit.record(ctx, {
     action: 'load.stops_from_reading',
     subjectType: 'load',
     subjectId: loadId,
-    after: { stops: made },
+    after: { stops: made, filled },
   });
 
-  return made;
+  return { stops: made, filled };
 }

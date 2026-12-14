@@ -2114,3 +2114,64 @@ Not done: source maps. `experimental.turbopackSourceMaps: false` would drop
 54.8MB from the build, but nothing I found shows Vercel ships them into the
 function, and guessing is what cost two wrong turns above. Measure before
 touching it.
+
+## 14 December 2026 — what the speed work actually bought
+
+Measured on the live site from a signed-in session, before and after
+getClaims. Every figure is best-of-N with the network baseline subtracted,
+because the baseline moved a great deal during the session (see below) and
+raw page times are not comparable without it.
+
+**Warm pages, server-side time:**
+
+| page | before | after, round 1 | after, round 2 |
+|---|---|---|---|
+| /today | ~1190ms | ~370ms | ~500ms |
+| /loads | ~685ms | ~315ms | ~426ms |
+
+The spread between the two after-rounds is noise; both are less than half of
+before. Two auth round trips per page load, removed, did what the mechanism
+said it would. This is most of what using the app feels like.
+
+**Cold start: 4.4s before, 5.0s after.** Not an improvement. That sample
+carried a 321ms network baseline, and cold starts are dominated by Vercel
+provisioning a container, so the honest reading is unchanged within noise —
+not better, not worse.
+
+**The network is not a constant.** The static-file baseline from Steve's Mac
+to Sydney measured 105ms, then 175ms, 199ms, 260ms and 321ms over about an
+hour. Three times the difference, nothing to do with this code, and enough to
+swamp any server-side change if it is not subtracted. Any future measurement
+has to carry its own baseline or it means nothing.
+
+### Where the remaining cold start lives
+
+Not in our code, and this was measured rather than assumed:
+
+| | |
+|---|---|
+| cold process, launch to first page served, locally | 0.89s |
+| page render, locally | 7 – 22ms |
+| @sentry/nextjs, loaded in a cold Node process | 87ms |
+| all six heavy dependencies together | 255ms |
+| real server JavaScript | 11.8MB |
+| source maps in the same build output | 54.8MB |
+
+The app boots in under a second and renders in milliseconds. The rest of the
+five seconds is Vercel provisioning, and no change to this repository reaches
+it.
+
+Two levers remain and neither is worth pulling yet:
+
+- **Real traffic.** Cold starts happen because there is one visitor. Carriers
+  logging in across a working day keep instances warm, and the problem largely
+  goes away on its own. Do not spend money solving something the first week of
+  real use solves for free.
+- **A keep-warm ping.** A cron on a cheap endpoint every few minutes would
+  paper over it. It works, it burns invocations, and it is a workaround for a
+  problem that users fix. Not taken.
+
+Still untouched, deliberately: `experimental.turbopackSourceMaps: false` would
+drop 54.8MB from the build output, but nothing found shows Vercel ships source
+maps into the function. Two suspicions already died this session from being
+acted on before being measured. Measure before touching it.

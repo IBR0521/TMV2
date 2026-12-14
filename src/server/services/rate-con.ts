@@ -12,9 +12,11 @@ import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
 import * as audit from './audit';
+import { getCompany } from './companies';
 import { listCustomers, saveCustomer } from './customers';
 import { BUCKET } from './documents';
 import { listFacilities, saveFacility } from './facilities';
+import { zoneForState } from '@/domain/facilities';
 import { moveLoad, saveCharge, saveLoad, saveStop } from './loads';
 import { clearCardFor } from './suggestions';
 
@@ -477,4 +479,92 @@ export async function refusedReadingFor(
 
   if (error !== null || data === null) return null;
   return draftIn(data.extracted);
+}
+
+/**
+ * Turning a refused reading into the stops it found.
+ *
+ * This was the hole. The reading was shown on the load, correct, seven docks
+ * with addresses and appointment windows — and the only way to use it was to
+ * type all seven in again from a table two inches up the screen. "Here is the
+ * answer, now copy it out" is not a feature.
+ *
+ * It was left out on purpose, and the purpose was wrong. The worry was that a
+ * button here would undo the checks that refused the reading, but those checks
+ * are about *money and booking*: no pickup, no rate. Stops are neither. This
+ * writes a draft load's stops and touches no charge, no status and no
+ * customer, so nothing it does can invoice anybody or put a truck on the road.
+ * What is still missing is still missing, and the load still cannot be booked
+ * until a person supplies it.
+ *
+ * Facilities are matched against the ones on record by name and street number
+ * (the same matcher the confirmed path uses) and created from the document
+ * when there is no match, with the zone read off the state. A dock created
+ * this way is a guess nobody has checked, which is why every one of them is
+ * editable and why the screen says where they came from.
+ */
+export async function useTheReading(ctx: Ctx, loadId: string): Promise<number> {
+  const reading = await refusedReadingFor(ctx, loadId);
+  if (reading === null) throw new ActionError('There is no reading on this load to use.');
+
+  const { count: already, error: countError } = await ctx.db
+    .from('load_stops')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId);
+
+  if (countError) fail(countError, 'The stops on this load could not be read.');
+
+  // Only onto an empty load. Two clicks would otherwise mean fourteen docks,
+  // and the button sits on screen for as long as the panel does.
+  if ((already ?? 0) > 0) throw new ActionError('This load already has stops.');
+
+  const [facilities, company] = await Promise.all([listFacilities(ctx), getCompany(ctx)]);
+  const docks = facilities.map((facility) => ({
+    id: facility.id,
+    name: facility.name,
+    address: facility.address,
+  }));
+
+  let made = 0;
+
+  for (const [index, stop] of reading.stops.entries()) {
+    let facilityId = matchFacility(stop, docks);
+
+    if (facilityId === null && stop.name !== null) {
+      facilityId = await saveFacility(ctx, {
+        name: stop.name,
+        address: addressOf(stop),
+        timezone: zoneForState(stop.state, company.timezone),
+        detentionFreeMinutes: 120,
+        notes: null,
+      });
+
+      // So the next stop on the same document matches it rather than making
+      // a second copy of the same dock.
+      docks.push({ id: facilityId, name: stop.name, address: addressOf(stop) });
+    }
+
+    await saveStop(ctx, {
+      loadId,
+      seq: index + 1,
+      type: stop.type,
+      facilityId,
+      apptStart: stop.apptStart,
+      apptEnd: stop.apptEnd,
+      reference: stop.reference,
+      notes: null,
+    });
+
+    made += 1;
+  }
+
+  await audit.record(ctx, {
+    action: 'load.stops_from_reading',
+    subjectType: 'load',
+    subjectId: loadId,
+    after: { stops: made },
+  });
+
+  return made;
 }

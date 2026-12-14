@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Cell, CellGroup, CellLabel, DataTable, Panel, PanelHeader } from '@/ui';
 import type { DraftStop, RateConDraft } from '@/domain/rate-con';
 
@@ -25,7 +26,13 @@ function when(stop: DraftStop): string {
   return stop.apptEnd === null ? start : `${start} – ${stop.apptEnd.slice(11)}`;
 }
 
-export function WhatItRead({ reading }: { reading: RateConDraft }) {
+export function WhatItRead({
+  reading,
+  footer,
+}: {
+  reading: RateConDraft;
+  footer?: ReactNode;
+}) {
   const stops = reading.stops ?? [];
 
   return (
@@ -61,6 +68,11 @@ export function WhatItRead({ reading }: { reading: RateConDraft }) {
           rowKey={(stop: DraftStop) => `${stop.type}:${stop.name ?? ''}:${stop.zip ?? ''}`}
         />
       )}
+
+      {/* Only the load page passes this. On /loads/new there is no load yet
+          for stops to go on, so the panel there stays what it was: something
+          to read from while typing. */}
+      {footer}
     </Panel>
   );
 }

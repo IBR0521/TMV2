@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { type Role, isRole, isOfficeRole } from '@/domain/roles';
 import { createDbClient, type Db } from './db/client';
@@ -28,8 +29,18 @@ export type Ctx = Session & {
   driverId: string | null;
 };
 
-/** Who is signed in, without needing a company. Null when nobody is. */
-export async function getSession(): Promise<Session | null> {
+/**
+ * Who is signed in, without needing a company. Null when nobody is.
+ *
+ * Memoised for the length of one request, which is worth more here than it
+ * looks. Supabase validates the token with the auth server rather than
+ * trusting it, so this is a network call, and the row lookup after it is
+ * another. A page and the shell around it both ask, the guard asks again, and
+ * on a database the other side of the world every one of those was a fifth of
+ * a second. Seven crossings to work out who you are, before the page had
+ * loaded anything.
+ */
+export const getSession = cache(async (): Promise<Session | null> => {
   const db = await createDbClient();
 
   const {
@@ -52,7 +63,7 @@ export async function getSession(): Promise<Session | null> {
     name: profile.name,
     db,
   };
-}
+});
 
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
@@ -65,7 +76,7 @@ export async function requireSession(): Promise<Session> {
  * several, the office role wins and then the oldest membership. Company
  * switching is a later phase.
  */
-export async function getContext(): Promise<Ctx | null> {
+export const getContext = cache(async (): Promise<Ctx | null> => {
   const session = await getSession();
   if (!session) return null;
 
@@ -90,12 +101,15 @@ export async function getContext(): Promise<Ctx | null> {
     role: chosen.role,
     driverId: chosen.driver_id,
   };
-}
+});
 
 export async function requireContext(): Promise<Ctx> {
-  const session = await getSession();
-  if (!session) throw new NotSignedInError();
+  // getContext calls getSession itself, so asking for both told us apart a
+  // stranger from a member with no carrier — at the cost of doing the whole
+  // lookup twice. The memo makes the second one free, and the order here
+  // keeps the two errors distinct.
   const ctx = await getContext();
-  if (!ctx) throw new NoCompanyError();
-  return ctx;
+  if (ctx) return ctx;
+
+  throw (await getSession()) === null ? new NotSignedInError() : new NoCompanyError();
 }

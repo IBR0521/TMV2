@@ -122,3 +122,21 @@ export const confirmRateCon = action(
     return { loadId };
   },
 );
+
+/**
+ * Making the stops the reading found.
+ *
+ * Nothing about money: no charge, no status, no customer. The checks that
+ * refused this reading refused it over a missing rate and a missing pickup,
+ * and both are still missing afterwards — the load still cannot be booked
+ * until somebody supplies them. What this removes is the retyping.
+ */
+export const makeStopsFromReading = action(
+  z.object({ loadId: z.uuid() }),
+  DISPATCH,
+  async (ctx, input) => {
+    const stops = await rateCon.useTheReading(ctx, input.loadId);
+    revalidatePath(`/loads/${input.loadId}`);
+    return { stops };
+  },
+);

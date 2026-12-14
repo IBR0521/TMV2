@@ -59,3 +59,58 @@ export function geocodeLook(state: GeocodeState, hasCoords: boolean): GeocodeLoo
   // it does; "Looking it up" would be a small lie on every row until then.
   return { label: 'Waiting to be placed', tone: 'normal' };
 }
+
+// ---------------------------------------------------------------------------
+// Which clock a dock keeps
+// ---------------------------------------------------------------------------
+
+/**
+ * The time zone a state is on, for a dock nobody has typed a zone for yet.
+ *
+ * A document prints "04:00" and means 04:00 at the dock, so the zone is what
+ * turns that into a real instant. Reading it off the state is right almost
+ * everywhere and is always better than assuming the office's own clock: a
+ * carrier in Chicago delivering to Georgia would otherwise see every
+ * appointment an hour out.
+ *
+ * Thirteen states are split across two zones. Each is mapped to the one most
+ * of the state keeps, which is a guess — a correct-looking guess, which is the
+ * dangerous kind, so anything created from this is left for somebody to check
+ * and every stop's zone stays editable.
+ */
+const ZONE_BY_STATE: Record<string, UsTimezone> = {
+  // Eastern
+  CT: 'America/New_York', DC: 'America/New_York', DE: 'America/New_York',
+  FL: 'America/New_York', GA: 'America/New_York', MA: 'America/New_York',
+  MD: 'America/New_York', ME: 'America/New_York', MI: 'America/New_York',
+  NC: 'America/New_York', NH: 'America/New_York', NJ: 'America/New_York',
+  NY: 'America/New_York', OH: 'America/New_York', PA: 'America/New_York',
+  RI: 'America/New_York', SC: 'America/New_York', VA: 'America/New_York',
+  VT: 'America/New_York', WV: 'America/New_York', IN: 'America/New_York',
+  KY: 'America/New_York',
+  // Central
+  AL: 'America/Chicago', AR: 'America/Chicago', IA: 'America/Chicago',
+  IL: 'America/Chicago', KS: 'America/Chicago', LA: 'America/Chicago',
+  MN: 'America/Chicago', MO: 'America/Chicago', MS: 'America/Chicago',
+  ND: 'America/Chicago', NE: 'America/Chicago', OK: 'America/Chicago',
+  SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago',
+  WI: 'America/Chicago',
+  // Mountain
+  CO: 'America/Denver', ID: 'America/Denver', MT: 'America/Denver',
+  NM: 'America/Denver', UT: 'America/Denver', WY: 'America/Denver',
+  AZ: 'America/Phoenix',
+  // Pacific and beyond
+  CA: 'America/Los_Angeles', NV: 'America/Los_Angeles',
+  OR: 'America/Los_Angeles', WA: 'America/Los_Angeles',
+  AK: 'America/Anchorage', HI: 'Pacific/Honolulu',
+};
+
+/**
+ * The zone for a two-letter state, or the fallback when it is not one we know.
+ * The fallback is the carrier's own zone: wrong for a distant dock, but never
+ * absent, and a missing zone is the one thing a stop cannot have.
+ */
+export function zoneForState(state: string | null, fallback: string): string {
+  if (state === null) return fallback;
+  return ZONE_BY_STATE[state.trim().toUpperCase()] ?? fallback;
+}

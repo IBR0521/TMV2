@@ -28,6 +28,7 @@ import { CheckCalls, type CheckCallView } from './check-calls';
 import { Stops, type StopView } from './stops';
 import { refusedReadingFor } from '@/server/services/rate-con';
 import { WhatItRead } from '../new/what-it-read';
+import { UseTheReading } from './use-the-reading';
 
 export const metadata = { title: 'Load' };
 
@@ -239,10 +240,26 @@ export default async function LoadPage({
               />
             </Panel>
 
-            {reading === null ? null : <WhatItRead reading={reading} />}
+            {reading === null ? null : (
+              <WhatItRead
+                reading={reading}
+                footer={
+                  canEdit && reading.stops.length > 0 ? (
+                    <UseTheReading loadId={load.id} stops={reading.stops.length} />
+                  ) : null
+                }
+              />
+            )}
 
             <Panel label="Money">
-              <PanelHeader title="Money" />
+              {/* The money is read here and changed on the Charges tab, and
+                  until this link existed there was nothing on screen saying
+                  so: a panel of zeroes with no way out of it, which reads as
+                  "you cannot touch this" rather than "it is next door". */}
+              <PanelHeader
+                title="Money"
+                action={{ label: 'Add or edit charges', href: `/loads/${load.id}?tab=charges` }}
+              />
               <CellGroup>
                 <Cell>
                   <CellLabel>Revenue</CellLabel>

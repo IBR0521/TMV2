@@ -128,4 +128,26 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   const onTheLoad = page.getByRole('region', { name: 'What was read' });
   await expect(onTheLoad).toBeVisible();
   await expect(onTheLoad).toContainText('Memphis Rail Yard');
+
+  /*
+   * And it can be used, which is the part that was missing. Showing somebody
+   * the answer and making them type it in again is not a feature — the first
+   * version of this screen did exactly that, for seven stops.
+   *
+   * It makes stops and nothing else: no charge, no status, no customer. The
+   * reading was refused over money, and the money is still missing after.
+   */
+  // Scoped to the panel: "No stops yet" is also in the page title and in
+  // Next's route announcer, and an unscoped match finds all three.
+  const stops = page.getByRole('region', { name: 'Stops' });
+  await expect(stops).toContainText('No stops yet');
+
+  await onTheLoad.getByRole('button', { name: /Make \d+ stops? from this/ }).click();
+
+  await expect(stops).toContainText('Memphis Rail Yard', { timeout: 30_000 });
+  await expect(stops).not.toContainText('No stops yet');
+
+  // Still not bookable: the rate is what was wrong and nothing here invented
+  // one.
+  await expect(page.getByRole('region', { name: 'Money' })).toContainText('$0.00');
 });

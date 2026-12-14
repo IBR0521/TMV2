@@ -22,8 +22,10 @@ import { requireSection } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
+import { listCustomers } from '@/server/services/customers';
 import { LoadHeader } from './load-header';
 import { Charges } from './charges';
+import { LoadForm } from '../load-form';
 import { Money } from './money';
 import { CheckCalls, type CheckCallView } from './check-calls';
 import { Stops, type StopView } from './stops';
@@ -85,7 +87,7 @@ export default async function LoadPage({
   const { loadId } = await params;
   const { tab } = await searchParams;
 
-  const detail = await getLoad(ctx, loadId);
+  const [detail, customers] = await Promise.all([getLoad(ctx, loadId), listCustomers(ctx)]);
   if (detail === null) notFound();
 
   const { load, stops, charges } = detail;
@@ -125,6 +127,12 @@ export default async function LoadPage({
   // A delivered or cancelled load is a record, not a plan: its stops stay as
   // they were run.
   const canEdit = load.status !== 'delivered' && load.status !== 'cancelled';
+  /*
+   * The details, unlike the stops, were editable on a delivered load through
+   * the page this replaces — it checked the role and never the status. Keeping
+   * that: a note or a corrected reference on a finished load is ordinary work.
+   */
+  const canEditDetails = ctx.role === 'owner' || ctx.role === 'dispatcher';
 
   const stopViews: StopView[] = stops.map((stop) => ({
     id: stop.id,
@@ -259,6 +267,33 @@ export default async function LoadPage({
               estimate={load.estimate}
               canEdit={canEdit}
             />
+
+            {/* What the load is, changed where it is read — the same form the
+                new-load screen uses, the way every other record in the app
+                carries its own details (CLAUDE.md rule 7: one screen per
+                thing). It used to be a page of its own, which is how somebody
+                ended up on an edit screen that could change five fields and
+                none of the ones they were looking at. */}
+            {!canEditDetails ? null : (
+              <Panel label="Details">
+                <PanelHeader title="Details" />
+                <LoadForm
+                  inPlace
+                  load={{
+                    id: load.id,
+                    customerId: load.customerId,
+                    brokerRef: load.brokerRef,
+                    totalMiles: load.totalMiles,
+                    emptyMiles: load.emptyMiles,
+                    notes: load.notes,
+                  }}
+                  customers={customers.map((customer) => ({
+                    id: customer.id,
+                    name: customer.name,
+                  }))}
+                />
+              </Panel>
+            )}
           </MainColumn>
 
           <SideColumn>

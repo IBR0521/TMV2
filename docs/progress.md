@@ -2225,3 +2225,48 @@ existing line was supported all along — the UI just never passed it.
 Checked by hand on the seeded demo load as well as in tests: $175.00 to
 $225.50 took the total to $2,025.50 and profit from $1,368.52 to $1,419.02,
 without the page moving.
+
+## 14 December 2026 — the load edits like every other record
+
+Steve: "I bet my ass this problem wasn't only with the money part."
+
+Surveyed every office screen before answering. He was half right, and the
+half he was right about was worse than he put it.
+
+**Already editing in place, before any of this:** customers (`CustomerForm`),
+facilities (`FacilityForm`), drivers (`DriverForm`), trucks and trailers
+(`TruckForm`). Open the record, the Details panel *is* the form. The house
+pattern existed; the load simply did not follow it.
+
+**The load was the only record in the app with its own `/edit` route** — one
+of six. And its page had exactly two panels, Stops and Timeline: the customer,
+the broker reference, the miles and the notes had no home on it at all. So
+"edit" did not merely send you away, it sent you away to the only place those
+facts existed. Accounting, who can reach /loads, could not see them at all,
+because the edit page allowed owner and dispatcher only.
+
+`/loads/[loadId]/edit` is deleted. The same `LoadForm`, with the same five
+fields, is now a Details panel on the load itself, and the header's Edit
+button is gone with the route.
+
+Two things the embedded form needed, under `inPlace`:
+
+- **Save stops being the primary button.** The screen's primary is the next
+  thing that happens to the load — Book it, Assign a driver (KIT.md: one per
+  screen). Two blue buttons was the first build and it was wrong.
+- **Cancel puts the fields back** instead of linking to `/loads/<id>`, which
+  is the page you are already standing on.
+
+Placement: the approved Load preview (`src/ui/previews/LoadPreview.tsx`, which
+is what the visual baselines capture) is Stops, Money, Timeline, with no
+Details panel. Rather than reorder an approved screen, Details goes last in the
+main column — nothing that was approved moves, and the missing capability is
+added. Worth revisiting with the owner if it proves hard to find.
+
+Deliberately unchanged: **settlement lines stay read-only**, because approved
+is locked and corrections go on the next settlement (CLAUDE.md rule 3). Still
+open, and a decision rather than an oversight: **invoice lines cannot be
+edited either**, and the only actions on an invoice are Send, Send to the
+factor and Void. Lines derive from the load's charges, so the argument for
+fixing the load instead is real — but a draft invoice nobody can touch is
+worth deciding on rather than assuming.

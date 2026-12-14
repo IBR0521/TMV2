@@ -50,9 +50,12 @@ this is for the owner to approve, change or cut.
 - A second set of colour tokens for light, chosen and checked for contrast
   (text and warning colours at least 4.5:1). Same names, so no screen changes
   its code.
-- Settings → Appearance: Dark, Light, or Match my computer. Saved per user, applied
-  before the page paints (a cookie read on the server), so there is no flash.
-- Dark stays the default until the owner says otherwise (CLAUDE.md rule 7).
+- Settings → Appearance: Dark, Light, or Match my computer. Kept in the browser
+  and applied by a small script in <head> before the page paints, so there is
+  no flash and the marketing pages stay static (a cookie read on the server
+  would have made every page dynamic).
+- No pick means the screen follows the computer (owner's decision below).
+- **Done 14 December 2026**, branch `light-and-dark`: see docs/progress.md.
 - New visual baselines for the four approved screens in light. The dark
   baselines stay untouched. **Needs the owner's written approval.**
 

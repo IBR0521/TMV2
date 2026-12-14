@@ -18,15 +18,29 @@ const SCREENS = [
   { name: "driver", width: 390, height: 844, fullPage: false },
 ];
 
-for (const s of SCREENS) {
-  test(`design preview matches approved screen: ${s.name}`, async ({ page }) => {
-    await page.setViewportSize({ width: s.width, height: s.height });
-    await page.goto(`/design-preview/${s.name}`);
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page).toHaveScreenshot(`${s.name}.png`, {
-      fullPage: s.fullPage,
-      maxDiffPixelRatio: 0.02,
-      animations: "disabled",
+/**
+ * Each screen in both schemes. Dark keeps its original file names (<name>.png);
+ * light, approved by the owner on 14 December 2026, is <name>-light.png. The
+ * page follows the computer, so emulating the scheme is enough.
+ */
+const SCHEMES = [
+  { scheme: "dark", suffix: "" },
+  { scheme: "light", suffix: "-light" },
+] as const;
+
+for (const { scheme, suffix } of SCHEMES) {
+  for (const s of SCREENS) {
+    test(`design preview matches approved screen: ${s.name}${suffix ? ` (${scheme})` : ""}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: s.width, height: s.height });
+      await page.goto(`/design-preview/${s.name}`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page).toHaveScreenshot(`${s.name}${suffix}.png`, {
+        fullPage: s.fullPage,
+        maxDiffPixelRatio: 0.02,
+        animations: "disabled",
+      });
     });
-  });
+  }
 }

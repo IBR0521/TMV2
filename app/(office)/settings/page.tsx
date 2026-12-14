@@ -1,6 +1,7 @@
 import { Button, ListRow, PageHeader, Panel, PanelHeader } from '@/ui';
 import { canManageTeam } from '@/domain/roles';
 import { requireSection } from '@/server/guard';
+import { AppearanceSetting } from './appearance';
 import { SignOut } from './sign-out';
 
 export const metadata = { title: 'Settings' };
@@ -41,6 +42,8 @@ export default async function SettingsPage() {
           />
         ))}
       </Panel>
+
+      <AppearanceSetting />
     </>
   );
 }

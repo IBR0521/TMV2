@@ -398,6 +398,17 @@ export type LoadInput = {
   totalMiles: number | null;
   emptyMiles: number | null;
   notes: string | null;
+  /**
+   * The document this load was typed in from, when a reading was refused.
+   *
+   * The screen has been promising this since the day it was written — "the
+   * file is saved on the load once you have typed it in" — and it was not
+   * true. load_id was set in one place only, the path where a reading passed
+   * its checks and became a load by itself. Anybody who uploaded a rate con,
+   * had it refused, and typed the load in got a load with no paperwork on it
+   * and a document orphaned in the bucket.
+   */
+  fromDocumentId?: string;
 };
 
 export async function saveLoad(ctx: Ctx, input: LoadInput): Promise<string> {
@@ -418,6 +429,20 @@ export async function saveLoad(ctx: Ctx, input: LoadInput): Promise<string> {
       .single();
 
     if (error) fail(error, 'That load could not be created.');
+
+    if (input.fromDocumentId !== undefined) {
+      // Only if it is not already on a load: the same document must never be
+      // quietly moved off the load it already belongs to.
+      const { error: attachError } = await ctx.db
+        .from('documents')
+        .update({ load_id: data.id })
+        .eq('company_id', ctx.companyId)
+        .eq('id', input.fromDocumentId)
+        .is('load_id', null);
+
+      if (attachError) fail(attachError, 'The load was created but the file could not be saved on it.');
+    }
+
     await audit.record(ctx, {
       action: 'load.created',
       subjectType: 'load',

@@ -44,11 +44,20 @@ case "${1:-run}" in
     exec pnpm worker:migrate
     ;;
   run)
+    # Not 8081, which is the port the end-to-end suite looks at to decide
+    # whether a worker is already running. This one is pointed at the live
+    # database, so Playwright reusing it means every local test uploads a rate
+    # con that nothing local ever processes — the tests then fail in a way
+    # that looks like a bug in whatever was just changed. Cost an hour twice
+    # in one evening before anybody noticed the port was the whole story.
+    export WORKER_HEALTH_PORT="${WORKER_HEALTH_PORT:-8082}"
+
     echo "Worker → ${NEXT_PUBLIC_SUPABASE_URL}"
     echo "Reading documents: $([ -n "${ANTHROPIC_API_KEY:-}" ] && echo "the real reader" || echo "the stand-in")"
     echo "Email:             $([ -n "${RESEND_API_KEY:-}" ] && echo "Resend" || echo "the stand-in")"
     echo
     echo "This is the live site. Closing this window stops every automatic step."
+    echo "Health on ${WORKER_HEALTH_PORT}, so the test suite starts its own worker."
     echo
     exec pnpm worker
     ;;

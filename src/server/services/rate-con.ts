@@ -190,7 +190,28 @@ export async function getRateCon(ctx: Ctx, documentId: string): Promise<DraftVie
     duplicate: null,
   };
 
-  if (draft === null) return base;
+  if (draft === null) {
+    // A refused reading still knows some of what the form asks for. The
+    // broker, their reference and the miles are often right even when the
+    // thing was thrown out for having no rate on it, and retyping them off a
+    // panel two inches further up the same page is not work anybody should
+    // be doing.
+    if (refused === null) return base;
+
+    const customers = await listCustomers(ctx);
+    return {
+      ...base,
+      customers: customers.map((customer) => ({ id: customer.id, name: customer.name })),
+      matchedCustomerId: matchCustomer(
+        refused,
+        customers.map((customer) => ({
+          id: customer.id,
+          name: customer.name,
+          mcNumber: customer.mcNumber,
+        })),
+      ),
+    };
+  }
 
   const [customers, facilities] = await Promise.all([listCustomers(ctx), listFacilities(ctx)]);
 
@@ -426,4 +447,34 @@ export async function createLoadFromDraft(ctx: Ctx, input: ConfirmInput): Promis
   });
 
   return loadId;
+}
+
+/**
+ * A reading that was refused, for a load that was typed in from it.
+ *
+ * The stops are the part worth keeping. A manifest or a rate con that failed
+ * its checks still usually named every dock correctly, and the person now
+ * adding those stops by hand is doing it from memory or from the paper on
+ * their desk — with the reading sitting in the database two clicks away.
+ *
+ * So the load page shows it beside the stops panel while there are no stops
+ * to show. It disappears once the load has them, because by then it is just
+ * clutter over work already done.
+ */
+export async function refusedReadingFor(
+  ctx: Ctx,
+  loadId: string,
+): Promise<RateConDraft | null> {
+  const { data, error } = await ctx.db
+    .from('documents')
+    .select('extracted, extraction_status')
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId)
+    .eq('extraction_status', 'failed')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error !== null || data === null) return null;
+  return draftIn(data.extracted);
 }

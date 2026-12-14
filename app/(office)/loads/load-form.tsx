@@ -26,23 +26,36 @@ export type LoadDraft = {
 export function LoadForm({
   load,
   customers,
+  prefill,
+  fromDocumentId,
 }: {
   load?: LoadDraft;
   customers: { id: string; name: string }[];
+  /**
+   * What a refused reading managed to find, for a load being typed in after
+   * it. Not the same as `load`: this is still a new load, so it saves and
+   * navigates like one. It only means the person starts from what the model
+   * read instead of from nothing.
+   */
+  prefill?: Partial<Omit<LoadDraft, 'id'>>;
+  /** That document, so the file ends up on the load as the screen promises. */
+  fromDocumentId?: string;
 }) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [customerId, setCustomerId] = useState(load?.customerId ?? '');
-  const [brokerRef, setBrokerRef] = useState(load?.brokerRef ?? '');
+  const start = load ?? prefill;
+
+  const [customerId, setCustomerId] = useState(start?.customerId ?? '');
+  const [brokerRef, setBrokerRef] = useState(start?.brokerRef ?? '');
   const [totalMiles, setTotalMiles] = useState(
-    load?.totalMiles === null || load?.totalMiles === undefined ? '' : String(load.totalMiles),
+    start?.totalMiles === null || start?.totalMiles === undefined ? '' : String(start.totalMiles),
   );
   const [emptyMiles, setEmptyMiles] = useState(
-    load?.emptyMiles === null || load?.emptyMiles === undefined ? '' : String(load.emptyMiles),
+    start?.emptyMiles === null || start?.emptyMiles === undefined ? '' : String(start.emptyMiles),
   );
-  const [notes, setNotes] = useState(load?.notes ?? '');
+  const [notes, setNotes] = useState(start?.notes ?? '');
 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -58,6 +71,7 @@ export function LoadForm({
         totalMiles,
         emptyMiles,
         notes,
+        fromDocumentId,
       });
 
       if (!result.ok) {

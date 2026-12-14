@@ -107,4 +107,25 @@ test('a reading that does not add up is refused, and the load can be typed in', 
 
   // Shown, not offered: nothing in that panel saves anything.
   await expect(read.getByRole('button')).toHaveCount(0);
+
+  // What the form can take, it has already taken. The reading named the
+  // broker's reference and the miles; retyping them off a panel two inches
+  // up the same page is not work anybody should be doing.
+  await expect(page.getByLabel('Broker reference')).not.toHaveValue('');
+
+  await page.getByRole('button', { name: 'Create load' }).click();
+  await expect(page).toHaveURL(/\/loads\/[0-9a-f-]+$/);
+
+  /*
+   * And the document is on the load, which the screen had been promising
+   * since the day it was written and never did. load_id was set in exactly
+   * one place — the path where a reading passed its checks — so anybody who
+   * was refused and typed the load in got a load with no paperwork on it.
+   *
+   * The reading comes with it, beside the empty stops panel, because the
+   * person standing here is about to add those docks by hand.
+   */
+  const onTheLoad = page.getByRole('region', { name: 'What was read' });
+  await expect(onTheLoad).toBeVisible();
+  await expect(onTheLoad).toContainText('Memphis Rail Yard');
 });

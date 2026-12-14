@@ -20,11 +20,15 @@ import { markStopTime, removeStop, saveStop } from '@/server/actions/loads';
 /**
  * The stops on a load, and the times the truck actually made.
  *
- * Arrive and depart are entered by the office here; the driver app sends them
- * itself from phase 4. They are what detention is worked out from, so each one
- * is a real time somebody can correct rather than a button that stamps "now"
- * and hopes — a dispatcher entering yesterday's arrival at nine this morning
- * would otherwise write nine o'clock into the record.
+ * The driver app sends arrive and depart itself; the office can record them
+ * here too. They are what detention is worked out from, so each one is a real
+ * time somebody can correct rather than a button that stamps "now" and hopes —
+ * a dispatcher entering yesterday's arrival at nine this morning would
+ * otherwise write nine o'clock into the record.
+ *
+ * The time field only opens when somebody presses Record on the stop the
+ * truck is at. It used to sit open under the stops permanently, which made
+ * the load page read as a form half filled in.
  */
 export type StopView = {
   id: string;
@@ -71,7 +75,8 @@ export function Stops({
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
 
-  const [times, setTimes] = useState<Record<string, string>>({});
+  const [recording, setRecording] = useState<{ stopId: string; field: 'arrived_at' | 'departed_at' } | null>(null);
+  const [time, setTime] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   function add() {
@@ -113,36 +118,32 @@ export function Stops({
     });
   }
 
-  function mark(stop: StopView, field: 'arrived_at' | 'departed_at') {
+  function startRecording(stop: StopView, field: 'arrived_at' | 'departed_at') {
     setError(null);
     const existing = field === 'arrived_at' ? stop.arrivedWall : stop.departedWall;
-    const typed = times[`${stop.id}-${field}`] ?? (existing === '' ? stop.nowWall : existing);
+    setTime(existing === '' ? stop.nowWall : existing);
+    setRecording({ stopId: stop.id, field });
+  }
 
+  function record() {
+    if (recording === null) return;
+    setError(null);
+    const { stopId, field } = recording;
     startTransition(async () => {
-      const result = await markStopTime({ stopId: stop.id, loadId, field, at: typed });
+      const result = await markStopTime({ stopId, loadId, field, at: time });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      setRecording(null);
       router.refresh();
     });
   }
 
-  function timeField(stop: StopView, field: 'arrived_at' | 'departed_at', label: string) {
-    const key = `${stop.id}-${field}`;
-    const existing = field === 'arrived_at' ? stop.arrivedWall : stop.departedWall;
-
-    return (
-      <Field label={label} hint={`Time at ${stop.facilityName ?? 'the dock'}`}>
-        <Input
-          type="datetime-local"
-          value={times[key] ?? (existing === '' ? stop.nowWall : existing)}
-          aria-label={`${label} for stop ${stop.seq}`}
-          onChange={(event) => setTimes((all) => ({ ...all, [key]: event.target.value }))}
-        />
-      </Field>
-    );
-  }
+  // The stop the truck is at or heading to: the first one it has not left.
+  const current = stops.find((stop) => stop.departedAt === null) ?? null;
+  const recordingStop =
+    recording === null ? null : (stops.find((stop) => stop.id === recording.stopId) ?? null);
 
   return (
     <>
@@ -162,9 +163,22 @@ export function Stops({
             detail={stop.detail}
             aside={
               canEdit ? (
-                <Button size="sm" disabled={pending || !ready} onClick={() => drop(stop.id)}>
-                  Remove
-                </Button>
+                <>
+                  {current?.id === stop.id && recording === null ? (
+                    <Button
+                      size="sm"
+                      disabled={pending || !ready}
+                      onClick={() =>
+                        startRecording(stop, stop.arrivedAt === null ? 'arrived_at' : 'departed_at')
+                      }
+                    >
+                      {stop.arrivedAt === null ? 'Record arrival' : 'Record departure'}
+                    </Button>
+                  ) : null}
+                  <Button size="sm" disabled={pending || !ready} onClick={() => drop(stop.id)}>
+                    Remove
+                  </Button>
+                </>
               ) : undefined
             }
           />
@@ -179,33 +193,35 @@ export function Stops({
 
       {!canEdit ? null : (
         <>
-          {stops
-            .filter((stop) => stop.departedAt === null)
-            .slice(0, 1)
-            .map((stop) => (
-              <FormGrid key={stop.id} columns={3}>
-                {timeField(stop, 'arrived_at', `Arrived at stop ${stop.seq}`)}
-                {timeField(stop, 'departed_at', `Left stop ${stop.seq}`)}
-                <Field label="Record it">
-                  <FormActions>
-                    <Button
-                      size="sm"
-                      disabled={pending || !ready}
-                      onClick={() => mark(stop, 'arrived_at')}
-                    >
-                      Arrived
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={pending || !ready || stop.arrivedAt === null}
-                      onClick={() => mark(stop, 'departed_at')}
-                    >
-                      Left
-                    </Button>
-                  </FormActions>
+          {recording === null || recordingStop === null ? null : (
+            <>
+              <FormGrid columns={2}>
+                <Field
+                  label={
+                    recording.field === 'arrived_at'
+                      ? `Arrived at ${recordingStop.facilityName ?? `stop ${recordingStop.seq}`}`
+                      : `Left ${recordingStop.facilityName ?? `stop ${recordingStop.seq}`}`
+                  }
+                  hint="The time at the dock."
+                >
+                  <Input
+                    type="datetime-local"
+                    value={time}
+                    aria-label={recording.field === 'arrived_at' ? 'Arrival time' : 'Departure time'}
+                    onChange={(event) => setTime(event.target.value)}
+                  />
                 </Field>
               </FormGrid>
-            ))}
+              <FormActions>
+                <Button disabled={pending} onClick={() => setRecording(null)}>
+                  Cancel
+                </Button>
+                <Button disabled={pending || !ready || time === ''} onClick={record}>
+                  {pending ? 'Saving' : 'Save'}
+                </Button>
+              </FormActions>
+            </>
+          )}
 
           {adding ? (
             <>

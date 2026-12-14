@@ -3,6 +3,7 @@ import { requireSection } from '@/server/guard';
 import { listTrailers, listTrucks } from '@/server/services/fleet';
 import { getWorkOrder, listSchedules, todayFor } from '@/server/services/maintenance';
 import { WorkOrderForm } from '../work-order-form';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Work order' };
 
@@ -57,7 +58,7 @@ export default async function WorkOrderPage({
         subtitle={
           existing === null
             ? 'What the shop is doing, and what it cost once it is done.'
-            : `Opened ${existing.openedOn}${existing.vendor === null ? '' : ` · ${existing.vendor}`}`
+            : `Opened ${dayWords(existing.openedOn)}${existing.vendor === null ? '' : ` · ${existing.vendor}`}`
         }
       />
 

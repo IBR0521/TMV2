@@ -29,6 +29,7 @@ export function LoadForm({
   prefill,
   fromDocumentId,
   inPlace,
+  onDone,
 }: {
   load?: LoadDraft;
   customers: { id: string; name: string }[];
@@ -49,6 +50,8 @@ export function LoadForm({
    * page everybody is already standing on.
    */
   inPlace?: boolean;
+  /** In place: called after a save goes through, and on Cancel, to go back to reading. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -104,7 +107,10 @@ export function LoadForm({
       }
 
       if (load === undefined) router.push(`/loads/${result.data.loadId}`);
-      else router.refresh();
+      else {
+        router.refresh();
+        onDone?.();
+      }
     });
   }
 
@@ -144,7 +150,7 @@ export function LoadForm({
 
         <Field
           label="Total miles"
-          hint="Typed in until the routing server arrives in phase 7."
+          hint="Loaded miles for the trip, from the rate con or typed in."
           error={first('totalMiles')}
         >
           <Input
@@ -178,7 +184,13 @@ export function LoadForm({
 
       <FormActions>
         {inPlace ? (
-          <Button disabled={pending} onClick={putItBack}>
+          <Button
+            disabled={pending}
+            onClick={() => {
+              putItBack();
+              onDone?.();
+            }}
+          >
             Cancel
           </Button>
         ) : (

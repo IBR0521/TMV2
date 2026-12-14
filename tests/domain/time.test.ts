@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apptWords, instantFromWallClock, wallClockOf } from '@/domain/time';
+import { apptWords, dayWords, instantFromWallClock, wallClockOf } from '@/domain/time';
 
 /**
  * The bug this module was written for: a dispatcher typed 08:00 for a Memphis
@@ -135,5 +135,23 @@ describe('an appointment, read by the office', () => {
 
   it('says nothing at all for something that is not a time', () => {
     expect(apptWords('not a time', 'America/Chicago', 'America/Chicago')).toBe('');
+  });
+});
+
+describe('a calendar date in words', () => {
+  it('reads as month, day and year', () => {
+    expect(dayWords('2026-12-17')).toBe('Dec 17, 2026');
+    expect(dayWords('2027-01-08')).toBe('Jan 8, 2027');
+  });
+
+  it('does not move a day across a time zone, because it has none', () => {
+    // new Date('2026-12-01') is midnight UTC, which is Nov 30 in Chicago.
+    expect(dayWords('2026-12-01')).toBe('Dec 1, 2026');
+  });
+
+  it('leaves anything that is not a date as it was', () => {
+    expect(dayWords('')).toBe('');
+    expect(dayWords('soon')).toBe('soon');
+    expect(dayWords('2026-13-01')).toBe('2026-13-01');
   });
 });

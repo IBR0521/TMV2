@@ -135,7 +135,7 @@ export function DriverForm({
 
         <Field
           label="Home"
-          hint="Where they go home. Dispatch weighs it from phase 3."
+          hint="Where they go home between loads."
           error={first('homeLocation')}
         >
           <Input

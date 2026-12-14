@@ -164,3 +164,24 @@ export function apptWords(
 
   return named === undefined ? dock : `${dock} ${named}`;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/**
+ * A calendar date, the way the rest of the app writes one: "Dec 17, 2026".
+ *
+ * For dates that are only a day — an expiry, a due date — not an instant, so
+ * no time zone applies and none is involved: "2026-12-17" is read as the
+ * three numbers it is. Anything that is not a valid YYYY-MM-DD comes back
+ * unchanged rather than as "Invalid Date", so a bad value is visible, not
+ * hidden.
+ */
+export function dayWords(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (match === null) return isoDate;
+  const [, year, month, day] = match;
+  const name = MONTHS[Number(month) - 1];
+  const dayNumber = Number(day);
+  if (name === undefined || dayNumber < 1 || dayNumber > 31) return isoDate;
+  return `${name} ${dayNumber}, ${year}`;
+}

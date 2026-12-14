@@ -1,4 +1,5 @@
 import { complianceKindLabel, expiryWords, type ComplianceKind } from '../../src/domain/fleet';
+import { dayWords } from '../../src/domain/time';
 import type { Rule } from './types';
 
 /**
@@ -58,7 +59,7 @@ export const complianceExpiringRule: Rule = {
           // week should not say the document "expires" next week.
           (expiresOn === ''
             ? ''
-            : `${daysLeft < 0 ? 'Expired' : 'Expires'} ${expiresOn}. `) +
+            : `${daysLeft < 0 ? 'Expired' : 'Expires'} ${dayWords(expiresOn)}. `) +
           `Upload the renewal on ${where}, then clear this card.`,
         dedupeKey: `compliance.expiring:${documentId}:${threshold}`,
         subjectType: subjectKind,

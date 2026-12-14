@@ -113,7 +113,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
 
         <Field
           label="Billing email"
-          hint="Where the invoice goes from phase 5."
+          hint="Where invoices are sent."
           error={first('billingEmail')}
         >
           <Input

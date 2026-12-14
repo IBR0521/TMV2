@@ -64,7 +64,7 @@ export default async function LoadsPage({
           <PanelHeader title="Loads" />
           <EmptyState
             title="No loads yet"
-            hint="Start one by hand. From phase 3b you will be able to drop a rate con on any page instead."
+            hint="Type one in, or start from a rate confirmation."
             action={
               <Button variant="primary" href="/loads/new">
                 New load

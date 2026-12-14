@@ -25,7 +25,7 @@ import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/servic
 import { listCustomers } from '@/server/services/customers';
 import { LoadHeader } from './load-header';
 import { Charges } from './charges';
-import { LoadForm } from '../load-form';
+import { LoadDetails } from './details';
 import { Money } from './money';
 import { CheckCalls, type CheckCallView } from './check-calls';
 import { Stops, type StopView } from './stops';
@@ -268,47 +268,25 @@ export default async function LoadPage({
               canEdit={canEdit}
             />
 
-            {/* What the load is, changed where it is read — the same form the
-                new-load screen uses, the way every other record in the app
-                carries its own details (CLAUDE.md rule 7: one screen per
-                thing). It used to be a page of its own, which is how somebody
-                ended up on an edit screen that could change five fields and
-                none of the ones they were looking at. */}
-            {!canEditDetails ? null : (
-              <Panel label="Details">
-                <PanelHeader title="Details" />
-                {/* Keyed on the saved values, because the form seeds its
-                    boxes from these once and then owns them. Without this, a
-                    load changed by anything other than the form itself — the
-                    reading filling in the broker, the reference and the miles
-                    — saves correctly and goes on showing the old blanks, which
-                    is the page lying about what is in the database. The key
-                    only moves when the saved values do, so typing that has not
-                    been saved is never thrown away. */}
-                <LoadForm
-                  key={[
-                    load.customerId,
-                    load.brokerRef,
-                    load.totalMiles,
-                    load.emptyMiles,
-                    load.notes,
-                  ].join('|')}
-                  inPlace
-                  load={{
-                    id: load.id,
-                    customerId: load.customerId,
-                    brokerRef: load.brokerRef,
-                    totalMiles: load.totalMiles,
-                    emptyMiles: load.emptyMiles,
-                    notes: load.notes,
-                  }}
-                  customers={customers.map((customer) => ({
-                    id: customer.id,
-                    name: customer.name,
-                  }))}
-                />
-              </Panel>
-            )}
+            {/* What the load is: read first, Edit to change it, like Money.
+                Everyone who can open the load can read it; only owner and
+                dispatch get the Edit button. */}
+            <LoadDetails
+              canEdit={canEditDetails}
+              customerName={load.customerName}
+              load={{
+                id: load.id,
+                customerId: load.customerId,
+                brokerRef: load.brokerRef,
+                totalMiles: load.totalMiles,
+                emptyMiles: load.emptyMiles,
+                notes: load.notes,
+              }}
+              customers={customers.map((customer) => ({
+                id: customer.id,
+                name: customer.name,
+              }))}
+            />
           </MainColumn>
 
           <SideColumn>

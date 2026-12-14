@@ -2393,3 +2393,38 @@ Next / open:
   by the site; delete them if the owner agrees.
 - No customer quotes or logos yet. When a real carrier agrees to be quoted,
   the page has room for it after the proof strip.
+
+### 14 December 2026 — the platform, part 3: clean-up
+
+The owner asked for the office app to be easier to keep track of, to have a
+light mode, and for its layout and UX to be worked on. The app was walked
+through as the demo owner and compared with the product screens Truckbase,
+Alvys and Rose Rocket publish; the findings and a four-part plan are in
+`docs/platform-ui-plan.md`, with the owner's decisions at the end (theme
+follows the computer; step track, side panel and light baselines approved;
+clean-up first). Branch `platform-cleanup`.
+
+Done in this part:
+- **Developer notes off customer screens.** "Placeholders until phases 6 and
+  7", "typed in until the routing server arrives in phase 7", "where the
+  invoice goes from phase 5" and six more now say what the screen does today.
+  The Today "Send test event" button was already hidden outside local and CI.
+- **"3.43 per mile" had no dollar sign**; it is "$3.43 per mile".
+- **One way to write a date.** `dayWords` in `src/domain/time.ts` ("Dec 17,
+  2026", no time zone involved, tested). Used for paperwork expiry, invoice
+  issued and due, payments, advances, maintenance, the overdue-invoice and
+  expiring-paperwork cards, and the legal pages. Cards already on Today keep
+  the text they were written with; new ones use the new format.
+- **The load page reads as a record.** Details is text with an Edit button,
+  like Money, and accounting can now read it (only owner and dispatch can
+  edit). Stop times are recorded from "Record arrival" / "Record departure"
+  on the current stop, which opens one time field set to the dock's clock,
+  instead of two date pickers sitting open under every load.
+
+Checks: typecheck, lint, UI guard, 699 unit (3 new), 607 RLS, full e2e 29/29
+(the stop-time step is new in editing-in-place), visual 4/4 with baselines
+untouched. One run of the full e2e suite failed `setup-wizard.spec.ts:42` once
+and passed on rerun; it does not touch anything changed here, so it looks
+like a timing flake in the Today checklist and is worth watching.
+
+Next: part 1, light and dark mode (`docs/platform-ui-plan.md`).

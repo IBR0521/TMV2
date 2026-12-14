@@ -15,6 +15,7 @@ import {
 } from '@/ui';
 import { complianceKindLabel, complianceKindsFor } from '@/domain/fleet';
 import type { ComplianceKind, ComplianceSubject } from '@/domain/fleet';
+import { dayWords } from '@/domain/time';
 import { useHydrated } from '@/client/use-hydrated';
 import { browserDb } from '@/server/db/browser';
 import {
@@ -173,7 +174,7 @@ export function CompliancePanel({
 
   function title(document: PaperworkRow): string {
     const parts = [
-      document.expiresOn === null ? 'No expiry' : `Expires ${document.expiresOn}`,
+      document.expiresOn === null ? 'No expiry' : `Expires ${dayWords(document.expiresOn)}`,
       document.note,
     ].filter((part): part is string => part !== null && part !== '');
     return parts.join(' · ');

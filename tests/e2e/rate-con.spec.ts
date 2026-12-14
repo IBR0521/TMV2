@@ -159,11 +159,12 @@ test('a reading that does not add up is refused, and the load can be typed in', 
    * want of miles that were printed on the document all along.
    */
   const details = page.getByRole('region', { name: 'Details' });
-  await expect(details.getByLabel('Broker reference')).toHaveValue('GL-20918', {
-    timeout: 30_000,
-  });
-  await expect(details.getByLabel('Total miles')).toHaveValue('612');
-  await expect(details.getByLabel('Customer')).toHaveValue(/.+/);
+  await expect(details.getByText('GL-20918')).toBeVisible({ timeout: 30_000 });
+  await expect(details.getByText('612 loaded')).toBeVisible();
+  // A customer was set: the Customer cell is not the "Not set" placeholder.
+  await details.getByRole('button', { name: 'Edit' }).click();
+  await expect(details.getByLabel('Customer')).not.toHaveValue('');
+  await details.getByRole('button', { name: 'Cancel' }).click();
 
   // Still not bookable: the rate is what was wrong and nothing here invented
   // one. The revenue is nil and no charge was written.

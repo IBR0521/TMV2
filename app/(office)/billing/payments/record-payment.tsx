@@ -18,6 +18,7 @@ import { parseMoneyToCents } from '@/domain/load';
 import { useHydrated } from '@/client/use-hydrated';
 import { recordPayment } from '@/server/actions/billing';
 import type { InvoiceRow } from '@/server/services/billing';
+import { dayWords } from '@/domain/time';
 
 /**
  * One cheque, recorded once and split across the invoices it covers.
@@ -214,7 +215,7 @@ export function RecordPayment({
         <SplitRow
           key={invoice.id}
           title={invoice.invoiceNumber}
-          subtitle={`${invoice.customerName ?? 'No customer'} · due ${invoice.dueOn} · ${formatMoney(invoice.balanceCents)} left`}
+          subtitle={`${invoice.customerName ?? 'No customer'} · due ${dayWords(invoice.dueOn)} · ${formatMoney(invoice.balanceCents)} left`}
           value={
             split[invoice.id] === undefined ? (
               <Button size="sm" disabled={!ready} onClick={() => toggle(invoice)}>

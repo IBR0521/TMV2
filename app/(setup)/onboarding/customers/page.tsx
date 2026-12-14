@@ -27,8 +27,8 @@ export default async function SetupCustomersPage() {
       />
 
       <Notice label="Worth knowing">
-        Skipping costs nothing: from phase 3 a broker is added on its own the
-        first time you read one of their rate confirmations.
+        Skipping costs nothing: you can add customers later from the
+        Customers page.
       </Notice>
 
       <Importer />

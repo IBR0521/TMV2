@@ -3,6 +3,7 @@ import { requireRole } from '@/server/guard';
 import { listInvoices, listPayments } from '@/server/services/billing';
 import { listCustomers } from '@/server/services/customers';
 import { RecordPayment } from './record-payment';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Payments' };
 
@@ -44,7 +45,7 @@ export default async function PaymentsPage() {
           payments.map((payment) => (
             <ListRow
               key={payment.id}
-              label={`${payment.receivedOn} · ${payment.method}`}
+              label={`${dayWords(payment.receivedOn)} · ${payment.method}`}
               title={
                 payment.invoiceNumbers.length === 0
                   ? `${payment.customerName ?? 'Somebody'} · nothing allocated`

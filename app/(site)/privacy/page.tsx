@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHead, Prose } from '@/ui/site/pieces';
 import { Clause } from '../clause';
 import { LEGAL, legalIsReady } from '../legal';
+import { dayWords } from '@/domain/time';
 
 export const metadata = {
   title: 'Privacy',
@@ -21,7 +22,7 @@ export default function PrivacyPage() {
   return (
     <>
       <PageHead tag="What we hold, and why" title="Privacy">
-        Last updated {LEGAL.updatedOn}.
+        Last updated {dayWords(LEGAL.updatedOn)}.
       </PageHead>
 
       <Prose>

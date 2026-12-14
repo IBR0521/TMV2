@@ -62,16 +62,34 @@ test('a load is changed where it is read, and the page never moves', async ({ pa
    * used to have an Edit button in its header that went to /loads/<id>/edit,
    * the only such route in the app — every other record carries its own form.
    */
+  // They read as text until Edit, like Money, and go back to text on Save.
   const details = page.getByRole('region', { name: 'Details' });
-  await expect(details.getByLabel('Notes')).toBeVisible();
+  await expect(details.getByLabel('Notes')).toHaveCount(0);
+  await details.getByRole('button', { name: 'Edit' }).click();
 
   await details.getByLabel('Notes').fill('Gate code 4417.');
   await details.getByRole('button', { name: 'Save' }).click();
+  await expect(details.getByLabel('Notes')).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Details' }).getByLabel('Notes')).toHaveValue(
-    'Gate code 4417.',
-  );
+  await expect(page.getByRole('region', { name: 'Details' }).getByText('Gate code 4417.')).toBeVisible();
+
+  /*
+   * A stop time is recorded from a button on the stop the truck is at. The
+   * time fields used to sit open under the stops on every load, so the page
+   * read as a form somebody had abandoned halfway.
+   */
+  const stops = page.getByRole('region', { name: 'Stops' });
+  await expect(stops.getByLabel('Arrival time')).toHaveCount(0);
+  await stops.getByRole('button', { name: 'Record arrival' }).click();
+  // Starts at the time it is now at that dock, so the usual case is one click.
+  await expect(stops.getByLabel('Arrival time')).not.toHaveValue('');
+  await stops.getByRole('button', { name: 'Save' }).click();
+  await expect(stops.getByRole('button', { name: 'Record departure' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(stops.getByLabel('Arrival time')).toHaveCount(0);
+  await expect(stops.getByText(/Arrived /)).toBeVisible();
   await expect(page).toHaveURL(onTheLoad);
 
   // Nothing sends you away any more, and there is nowhere to be sent.

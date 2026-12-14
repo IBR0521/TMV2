@@ -10,6 +10,8 @@ import { DriverPreview } from "@/ui/previews/DriverPreview";
 // screens above keep their names, so tests/visual still shoots exactly what
 // it shot before and the baselines cannot move.
 import { DirectionsIndex } from "@/ui/directions/Index";
+import { typeVars } from "@/ui/directions/fonts";
+import { Haul } from "@/ui/directions/Haul";
 import { SheetToday, SheetSite as SheetSiteStill } from "@/ui/directions/Sheet";
 import { SheetSite } from "@/ui/directions/SheetSite";
 import { BoardToday, BoardSite } from "@/ui/directions/Board";
@@ -23,6 +25,7 @@ const SCREENS = {
 
   directions: DirectionsIndex,
   "sheet-today": SheetToday,
+  haul: Haul,
   "sheet-site": SheetSite,
   "sheet-site-still": SheetSiteStill,
   "board-today": BoardToday,
@@ -36,5 +39,9 @@ export default async function DesignPreviewPage({ params }: { params: Promise<{ 
   const { screen } = await params;
   const Screen = SCREENS[screen as keyof typeof SCREENS];
   if (!Screen) notFound();
-  return <Screen />;
+  return (
+    <div className={typeVars}>
+      <Screen />
+    </div>
+  );
 }

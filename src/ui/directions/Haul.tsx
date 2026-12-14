@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LaneMap } from "./LaneMap";
 import "./haul.css";
 
 /**
@@ -322,8 +323,35 @@ export function Haul() {
         </div>
       </div>
 
-      {/* ---- what the reader does, shown rather than claimed ---- */}
+      {/* ---- where the trucks are ---- */}
       <div className="band deep">
+        <div className="wrap sec">
+          <div className="sechead">
+            <div className="tag">Last 90 days</div>
+            <h2 className="display cut">Six lanes, one of them running right now.</h2>
+          </div>
+          <div className="mapwrap cut">
+            <LaneMap />
+            <div className="maplegend">
+              <div className="on">
+                <i />
+                Load #1047 · Dallas &rarr; Atlanta · in transit
+              </div>
+              <div>
+                <i />
+                Lanes run in the last 90 days
+              </div>
+              <div>
+                <i style={{ background: "transparent" }} />
+                Geocoded once and reused — never re-billed
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- what the reader does, shown rather than claimed ---- */}
+      <div className="band">
         <div className="wrap sec">
           <div className="sechead">
             <div className="tag">The trick</div>

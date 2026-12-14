@@ -28,29 +28,52 @@
 */
 
 .haul {
-  --asphalt: #14110d;
-  --asphalt-2: #1d1913;
-  --asphalt-3: #2a241b;
-  --bone: #e9e2d4;
-  --bone-2: #dcd3c0;
-  --bone-ink: #1a160f;
   /*
-   * Four signals, not one accent. Amber is only ever action or late, pine is
-   * money that has landed, steel is structure and information, rust is money
-   * at risk. A page that says everything in orange is a page with one idea.
+   * Set after looking at what this market actually ships, rather than from
+   * taste. Four sites measured: Samsara, Motive, Flexport, Linear.
+   *
+   * WARM NEUTRALS, confirmed. Samsara runs #1C1917 against #E0DDD5 — almost
+   * exactly the asphalt and bone already here, so those stay. Motive's pure
+   * #000 is colder and harder to sit text on for a page this long.
+   *
+   * THE AMBER WAS WRONG. Samsara's is #FEAE0F, a bright gold. The burnt
+   * orange here was duller and browner, which is why it read as a tired
+   * startup rather than as equipment. Gold is also what the signal already
+   * means: caution, a load running late, a thing needing a person.
+   *
+   * FOUR SIGNALS, not one accent: gold for action or late, pine for money
+   * that landed, steel for structure, rust for money at risk.
+   *
+   * RADIUS 4px. Samsara 4, Flexport 6, Linear 6–8. Not Motive's 48px pills,
+   * which belong to a consumer app, and not the chamfer that was here — that
+   * was a trick, and tricks are what the owner keeps catching.
+   *
+   * SURFACES LIFT WITH LIGHT, not with outlines: Linear separates panels with
+   * rgba(255,255,255,0.05) instead of a border on every box.
    */
-  --amber: #e4701e;
-  --amber-ink: #1d0f04;
+  --asphalt: #17130e;
+  --asphalt-2: #201b15;
+  --asphalt-3: #2b241c;
+  --line: rgb(255 255 255 / 9%);
+  --lift: rgb(255 255 255 / 4%);
+  --bone: #e6dfd1;
+  --bone-2: #d5ccb9;
+  --bone-ink: #1a160f;
+  --gold: #f2a51c;
+  --gold-2: #ffc45c;
+  --gold-ink: #1f1403;
   --pine: #28564a;
   --pine-2: #1d4038;
   --pine-ink: #e4f0e8;
-  --steel: #41535e;
-  --steel-2: #8fa7b4;
-  --rust: #9c3b1b;
-  --moss: #4a7a63;
-  --cream: #f6f1e7;
-  --dim: #9a9083;
-  --dim-2: #6f685d;
+  --steel: #3d4e58;
+  --steel-2: #90a7b3;
+  --rust: #c0563a;
+  --moss: #58a583;
+  --cream: #f7f3ea;
+  --dim: #a79d8e;
+  --dim-2: #786f63;
+
+  --r: 4px;
 
   --sans: var(--d-sans), "Archivo", system-ui, sans-serif;
   --mono: var(--d-mono), "IBM Plex Mono", ui-monospace, monospace;
@@ -63,7 +86,7 @@
 }
 
 body:has(.haul) {
-  background: #14110d;
+  background: #17130e;
 }
 
 /* ---------- texture: the thing that was missing ---------- */
@@ -103,8 +126,8 @@ body:has(.haul) {
 }
 
 .haul .band.amber {
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--gold);
+  color: var(--gold-ink);
 }
 
 .haul .band.pine {
@@ -192,9 +215,9 @@ body:has(.haul) {
   border: 0;
   border-radius: 0;
   cursor: pointer;
-  background: var(--amber);
-  color: var(--amber-ink);
-  clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+  background: var(--gold);
+  color: var(--gold-ink);
+  border-radius: var(--r);
   transition:
     background-color 160ms ease,
     color 160ms ease;
@@ -217,7 +240,7 @@ body:has(.haul) {
   background: none;
   color: var(--cream);
   padding: 8px 0 10px;
-  clip-path: none;
+  border-radius: 0;
   border-bottom: 2px solid var(--steel);
   transition: border-color 200ms ease;
 }
@@ -229,7 +252,7 @@ body:has(.haul) {
 .haul .plate.ghost:hover {
   background: none;
   color: var(--cream);
-  border-bottom-color: var(--amber);
+  border-bottom-color: var(--gold);
 }
 
 .haul .plate.ghost:hover::after {
@@ -242,8 +265,8 @@ body:has(.haul) {
 }
 
 .haul .band.bone .plate.ink:hover {
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--gold);
+  color: var(--gold-ink);
 }
 
 .haul .band.pine .plate {
@@ -252,13 +275,13 @@ body:has(.haul) {
 }
 
 .haul .band.pine .plate:hover {
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--gold);
+  color: var(--gold-ink);
 }
 
 .haul .band.amber .plate.ink {
-  background: var(--amber-ink);
-  color: var(--amber);
+  background: var(--gold-ink);
+  color: var(--gold);
 }
 
 /* ---------- nav ---------- */
@@ -309,7 +332,7 @@ body:has(.haul) {
 }
 
 .haul .hero .tag {
-  color: var(--amber);
+  color: var(--gold);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -319,7 +342,7 @@ body:has(.haul) {
   display: block;
   height: 3px;
   width: 0;
-  background: var(--amber);
+  background: var(--gold);
   animation: haul-draw 820ms cubic-bezier(0.2, 0.7, 0.2, 1) 220ms forwards;
 }
 
@@ -357,7 +380,7 @@ body:has(.haul) {
 
 .haul .lanes {
   margin-top: 72px;
-  border-top: 2px solid var(--asphalt-3);
+  border-top: 1px solid var(--line);
   border-bottom: 2px solid var(--asphalt-3);
   overflow: hidden;
   padding: 16px 0;
@@ -382,7 +405,7 @@ body:has(.haul) {
 }
 
 .haul .lanes span b {
-  color: var(--amber);
+  color: var(--gold);
   font-weight: 500;
 }
 
@@ -513,7 +536,7 @@ body:has(.haul) {
 }
 
 .haul .showcase .step.on {
-  border-left-color: var(--amber);
+  border-left-color: var(--gold);
 }
 
 .haul .showcase .step h3 {
@@ -550,9 +573,11 @@ body:has(.haul) {
 
 /* the screen itself */
 .haul .screen {
-  background: var(--asphalt-2);
-  border-top: 3px solid var(--amber);
-  padding: 0;
+  background: var(--lift);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--gold);
+  border-radius: var(--r);
+  overflow: hidden;
 }
 
 .haul .screen .chrome {
@@ -564,7 +589,7 @@ body:has(.haul) {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dim-2);
-  border-bottom: 1px solid var(--asphalt-3);
+  border-bottom: 1px solid var(--line);
 }
 
 .haul .screen .row {
@@ -573,7 +598,7 @@ body:has(.haul) {
   gap: 18px;
   padding: 16px 20px 16px 17px;
   border-left: 3px solid transparent;
-  border-bottom: 1px solid var(--asphalt-3);
+  border-bottom: 1px solid var(--line);
 }
 
 .haul .screen .row:last-child {
@@ -581,7 +606,7 @@ body:has(.haul) {
 }
 
 .haul .screen .row.a {
-  border-left-color: var(--amber);
+  border-left-color: var(--gold);
 }
 
 .haul .screen .row.g {
@@ -626,12 +651,12 @@ body:has(.haul) {
   background: var(--asphalt-3);
   color: var(--dim);
   white-space: nowrap;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  border-radius: var(--r);
 }
 
 .haul .screen .row.a .go {
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--gold);
+  color: var(--gold-ink);
 }
 
 /* ---------- what it replaces ---------- */
@@ -640,8 +665,10 @@ body:has(.haul) {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   margin-top: 54px;
-  gap: 2px;
-  background: var(--asphalt-3);
+  gap: 1px;
+  background: var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
 }
 
 .haul .swap > div {
@@ -734,7 +761,7 @@ body:has(.haul) {
   grid-template-columns: 1fr 1.3fr;
   gap: 48px;
   padding: 28px 0;
-  border-bottom: 1px solid var(--asphalt-3);
+  border-bottom: 1px solid var(--line);
   align-items: baseline;
 }
 
@@ -773,7 +800,7 @@ body:has(.haul) {
 }
 
 .haul .foot {
-  border-top: 2px solid var(--asphalt-3);
+  border-top: 1px solid var(--line);
   padding-block: 34px 56px;
   display: flex;
   justify-content: space-between;
@@ -835,6 +862,14 @@ body:has(.haul) {
 }
 
 @media (max-width: 920px) {
+  .haul .lanemap .names text {
+    font-size: 30px;
+  }
+
+  .haul .lanemap .pins circle {
+    r: 8;
+  }
+
   .haul .wrap,
   .haul .nav {
     padding-inline: 22px;
@@ -905,8 +940,7 @@ body:has(.haul) {
   padding: 30px 32px 34px;
   position: relative;
   font-family: var(--mono);
-  /* The corner is turned down, the way a page that has been handled is. */
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), calc(100% - 26px) 100%, 0 100%);
+  border-radius: var(--r);
 }
 
 .haul .sheet::after {
@@ -977,10 +1011,10 @@ body:has(.haul) {
 
 /* What the reader lifted. The number ties the line to its answer. */
 .haul .sheet dd.lift {
-  background: rgb(228 112 30 / 20%);
+  background: rgb(242 165 28 / 22%);
   box-shadow:
-    -7px 0 0 rgb(228 112 30 / 20%),
-    7px 0 0 rgb(228 112 30 / 20%);
+    -7px 0 0 rgb(242 165 28 / 22%),
+    7px 0 0 rgb(242 165 28 / 22%);
 }
 
 .haul .sheet dd.lift i {
@@ -990,8 +1024,8 @@ body:has(.haul) {
   transform: translateY(-50%);
   width: 19px;
   height: 19px;
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--gold);
+  color: var(--gold-ink);
   font-size: 9px;
   font-weight: 600;
   font-style: normal;
@@ -1019,7 +1053,7 @@ body:has(.haul) {
 /* ---- what came off it ---- */
 
 .haul .got .tag {
-  color: var(--amber);
+  color: var(--gold);
   display: block;
   margin-bottom: 20px;
 }
@@ -1029,7 +1063,7 @@ body:has(.haul) {
   grid-template-columns: 22px 1fr;
   gap: 16px;
   padding: 15px 0;
-  border-bottom: 1px solid var(--asphalt-3);
+  border-bottom: 1px solid var(--line);
   align-items: baseline;
 }
 
@@ -1037,8 +1071,8 @@ body:has(.haul) {
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 600;
-  color: var(--amber-ink);
-  background: var(--amber);
+  color: var(--gold-ink);
+  background: var(--gold);
   width: 19px;
   height: 19px;
   display: grid;
@@ -1110,7 +1144,7 @@ body:has(.haul) {
   top: 14px;
   height: 2px;
   width: 62%;
-  background: var(--amber);
+  background: var(--gold);
 }
 
 .haul .leg {
@@ -1130,13 +1164,13 @@ body:has(.haul) {
 }
 
 .haul .leg.done .dot {
-  background: var(--amber);
-  border-color: var(--amber);
+  background: var(--gold);
+  border-color: var(--gold);
 }
 
 .haul .leg.now .dot {
   background: var(--asphalt);
-  border-color: var(--amber);
+  border-color: var(--gold);
 }
 
 .haul .leg .when {
@@ -1149,7 +1183,7 @@ body:has(.haul) {
 
 .haul .leg.done .when,
 .haul .leg.now .when {
-  color: var(--amber);
+  color: var(--gold);
 }
 
 .haul .leg .where {
@@ -1181,7 +1215,7 @@ body:has(.haul) {
 
 .haul .runfoot {
   margin-top: 46px;
-  border-top: 2px solid var(--asphalt-3);
+  border-top: 1px solid var(--line);
   padding-top: 22px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1208,7 +1242,7 @@ body:has(.haul) {
 }
 
 .haul .runfoot .v.act {
-  color: var(--amber);
+  color: var(--gold);
 }
 
 @media (max-width: 920px) {
@@ -1237,5 +1271,118 @@ body:has(.haul) {
   .haul .leg .dot {
     top: 2px;
     left: -7px;
+  }
+}
+
+/* ---- the lane map ---- */
+
+.haul .mapwrap {
+  margin-top: 46px;
+  position: relative;
+}
+
+.haul .lanemap {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.haul .lanemap .land path {
+  fill: var(--asphalt-3);
+  stroke: rgb(255 255 255 / 14%);
+  stroke-width: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+.haul .lanemap .lanes path {
+  fill: none;
+  stroke: var(--steel-2);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+}
+
+.haul .lanemap .lanes path.live {
+  stroke: var(--gold);
+  stroke-width: 2.6;
+  opacity: 1;
+}
+
+.haul .lanemap.drawn .lanes path {
+  transition: stroke-dashoffset 1500ms cubic-bezier(0.3, 0.6, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 180ms);
+  stroke-dashoffset: 0;
+}
+
+.haul .lanemap .pins circle {
+  fill: var(--cream);
+  opacity: 0;
+}
+
+.haul .lanemap.drawn .pins circle {
+  opacity: 1;
+  transition: opacity 500ms ease 900ms;
+}
+
+.haul .lanemap .names text {
+  font-family: var(--mono);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  fill: var(--dim);
+  opacity: 0;
+}
+
+.haul .lanemap.drawn .names text {
+  opacity: 1;
+  transition: opacity 600ms ease 1100ms;
+}
+
+.haul .maplegend {
+  display: flex;
+  gap: 34px;
+  flex-wrap: wrap;
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.haul .maplegend div {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim-2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.haul .maplegend i {
+  width: 22px;
+  height: 2px;
+  background: var(--steel-2);
+}
+
+.haul .maplegend .on i {
+  background: var(--gold);
+  height: 3px;
+}
+
+.haul .maplegend .on {
+  color: var(--gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .haul .lanemap .lanes path {
+    stroke-dashoffset: 0;
+  }
+
+  .haul .lanemap .pins circle,
+  .haul .lanemap .names text {
+    opacity: 1;
   }
 }

@@ -53,6 +53,7 @@ export const saveLoad = action(
     totalMiles: miles,
     emptyMiles: miles,
     notes: optionalText(2_000),
+    fromDocumentId: z.uuid().optional(),
   }),
   DISPATCH,
   async (ctx, input) => {
@@ -63,6 +64,7 @@ export const saveLoad = action(
       totalMiles: input.totalMiles,
       emptyMiles: input.emptyMiles,
       notes: input.notes,
+      fromDocumentId: input.fromDocumentId,
     });
 
     revalidatePath('/loads');

@@ -122,7 +122,26 @@ export default async function NewLoadPage({
 
       <Panel label="Load">
         <PanelHeader title="Details" />
-        <LoadForm customers={forForm} />
+        {/* Keyed, so the reading arriving actually reaches the fields.
+            This screen polls while the document is being read, which means
+            the form mounts first with nothing in it — and useState takes its
+            initial value once, at mount. Without the key the prefill lands
+            on a component that has already decided its fields are empty, and
+            nothing visible happens. */}
+        <LoadForm
+          key={view?.refused == null ? 'blank' : `read:${view.documentId}`}
+          customers={forForm}
+          prefill={
+            view?.refused == null
+              ? undefined
+              : {
+                  customerId: view.matchedCustomerId,
+                  brokerRef: view.refused.brokerRef,
+                  totalMiles: view.refused.totalMiles,
+                }
+          }
+          fromDocumentId={view?.documentId}
+        />
       </Panel>
     </>
   );

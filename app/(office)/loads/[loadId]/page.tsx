@@ -26,6 +26,8 @@ import { LoadHeader } from './load-header';
 import { Charges } from './charges';
 import { CheckCalls, type CheckCallView } from './check-calls';
 import { Stops, type StopView } from './stops';
+import { refusedReadingFor } from '@/server/services/rate-con';
+import { WhatItRead } from '../new/what-it-read';
 
 export const metadata = { title: 'Load' };
 
@@ -85,6 +87,17 @@ export default async function LoadPage({
   if (detail === null) notFound();
 
   const { load, stops, charges } = detail;
+
+  /*
+   * A reading that was refused, while the stops it named are still missing.
+   *
+   * Somebody here is adding seven docks by hand, off a document a model
+   * already read correctly. Showing it beside the empty panel is the whole
+   * difference between retyping and copying. It goes away as soon as the
+   * stops exist, because then it is clutter over work already done.
+   */
+  const reading = stops.length === 0 ? await refusedReadingFor(ctx, loadId) : null;
+
   const [history, facilities, calls, company] = await Promise.all([
     timeline(ctx, loadId),
     listFacilities(ctx),
@@ -225,6 +238,8 @@ export default async function LoadPage({
                 canEdit={canEdit}
               />
             </Panel>
+
+            {reading === null ? null : <WhatItRead reading={reading} />}
 
             <Panel label="Money">
               <PanelHeader title="Money" />

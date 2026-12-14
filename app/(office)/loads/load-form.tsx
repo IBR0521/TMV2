@@ -28,6 +28,7 @@ export function LoadForm({
   customers,
   prefill,
   fromDocumentId,
+  inPlace,
 }: {
   load?: LoadDraft;
   customers: { id: string; name: string }[];
@@ -40,6 +41,14 @@ export function LoadForm({
   prefill?: Partial<Omit<LoadDraft, 'id'>>;
   /** That document, so the file ends up on the load as the screen promises. */
   fromDocumentId?: string;
+  /**
+   * The form is a panel on the load's own page rather than a screen of its
+   * own. Two things change: Save stops being the primary button, because the
+   * screen's primary is the next thing that happens to the load (KIT.md — one
+   * per screen), and Cancel puts the fields back instead of linking to the
+   * page everybody is already standing on.
+   */
+  inPlace?: boolean;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -59,6 +68,20 @@ export function LoadForm({
 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+
+  function putItBack() {
+    setCustomerId(start?.customerId ?? '');
+    setBrokerRef(start?.brokerRef ?? '');
+    setTotalMiles(
+      start?.totalMiles === null || start?.totalMiles === undefined ? '' : String(start.totalMiles),
+    );
+    setEmptyMiles(
+      start?.emptyMiles === null || start?.emptyMiles === undefined ? '' : String(start.emptyMiles),
+    );
+    setNotes(start?.notes ?? '');
+    setError(null);
+    setFieldErrors({});
+  }
 
   function save() {
     setError(null);
@@ -154,8 +177,18 @@ export function LoadForm({
       </FormGrid>
 
       <FormActions>
-        <Button href={load === undefined ? '/loads' : `/loads/${load.id}`}>Cancel</Button>
-        <Button variant="primary" disabled={pending || !ready} onClick={save}>
+        {inPlace ? (
+          <Button disabled={pending} onClick={putItBack}>
+            Cancel
+          </Button>
+        ) : (
+          <Button href={load === undefined ? '/loads' : `/loads/${load.id}`}>Cancel</Button>
+        )}
+        <Button
+          variant={inPlace ? undefined : 'primary'}
+          disabled={pending || !ready}
+          onClick={save}
+        >
           {pending ? 'Saving' : load === undefined ? 'Create load' : 'Save'}
         </Button>
       </FormActions>

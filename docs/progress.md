@@ -2352,3 +2352,44 @@ it before anyone could read it. The page shows the result instead.
 Covered by `tests/rls/use-the-reading.test.ts` — everything lands; a broken
 piece does not; a typed figure is never overwritten — and the refused-reading
 e2e now asserts the split on a real document.
+
+### 14 December 2026 — the public site, rebuilt from the market
+
+The owner asked for the site to be built from how real TMS sites are built,
+not from taste. Four were opened in a browser and measured from the live page:
+Truckbase, Alvys, Rose Rocket and Motive. The findings and the rules that came
+out of them are in `design/SITE.md`. In short: every one of them shows its own
+product as the main picture, on a light page with one or two dark bands, with
+one grotesque typeface, one accent colour and square-ish buttons, in the same
+order — product, proof, problem, how it works, everything else, price,
+questions, close.
+
+**What was wrong with the version before.** Below the hero the home page was
+blank: every block waited for a scroll script to reveal it, and the script
+never fired. It also leaned on effects (grain, chamfered buttons, a ticker,
+a drawn map) instead of the product.
+
+**What it is now.** `src/ui/site` rewritten. The pictures are the app's own
+approved screens (Today, Dispatch, Load, Driver) rendered live in a browser or
+phone frame (`frames.tsx`) and scaled to fit, so the site changes when the app
+does. The settlement picture is assembled from kit parts. The rate con is drawn
+in HTML, because there is no app screen of a PDF. The accent is the app's own
+blue. No scroll animation; content is always visible. Prices are still computed
+from `src/domain/pricing`. Pricing, terms and privacy restyled; their text is
+unchanged.
+
+**Set aside, not lost.** The previous session left uncommitted changes that
+recoloured the whole product, office app included, to amber and brown with new
+fonts. That was outside the site, against rule 7 and would have broken the
+visual baselines, so it is in `git stash` as "previous session: app-wide amber
+re-theme + site tweaks (set aside 14 Dec)".
+
+Checks: typecheck, lint, UI guard, 696 unit, public-site e2e (3) and visual (4,
+baselines untouched) pass. RLS and the full e2e suite were not run; nothing
+outside the public site changed.
+
+Next / open:
+- `src/ui/site/LaneMap.tsx`, `usa.ts` and `scripts/mkmap.py` are no longer used
+  by the site; delete them if the owner agrees.
+- No customer quotes or logos yet. When a real carrier agrees to be quoted,
+  the page has room for it after the proof strip.

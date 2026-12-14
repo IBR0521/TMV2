@@ -1,0 +1,123 @@
+/* The contact sheet. Deliberately plain — it must not read as a fourth direction. */
+
+.dx {
+  --ink: #e9e9ea;
+  --ink-2: #9d9da1;
+  --ink-3: #6e6e73;
+  --bg: #0c0c0d;
+  --rule: #242426;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans, "Geist"), system-ui, sans-serif;
+  min-height: 100vh;
+  padding: 56px 40px 80px;
+}
+
+.dx header {
+  max-width: 62ch;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.dx h1 {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+
+.dx header p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 14px 0 0;
+}
+
+.dx .grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-top: 0;
+}
+
+.dx .w {
+  background: var(--bg);
+  padding: 26px 24px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dx .w h2 {
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 500;
+  margin: 0;
+}
+
+.dx .line {
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 12px 0 0;
+}
+
+.dx .body {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  margin: 14px 0 0;
+}
+
+.dx dl {
+  margin: 20px 0 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.dx dt {
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-size: 10px;
+  margin-top: 12px;
+}
+
+.dx dd {
+  margin: 4px 0 0;
+  color: var(--ink-2);
+}
+
+.dx .doors {
+  margin-top: auto;
+  padding-top: 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dx .doors a,
+.dx .doors a:visited {
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 7px;
+}
+
+.dx footer {
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+.dx footer a {
+  color: var(--ink-2);
+}
+
+body:has(.dx) {
+  background: #0c0c0d;
+}

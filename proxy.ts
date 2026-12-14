@@ -73,5 +73,14 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|icon.svg|manifest.webmanifest|favicon.ico).*)'],
+  /*
+   * Not /pricing, /privacy or /terms: they need no session and keep nobody
+   * out, and running this first sent every visit to the server in Sydney
+   * instead of serving them ready-made from the nearest edge. The home page
+   * stays covered: it sends a signed-in visitor straight to the app, and
+   * needs a fresh session to know.
+   */
+  matcher: [
+    '/((?!_next/static|_next/image|icon.svg|manifest.webmanifest|favicon.ico|pricing|privacy|terms).*)',
+  ],
 };

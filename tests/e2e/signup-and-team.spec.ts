@@ -46,9 +46,14 @@ test('an owner signs up, invites a dispatcher, and the dispatcher sees five sect
   await expect(dispatcherMenu).toContainText('Dispatch');
   await expect(dispatcherMenu).not.toContainText('Billing');
 
-  // A hidden section is not reachable by typing its URL either.
-  const hidden = await dispatcherPage.goto('/billing');
-  expect(hidden?.status()).toBe(404);
+  // A hidden section is not reachable by typing its URL either. It shows
+  // "not found", never "not allowed", which would say it exists. The status
+  // code is 200, not 404: the office's loading screen means the page starts
+  // streaming before the section check runs, and Next then marks it noindex
+  // instead. What matters is that nothing of Billing is sent.
+  await dispatcherPage.goto('/billing');
+  await expect(dispatcherPage.getByText('This page could not be found.')).toBeVisible();
+  await expect(dispatcherPage.getByRole('region', { name: 'Invoices' })).toHaveCount(0);
 
   await ownerContext.close();
   await dispatcherContext.close();

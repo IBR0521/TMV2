@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { Breadcrumb, Button, EmptyState, Notice, PageHeader, Panel, PanelHeader } from '@/ui';
+import { Breadcrumb, Button, EmptyState, Notice, PageHeader, Panel, PanelHeader, TextLink } from '@/ui';
 import { requireRole } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listCustomers } from '@/server/services/customers';
@@ -37,8 +37,21 @@ export default async function NewLoadPage({
 
   const crumbs = [{ label: 'Loads', href: '/loads' }, { label: 'New load' }];
 
+  /*
+   * Nobody is reading it. A document still waiting to be picked up after
+   * 45 seconds means the reader (the worker) is not running; one being read
+   * for over three minutes means it is stuck. Either way the screen used to
+   * say "Reading it now" for ever. Now it says what is wrong and offers the
+   * form, and Check again looks once more without throwing away anything
+   * typed into the form below by refreshing on its own.
+   */
+  const stalled =
+    view !== null &&
+    ((view.status === 'uploaded' && view.waitingSeconds > 45) ||
+      (view.status === 'extracting' && view.waitingSeconds > 180));
+
   // Still being read. The poll refreshes this page when the worker is done.
-  if (view !== null && (view.status === 'uploaded' || view.status === 'extracting')) {
+  if (view !== null && !stalled && (view.status === 'uploaded' || view.status === 'extracting')) {
     return (
       <>
         <Breadcrumb items={crumbs} />
@@ -101,7 +114,15 @@ export default async function NewLoadPage({
         subtitle="Stops and charges are added on the load itself, once it exists."
       />
 
-      {view === null ? null : (
+      {view === null ? null : stalled ? (
+        <Notice tone="warning" label="Not read yet">
+          {view.status === 'uploaded'
+            ? 'Nothing has started reading this document: the reader is not running right now. '
+            : 'Reading this document is taking far longer than it should. '}
+          Type the load in below, or{' '}
+          <TextLink href={`/loads/new?document=${view.documentId}`}>check again</TextLink>.
+        </Notice>
+      ) : (
         <Notice tone="warning" label="Not read">
           {view.problem ?? 'Nothing could be read from that document.'}{' '}
           {view.refused === null

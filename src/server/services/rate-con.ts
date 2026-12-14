@@ -120,6 +120,12 @@ export type DraftView = {
   standIn: boolean;
   /** Set once the load has been made, so the screen can point at it. */
   loadId: string | null;
+  /**
+   * How long it has sat in its current status, in seconds. A document still
+   * "uploaded" a minute on means nothing is reading documents at all; the
+   * screen says so instead of waiting for ever.
+   */
+  waitingSeconds: number;
   customers: { id: string; name: string }[];
   facilities: { id: string; name: string }[];
   matchedCustomerId: string | null;
@@ -139,7 +145,7 @@ function draftIn(extracted: unknown): RateConDraft | null {
 export async function getRateCon(ctx: Ctx, documentId: string): Promise<DraftView | null> {
   const { data: document, error } = await ctx.db
     .from('documents')
-    .select('id, kind, extraction_status, extracted, extraction_error, extracted_by, load_id')
+    .select('id, kind, extraction_status, extracted, extraction_error, extracted_by, load_id, updated_at')
     .eq('company_id', ctx.companyId)
     .eq('id', documentId)
     .maybeSingle();
@@ -185,6 +191,7 @@ export async function getRateCon(ctx: Ctx, documentId: string): Promise<DraftVie
     refused,
     standIn: document.extracted_by === 'stand-in',
     loadId: document.load_id,
+    waitingSeconds: Math.max(0, Math.round((Date.now() - Date.parse(document.updated_at)) / 1000)),
     customers: [],
     facilities: [],
     matchedCustomerId: null,

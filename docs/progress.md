@@ -2550,3 +2550,49 @@ Next / open:
   the stage in words, so nothing is hidden only in the part off screen.
 - Other lists (Billing, Driver pay, Fleet) still go straight to their
   pages; the same panel can open there when the owner wants it.
+
+### 15 December 2026 — a reading that never came, and clicks that looked frozen
+
+Steve uploaded a BOL for a multi-stop load on the live site; the screen said
+"Reading it now" and never changed. He also called the platform very slow.
+
+Found:
+- **Nothing was reading documents.** The worker runs only when started on
+  the owner's Mac (`pnpm worker:live`), and it was not running. The upload
+  sits in the queue, unread, until a worker starts. The screen's poll gave
+  up after two minutes without a word, so it looked frozen for good.
+- **No office page had a loading screen.** A click left the old page on
+  screen, unchanged, until the new one arrived: about a second warm, and
+  4 to 6 seconds on a cold start (measured 14 December). That reads as frozen.
+- From this Mac the site is reached through Hong Kong to Sydney: 0.16s to
+  connect, 0.5 to 0.8s per page before signing in. The proxy ran on every
+  public page, so none of them could be served from the edge.
+
+Done:
+- The new-load screen says so when nothing is reading the document
+  (still "uploaded" after 45 seconds) or reading is stuck (over three
+  minutes), offers the form to type the load in, and has "check again".
+  It refreshes into that on its own; it does not refresh again afterwards,
+  so it never throws away what is being typed.
+- `app/(office)/loading.tsx`: a loading panel the moment a link is
+  clicked. Next prefetches it for every link on screen.
+- The proxy skips /pricing, /privacy and /terms, which now build as static
+  pages. The home page keeps it: it sends a signed-in visitor to the app.
+- A hidden section typed into the address still shows "not found" and
+  nothing of the section, but now with status 200 rather than 404: the
+  loading screen starts the response before the section check. The e2e
+  test checks what is shown instead of the code.
+
+Checks: typecheck, lint, UI guard (297 files), 1324 unit/action/RLS,
+e2e and visual 36/36. Tested on the local copy with no worker running: the
+screen turned to "Not read yet" by itself after about 50 seconds.
+
+Next / open:
+- **The worker needs a server.** `scripts/worker-server.sh` sets one up on
+  a fresh Ubuntu box (Hetzner is on the allowed list). Until then every
+  automatic step on the live site, document reading included, happens only
+  while `pnpm worker:live` runs on the owner's Mac.
+- Cold starts are Vercel provisioning a container and are not reachable
+  from this repository. Real use keeps instances warm.
+- A BOL is not a rate con: it has no rate, so its reading will be refused
+  for booking, but the stops can still be made from it in one click.

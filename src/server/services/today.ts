@@ -40,7 +40,7 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
 
   const week = weekContaining(today, company.week_ends_on);
 
-  const [moving, delivered, drafts, invoices, owed] = await Promise.all([
+  const [moving, delivered, drafts, invoices, owed, everDelivered] = await Promise.all([
     ctx.db
       .from('loads')
       .select('id')
@@ -59,7 +59,10 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
       .eq('status', 'draft'),
     listInvoices(ctx, today),
     aging(ctx, today),
+    ctx.db.from('loads').select('id').eq('company_id', ctx.companyId).eq('status', 'delivered'),
   ]);
+
+  if (everDelivered.error) fail(everDelivered.error, 'The loads could not be read.');
 
   if (moving.error) fail(moving.error, 'The loads could not be read.');
   if (delivered.error) fail(delivered.error, 'The loads could not be read.');
@@ -69,7 +72,9 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
   const deliveredIds = delivered.data.map((row) => row.id);
   const draftIds = drafts.data.map((row) => row.id);
 
-  const [lateStops, revenue, draftLines] = await Promise.all([
+  const everDeliveredIds = everDelivered.data.map((row) => row.id);
+
+  const [lateStops, revenue, draftLines, invoicedLines] = await Promise.all([
     movingIds.length === 0
       ? Promise.resolve({ data: [], error: null })
       : ctx.db
@@ -94,7 +99,37 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
           .select('load_id')
           .eq('company_id', ctx.companyId)
           .in('invoice_id', draftIds),
+    // Which delivered loads are on a live invoice at all. The rest were
+    // delivered and nobody billed them: ready to bill too, and the ones most
+    // likely to be forgotten.
+    everDeliveredIds.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : ctx.db
+          .from('invoice_lines')
+          .select('load_id, invoices(status)')
+          .eq('company_id', ctx.companyId)
+          .in('load_id', everDeliveredIds),
   ]);
+
+  if (invoicedLines.error) fail(invoicedLines.error, 'The invoices could not be read.');
+
+  const onAnInvoice = new Set(
+    invoicedLines.data
+      .filter((line) => line.invoices !== null && line.invoices.status !== 'void')
+      .map((line) => line.load_id),
+  );
+  const unbilledIds = everDeliveredIds.filter((id) => !onAnInvoice.has(id));
+
+  const unbilled =
+    unbilledIds.length === 0
+      ? { data: [], error: null }
+      : await ctx.db
+          .from('load_charges')
+          .select('amount_cents')
+          .eq('company_id', ctx.companyId)
+          .in('load_id', unbilledIds)
+          .eq('bill_customer', true);
+  if (unbilled.error) fail(unbilled.error, 'The charges could not be read.');
 
   if (lateStops.error) fail(lateStops.error, 'The stops could not be read.');
   if (revenue.error) fail(revenue.error, 'The charges could not be read.');
@@ -110,12 +145,15 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
       (total, charge) => total + charge.amount_cents,
       0,
     ),
-    readyToBillCents: drafts.data.reduce((total, invoice) => total + invoice.total_cents, 0),
-    readyToBillLoads: new Set(
-      (draftLines.data ?? [])
-        .map((line) => line.load_id)
-        .filter((id): id is string => id !== null),
-    ).size,
+    readyToBillCents:
+      drafts.data.reduce((total, invoice) => total + invoice.total_cents, 0)
+      + unbilled.data.reduce((total, charge) => total + charge.amount_cents, 0),
+    readyToBillLoads:
+      new Set(
+        (draftLines.data ?? [])
+          .map((line) => line.load_id)
+          .filter((id): id is string => id !== null),
+      ).size + unbilledIds.length,
     overdueCents: owed['1-30'] + owed['31-60'] + owed['61-90'] + owed['90+'],
     overdueInvoices: overdue.length,
   };

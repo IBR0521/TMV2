@@ -14,13 +14,16 @@ import {
   SideColumn,
   SplitRow,
   SummaryStrip,
+  MENU_BY_ROLE,
 } from '@/ui';
 import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
 import { getCompany } from '@/server/services/companies';
 import { remainingSetup } from '@/server/services/setup';
+import { gaps } from '@/server/services/gaps';
 import { listOpen } from '@/server/services/suggestions';
 import { todaySummary, trucksNow } from '@/server/services/today';
+import { GapList } from './gap-list';
 import { SuggestionList } from './suggestion-list';
 import { SuggestionsLive } from './suggestions-live';
 import { TestEventButton } from './test-event-button';
@@ -62,6 +65,20 @@ export default async function TodayPage() {
     todaySummary(ctx, today),
     trucksNow(ctx),
   ]);
+
+  /*
+   * The gaps: work nobody did, worked out from the records (part 2 of the
+   * platform plan). Each role sees the ones it can close: invoices for whoever
+   * has Billing, pay for whoever has Driver pay, PODs for everyone.
+   */
+  // A driver never reaches Today (the guard sends them to /d), so no menu.
+  const menu: readonly string[] = ctx.role === 'driver' ? [] : MENU_BY_ROLE[ctx.role];
+  const missing = (await gaps(ctx, suggestions)).filter((gap) =>
+    gap.key.startsWith('invoice:') ? menu.includes('billing')
+    : gap.key.startsWith('settlement:') ? menu.includes('pay')
+    : true,
+  );
+  const needsYou = suggestions.length + missing.length;
 
   return (
     <>
@@ -133,18 +150,17 @@ export default async function TodayPage() {
       <Columns>
         <MainColumn>
           <Panel label="Needs you">
-            <PanelHeader
-              title="Needs you"
-              count={suggestions.length}
-              action={{ label: 'Loads', href: '/loads' }}
-            />
-            {suggestions.length === 0 ? (
+            <PanelHeader title="Needs you" count={needsYou} action={{ label: 'Loads', href: '/loads' }} />
+            {needsYou === 0 ? (
               <EmptyState
                 title="Nothing needs you"
                 hint="New loads, invoices to send and problems to fix show up here as they happen."
               />
             ) : (
-              <SuggestionList rows={suggestions} />
+              <>
+                <SuggestionList rows={suggestions} />
+                <GapList rows={missing} firstIsPrimary={suggestions.length === 0} />
+              </>
             )}
           </Panel>
         </MainColumn>

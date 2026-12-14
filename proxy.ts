@@ -34,9 +34,24 @@ export default async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  /*
+   * getClaims, not getUser.
+   *
+   * getUser asks the Auth server whether the token is good, over the network,
+   * on every single request this matcher covers — which is nearly all of them.
+   * The project signs its tokens with ES256, so the signature can be checked
+   * here with WebCrypto instead, against a public key fetched once per instance
+   * and cached. A warm instance makes no network call at all.
+   *
+   * What this gives up: a token stays valid until it expires, so revoking at
+   * the Auth server (an admin sign-out, a password reset) is not felt until
+   * then. Removing somebody from the company still bites immediately, because
+   * getSession in src/server/context.ts still reads their users row. And this
+   * is a routing gate, not an authorisation decision: RLS and the action
+   * wrapper's role check are what actually guard the data.
+   */
+  const { data: verified } = await supabase.auth.getClaims();
+  const user = verified?.claims ?? null;
 
   const { pathname } = request.nextUrl;
 

@@ -114,3 +114,19 @@ export function zoneForState(state: string | null, fallback: string): string {
   if (state === null) return fallback;
   return ZONE_BY_STATE[state.trim().toUpperCase()] ?? fallback;
 }
+
+/**
+ * "Atlanta, GA" out of "4180 Fulton Industrial Blvd, Atlanta, GA 30336": the
+ * way a lane is written on a load board. Null when the address does not end
+ * in a city and a two-letter state, so the caller can fall back to the name.
+ */
+export function cityOf(address: string | null): string | null {
+  if (address === null) return null;
+  const match = /(?:^|,)\s*([^,]+?),\s*([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?)?\s*(?:,\s*(?:USA?|United States))?\s*$/.exec(
+    address.trim(),
+  );
+  if (match === null) return null;
+  const city = match[1]!.trim();
+  if (/^\d/.test(city)) return null;
+  return `${city}, ${match[2]!.toUpperCase()}`;
+}

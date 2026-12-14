@@ -146,6 +146,13 @@ export type Column<Row> = {
   render: (row: Row) => ReactNode;
   /** When true and onSort is given, the header becomes a sort control. */
   sortable?: boolean;
+  /** Keep the cell on one line (names, lanes, dates), so a row stays one row. */
+  nowrap?: boolean;
+  /**
+   * One line with a width cap, cut with "…" (the full text on hover). For a
+   * column whose text can run long, so it cannot push the rest off screen.
+   */
+  truncate?: boolean;
 };
 
 export type Sort = { key: string; direction: "asc" | "desc" };
@@ -192,7 +199,7 @@ export function DataTable<Row>({
               <th
                 key={c.key}
                 aria-sort={sort?.key === c.key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined}
-                className={cn("px-5 py-3 text-12 font-normal text-text-muted border-b border-border", c.align === "right" ? "text-right" : "text-left")}
+                className={cn("px-5 py-3 text-12 font-normal text-text-muted border-b border-border", c.align === "right" ? "text-right" : "text-left", c.nowrap && "whitespace-nowrap")}
               >
                 {c.sortable && onSort ? (
                   <button
@@ -224,8 +231,8 @@ export function DataTable<Row>({
                   </td>
                 ) : null}
                 {columns.map((c) => (
-                  <td key={c.key} className={cn("px-5 py-3.5 border-b border-border", c.align === "right" && "text-right")}>
-                    {c.render(r)}
+                  <td key={c.key} className={cn("px-5 py-3.5 border-b border-border", c.align === "right" && "text-right", (c.nowrap || c.truncate) && "whitespace-nowrap")}>
+                    {c.truncate ? <Truncated>{c.render(r)}</Truncated> : c.render(r)}
                   </td>
                 ))}
               </tr>
@@ -234,6 +241,15 @@ export function DataTable<Row>({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** A capped, one-line cell; plain text gets its full value as a tooltip. */
+function Truncated({ children }: { children: ReactNode }) {
+  return (
+    <span className="block max-w-52 truncate" title={typeof children === "string" ? children : undefined}>
+      {children}
+    </span>
   );
 }
 

@@ -9,6 +9,7 @@ import {
   type ProfitEstimate,
 } from '@/domain/load';
 import { instantFromWallClock } from '@/domain/time';
+import { cityOf } from '@/domain/facilities';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
@@ -40,6 +41,9 @@ export type LoadRow = {
   notes: string | null;
   from: string | null;
   to: string | null;
+  /** "Atlanta, GA", read from the facility's address, for lanes in lists. */
+  fromCity: string | null;
+  toCity: string | null;
   firstPickupAt: string | null;
   /**
    * The facility's own zone for that first appointment. An appointment time
@@ -51,6 +55,12 @@ export type LoadRow = {
   rateCents: number;
   estimate: ProfitEstimate;
   createdAt: string;
+  /**
+   * The first stop nobody has left yet: where the truck is heading. Late
+   * means its appointment has passed with nobody saying they arrived, which
+   * is all the office can know; it does not mean the truck is not moving.
+   */
+  nextStop: { name: string | null; apptStart: string | null; zone: string; late: boolean } | null;
 };
 
 export type StopRow = {
@@ -221,7 +231,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
     .from('load_stops')
-    .select('load_id, seq, type, appt_start, facility_id, timezone')
+    .select('load_id, seq, type, appt_start, facility_id, timezone, arrived_at, departed_at')
     .eq('company_id', ctx.companyId);
   const chargeQuery = ctx.db
     .from('load_charges')
@@ -250,7 +260,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
 
   const facilities = await ctx.db
     .from('facilities')
-    .select('id, name')
+    .select('id, name, address')
     .eq('company_id', ctx.companyId);
   if (facilities.error) fail(facilities.error, 'The facilities could not be read.');
 
@@ -258,6 +268,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
   const driverName = new Map(drivers.data.map((row) => [row.id, row.name] as const));
   const truckUnit = new Map(trucks.data.map((row) => [row.id, row.unit_number] as const));
   const facilityName = new Map(facilities.data.map((row) => [row.id, row.name] as const));
+  const facilityCity = new Map(facilities.data.map((row) => [row.id, cityOf(row.address)] as const));
 
   const stopsByLoad = new Map<string, typeof stops.data>();
   for (const stop of stops.data) {
@@ -281,6 +292,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
 
     const firstPickup = pickups[0];
     const lastDelivery = deliveries[deliveries.length - 1];
+    const heading = ownStops.find((stop) => stop.departed_at === null);
 
     return {
       id: row.id,
@@ -303,11 +315,25 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
         lastDelivery?.facility_id == null
           ? null
           : facilityName.get(lastDelivery.facility_id) ?? null,
+      fromCity: firstPickup?.facility_id == null ? null : facilityCity.get(firstPickup.facility_id) ?? null,
+      toCity: lastDelivery?.facility_id == null ? null : facilityCity.get(lastDelivery.facility_id) ?? null,
       firstPickupAt: firstPickup?.appt_start ?? null,
       firstPickupZone: firstPickup?.timezone ?? null,
       lastDeliveryAt: lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
       createdAt: row.created_at,
+      nextStop:
+        heading === undefined
+          ? null
+          : {
+              name: heading.facility_id === null ? null : facilityName.get(heading.facility_id) ?? null,
+              apptStart: heading.appt_start,
+              zone: heading.timezone,
+              late:
+                heading.arrived_at === null
+                && heading.appt_start !== null
+                && new Date(heading.appt_start).getTime() < Date.now(),
+            },
       estimate: estimateProfit({
         charges: ownCharges,
         miles: row.total_miles,

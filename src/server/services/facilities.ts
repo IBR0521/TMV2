@@ -83,6 +83,13 @@ export type FacilityInput = {
   timezone: string;
   detentionFreeMinutes: number;
   notes: string | null;
+  /**
+   * Where it is, when the person picked the place from the address
+   * suggestions. Saved as placed by hand: the search found the building
+   * itself, which is better than anything the Census would say about the
+   * street, so no job may overwrite it.
+   */
+  place?: { lat: number; lng: number } | null;
 };
 
 export async function saveFacility(ctx: Ctx, input: FacilityInput): Promise<string> {
@@ -95,10 +102,20 @@ export async function saveFacility(ctx: Ctx, input: FacilityInput): Promise<stri
     notes: input.notes,
   };
 
+  const placed =
+    input.place === undefined || input.place === null
+      ? null
+      : {
+          lat: input.place.lat,
+          lng: input.place.lng,
+          geocode_status: 'manual' as const,
+          geocoded_at: new Date().toISOString(),
+        };
+
   if (input.id === undefined) {
     const { data, error } = await ctx.db
       .from('facilities')
-      .insert({ ...base, geocode_status: 'pending' })
+      .insert({ ...base, ...(placed ?? { geocode_status: 'pending' as const }) })
       .select('id')
       .single();
 
@@ -118,9 +135,12 @@ export async function saveFacility(ctx: Ctx, input: FacilityInput): Promise<stri
   // Only a changed address needs geocoding again. Editing the free time or the
   // notes must not throw away a pin someone placed by hand.
   const addressChanged = existing.address.trim() !== input.address.trim();
-  const row = addressChanged
-    ? { ...base, geocode_status: 'pending' as const, lat: null, lng: null, geocoded_at: null }
-    : base;
+  const row =
+    placed !== null
+      ? { ...base, ...placed }
+      : addressChanged
+        ? { ...base, geocode_status: 'pending' as const, lat: null, lng: null, geocoded_at: null }
+        : base;
 
   const { data, error } = await ctx.db
     .from('facilities')

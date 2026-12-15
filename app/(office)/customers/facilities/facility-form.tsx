@@ -2,8 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, FormActions, FormGrid, Input, Select, Textarea } from '@/ui';
-import { US_TIMEZONES } from '@/domain/facilities';
+import { AddressInput, Button, Field, FormActions, FormGrid, Input, Select, Textarea } from '@/ui';
+import type { AddressChoice } from '@/domain/address';
+import { US_TIMEZONES, zoneForState } from '@/domain/facilities';
+import { suggestAddresses } from '@/client/address-search';
 import { useHydrated } from '@/client/use-hydrated';
 import { saveFacility } from '@/server/actions/facilities';
 
@@ -13,6 +15,11 @@ import { saveFacility } from '@/server/actions/facilities';
  * The time zone is chosen, not guessed: an appointment window is stored
  * against the facility's own zone from phase 3, so 08:00 means 08:00 at that
  * dock. The geocoder returns coordinates and no zone.
+ *
+ * The address suggests places as it is typed (src/client/address-search.ts).
+ * Picking one carries its coordinates into the save, so a warehouse the
+ * Census geocoder cannot find is on the map the moment it is added; typing
+ * the address and ignoring the list works as it always did.
  */
 export type FacilityDraft = {
   id: string;
@@ -36,6 +43,8 @@ export function FacilityForm({
 
   const [name, setName] = useState(facility?.name ?? '');
   const [address, setAddress] = useState(facility?.address ?? '');
+  /** Where the picked suggestion is. Typing over it forgets it. */
+  const [place, setPlace] = useState<{ lat: number; lng: number } | null>(null);
   const [timezone, setTimezone] = useState(facility?.timezone ?? companyTimezone);
   const [detentionFreeMinutes, setDetentionFreeMinutes] = useState(
     String(facility?.detentionFreeMinutes ?? 120),
@@ -56,6 +65,7 @@ export function FacilityForm({
         timezone,
         detentionFreeMinutes,
         notes,
+        place,
       });
 
       if (!result.ok) {
@@ -64,12 +74,24 @@ export function FacilityForm({
         return;
       }
 
+      setPlace(null);
       if (facility === undefined) {
         router.push(`/customers/facilities/${result.data.facilityId}`);
       } else {
         router.refresh();
       }
     });
+  }
+
+  /**
+   * A picked place fills what it knows. The name only if nobody has typed
+   * one, and the clock only for a new facility: an existing dock's zone was
+   * chosen by a person, and a search result should not quietly change it.
+   */
+  function choose(choice: AddressChoice) {
+    setPlace({ lat: choice.lat, lng: choice.lng });
+    if (name.trim() === '' && choice.label !== choice.address.split(',')[0]) setName(choice.label);
+    if (facility === undefined) setTimezone(zoneForState(choice.state, timezone));
   }
 
   const first = (key: string): string | undefined => fieldErrors[key]?.[0];
@@ -89,13 +111,22 @@ export function FacilityForm({
 
         <Field
           label="Address"
-          hint="Changing it sends the address to be looked up again."
+          hint={
+            place === null
+              ? 'Type a name or street and pick it from the list to put it on the map.'
+              : 'Picked from the list: it goes on the map where the list found it.'
+          }
           error={first('address')}
         >
-          <Input
+          <AddressInput<AddressChoice>
             value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            placeholder="4700 Sunbelt Drive, Dallas, TX 75236"
+            onChange={(text) => {
+              setAddress(text);
+              setPlace(null);
+            }}
+            onChoose={choose}
+            suggest={suggestAddresses}
+            placeholder="Costco Woodstock, or 4700 Sunbelt Drive, Dallas, TX"
             aria-label="Address"
           />
         </Field>

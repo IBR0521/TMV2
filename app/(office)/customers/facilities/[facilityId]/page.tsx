@@ -18,6 +18,7 @@ import { getCompany } from '@/server/services/companies';
 import { getFacility } from '@/server/services/facilities';
 import { FacilityForm } from '../facility-form';
 import { ArchiveFacility } from './archive';
+import { FacilityMap } from './facility-map';
 
 export const metadata = { title: 'Facility' };
 
@@ -25,10 +26,9 @@ export const metadata = { title: 'Facility' };
  * One facility: what it is called, where it is, how long a truck may sit
  * there for nothing, and what a driver needs to know at the gate.
  *
- * Where it sits on a map is shown as a chip and its coordinates, not a map.
- * The draggable pin is a later step of this phase and waits on the owner's
- * decision about the basemap; a map that cannot be corrected would be worse
- * than none.
+ * Where it sits is a map with a pin that can be dragged, so an address the
+ * geocoder missed or misplaced is fixed by moving the pin to the gate
+ * (basemap chosen by the owner on 15 December 2026: OpenFreeMap).
  */
 export default async function FacilityPage({
   params,
@@ -79,6 +79,14 @@ export default async function FacilityPage({
         <SideColumn>
           <Panel label="Where it is">
             <PanelHeader title="Where it is" />
+            <FacilityMap
+              facilityId={facility.id}
+              at={
+                facility.lat === null || facility.lng === null
+                  ? null
+                  : { lat: facility.lat, lng: facility.lng }
+              }
+            />
             <CellGroup>
               <Cell basis="sm">
                 <CellLabel>Coordinates</CellLabel>

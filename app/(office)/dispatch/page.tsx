@@ -15,8 +15,10 @@ import {
 import { apptWords } from '@/domain/time';
 import { requireSection } from '@/server/guard';
 import { addDays, board, BOARD_DAYS } from '@/server/services/board';
+import { fleetMap } from '@/server/services/fleet-map';
 import { LoadQuickView } from '../loads/quick-view';
 import { AssignPanel } from './assign-panel';
+import { FleetMapView } from './fleet-map-view';
 
 export const metadata = { title: 'Dispatch' };
 
@@ -31,6 +33,10 @@ export const metadata = { title: 'Dispatch' };
  *
  * The dashed "suggested" blocks the approved screen shows come with the
  * ranking rule, which is its own step.
+ *
+ * `?view=map` swaps the week for a map of where each truck's driver app last
+ * put it (owner's request, 15 December 2026). Same screen, same quick view:
+ * a dispatcher asking "where is 117" should not have to leave Dispatch.
  */
 function range(days: { date: string }[]): string {
   const format = (date: string) =>
@@ -56,10 +62,36 @@ function address(from: string | null, load: string | null): string {
 export default async function DispatchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; load?: string }>;
+  searchParams: Promise<{ from?: string; load?: string; view?: string }>;
 }) {
   const ctx = await requireSection('dispatch');
   const params = await searchParams;
+
+  if (params.view === 'map') {
+    const trucks = await fleetMap(ctx);
+    const placed = trucks.filter((truck) => truck.place !== null).length;
+    const mapAddress = (load: string | null) =>
+      load === null ? '/dispatch?view=map' : `/dispatch?view=map&load=${encodeURIComponent(load)}`;
+
+    return (
+      <>
+        <PageHeader
+          title="Dispatch"
+          subtitle={`${placed} of ${trucks.length} ${trucks.length === 1 ? 'truck' : 'trucks'} on the map · from the driver app`}
+        >
+          <Button href="/dispatch">Week board</Button>
+          <Button variant="primary" href="/loads/new">
+            New load
+          </Button>
+        </PageHeader>
+
+        <FleetMapView trucks={trucks} openHref={(load) => mapAddress(load)} />
+
+        <LoadQuickView ctx={ctx} loadId={params.load} closeHref={mapAddress(null)} />
+      </>
+    );
+  }
+
   const data = await board(ctx, { from: params.from });
 
   const first = data.days[0]?.date ?? null;
@@ -90,6 +122,7 @@ export default async function DispatchPage({
         subtitle={`${data.trucks.length} ${data.trucks.length === 1 ? 'truck' : 'trucks'} · ${waiting.length} ${waiting.length === 1 ? 'load needs' : 'loads need'} a driver`}
       >
         {thisWeek ? null : <Button href="/dispatch">Today</Button>}
+        <Button href="/dispatch?view=map">Map</Button>
         <DateRange
           label={range(data.days)}
           previousHref={first === null ? undefined : address(addDays(first, -BOARD_DAYS), null)}

@@ -132,15 +132,6 @@ export default async function CostsPage() {
         ]}
       />
 
-      <Panel label="Add a cost">
-        <PanelHeader title="Add a cost" />
-        <ExpenseForm
-          trucks={trucks.map((truck) => ({ id: truck.id, label: `Unit ${truck.unitNumber}` }))}
-          drivers={drivers.map((driver) => ({ id: driver.id, label: driver.name }))}
-          today={today.toISOString().slice(0, 10)}
-        />
-      </Panel>
-
       <Panel label="Expenses">
         <PanelHeader title="Expenses" count={expenses.length} />
         {expenses.length === 0 ? (
@@ -151,6 +142,15 @@ export default async function CostsPage() {
         ) : (
           <DataTable columns={columns} rows={expenses} rowKey={(row) => row.id} />
         )}
+      </Panel>
+
+      <Panel label="Add a cost">
+        <PanelHeader title="Add a cost" />
+        <ExpenseForm
+          trucks={trucks.map((truck) => ({ id: truck.id, label: `Unit ${truck.unitNumber}` }))}
+          drivers={drivers.map((driver) => ({ id: driver.id, label: driver.name }))}
+          today={today.toISOString().slice(0, 10)}
+        />
       </Panel>
 
       <Panel label="Cost per truck">

@@ -99,7 +99,7 @@ export default async function ReportsPage({
   const ctx = await requireRole('reports', ['owner', 'accounting']);
   const { view: asked, weeks: askedWeeks } = await searchParams;
 
-  const view: View = VIEWS.includes(asked as View) ? (asked as View) : 'driver';
+  const view: View = VIEWS.includes(asked as View) ? (asked as View) : 'load';
   const weeks = Number(askedWeeks) > 0 ? Math.min(52, Number(askedWeeks)) : 12;
 
   const now = new Date();

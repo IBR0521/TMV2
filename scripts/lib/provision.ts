@@ -138,3 +138,53 @@ export async function provision(
 
   return { companyId: companyId as string, created: true };
 }
+
+export type DemoDriverRow = {
+  name: string;
+  phone: string;
+  type: 'company' | 'owner_operator';
+  home: string;
+};
+
+/**
+ * Put a demo fleet's drivers in, and say which id each name has.
+ *
+ * A driver login accepts its invitation before the fleet exists, and accepting
+ * a driver invitation makes a driver named after the person
+ * (tm_accept_invitation). That person is one of the fleet's drivers, so their
+ * row is filled in rather than added a second time.
+ */
+export async function placeDrivers(
+  c: Clients,
+  companyId: string,
+  rows: readonly DemoDriverRow[],
+): Promise<Map<string, string>> {
+  const existing = await c.admin.from('drivers').select('id, name').eq('company_id', companyId);
+  if (existing.error) throw new Error(`drivers: ${existing.error.message}`);
+
+  const idByName = new Map(existing.data.map((row) => [row.name, row.id] as const));
+  const details = (row: DemoDriverRow) => ({
+    phone: row.phone,
+    type: row.type,
+    home_location: row.home,
+  });
+
+  for (const row of rows) {
+    const id = idByName.get(row.name);
+    if (id === undefined) continue;
+    const filled = await c.admin.from('drivers').update(details(row)).eq('id', id);
+    if (filled.error) throw new Error(`drivers: ${filled.error.message}`);
+  }
+
+  const missing = rows.filter((row) => !idByName.has(row.name));
+  if (missing.length > 0) {
+    const added = await c.admin
+      .from('drivers')
+      .insert(missing.map((row) => ({ company_id: companyId, name: row.name, ...details(row) })))
+      .select('id, name');
+    if (added.error) throw new Error(`drivers: ${added.error.message}`);
+    for (const row of added.data) idByName.set(row.name, row.id);
+  }
+
+  return idByName;
+}

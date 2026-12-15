@@ -35,7 +35,7 @@ export default function TermsPage() {
 
         <Clause title="1. Who this is between">
           <p>
-            TruckMates is operated by {LEGAL.name}, an individual based in {LEGAL.basedIn}
+            TruckMates is operated by {LEGAL.name}, an individual based in {LEGAL.basedIn}{' '}
             (&ldquo;we&rdquo;, &ldquo;us&rdquo;). These terms are between us and the business that signs up
             (&ldquo;you&rdquo;). By creating an account you accept them on behalf of that business.
           </p>

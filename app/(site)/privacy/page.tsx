@@ -35,8 +35,10 @@ export default function PrivacyPage() {
 
         <Clause title="Who is responsible">
           <p>
-            {LEGAL.name}, registered at {LEGAL.address}, operates TruckMates and is responsible for
-            the personal data described here. Write to {LEGAL.privacyEmail} about any of it.
+            {LEGAL.name}, an individual based in {LEGAL.basedIn}, operates TruckMates and is
+            responsible for the personal data described here. Write to{' '}
+            <a className="tlink" href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>{' '}
+            about any of it.
           </p>
         </Clause>
 
@@ -149,7 +151,8 @@ export default function PrivacyPage() {
         <Clause title="Changes, and getting in touch">
           <p>
             If this notice changes in a way that matters, we will email account owners. Write to{' '}
-            {LEGAL.privacyEmail} with anything at all, or read the{' '}
+            <a className="tlink" href={`mailto:${LEGAL.privacyEmail}`}>{LEGAL.privacyEmail}</a>{' '}
+            with anything at all, or read the{' '}
             <Link className="tlink" href="/terms">terms of service</Link>.
           </p>
         </Clause>

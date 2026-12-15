@@ -2682,3 +2682,20 @@ Open:
 - `app/(site)/legal.ts` still has placeholders for the company name,
   address and emails; the terms and privacy pages say so. Outreach email
   needs a real postal address (CAN-SPAM).
+
+### 15 December 2026 — legal details, support email, two small fixes
+
+- **Legal pages filled in.** TruckMates is run by Ibrohim Rakhmatov, an
+  individual based in Uzbekistan; no company is registered yet. The terms
+  and privacy notice say so, name support@truckmates-logistic.com, and no
+  longer show the "Draft" notice. No street address on the site on
+  purpose. Still open: a lawyer's read, and which law governs the terms.
+- **The domain's DNS moved from Vercel to Cloudflare** (nameservers
+  chance/dee.ns.cloudflare.com) so Cloudflare Email Routing can forward
+  support@ to the owner's inbox. Five records, all "DNS only": the two
+  apex A records and www CNAME for Vercel, and Resend's `send` CNAME and
+  `resend._domainkey` TXT. The Vercel wildcard record was left out on
+  purpose. Email Routing is switched on once Cloudflare marks the zone
+  active.
+- **Costs** lists what was spent first and the "Add a cost" form after it.
+- **Reports** opens on "By load" instead of "By driver".

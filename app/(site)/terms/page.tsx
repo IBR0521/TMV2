@@ -35,8 +35,8 @@ export default function TermsPage() {
 
         <Clause title="1. Who this is between">
           <p>
-            TruckMates is operated by {LEGAL.name}, registered at {LEGAL.address} (&ldquo;we&rdquo;,
-            &ldquo;us&rdquo;). These terms are between us and the business that signs up
+            TruckMates is operated by {LEGAL.name}, an individual based in {LEGAL.basedIn}
+            (&ldquo;we&rdquo;, &ldquo;us&rdquo;). These terms are between us and the business that signs up
             (&ldquo;you&rdquo;). By creating an account you accept them on behalf of that business.
           </p>
         </Clause>
@@ -148,7 +148,8 @@ export default function TermsPage() {
 
         <Clause title="12. Getting in touch">
           <p>
-            Write to {LEGAL.supportEmail}. For anything about your data, see the{' '}
+            Write to{' '}
+            <a className="tlink" href={`mailto:${LEGAL.supportEmail}`}>{LEGAL.supportEmail}</a>. For anything about your data, see the{' '}
             <Link className="tlink" href="/privacy">privacy notice</Link>.
           </p>
         </Clause>

@@ -13,13 +13,9 @@ import "./site.css";
 export function Mark() {
   return (
     <Link className="mark" href="/" aria-label="TruckMates home">
+      {/* A T, the same as the browser tab's icon (app/icon.svg). */}
       <span className="mark-glyph" aria-hidden="true">
-        {/* Two stops and the road between them: the load, which is the product. */}
-        <svg viewBox="0 0 16 16" fill="none">
-          <circle cx="3.5" cy="12.5" r="2" fill="white" />
-          <circle cx="12.5" cy="3.5" r="2" fill="white" />
-          <path d="M3.5 10.5V8a2 2 0 0 1 2-2h5a2 2 0 0 0 2-2v0" stroke="white" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
+        T
       </span>
       TruckMates
     </Link>
@@ -34,9 +30,6 @@ export function SiteNav() {
         <nav className="nav-links" aria-label="Main">
           <Link className="hide-sm" href="/#how">
             How it works
-          </Link>
-          <Link className="hide-xs" href="/pricing">
-            Pricing
           </Link>
           <Link href="/login">Sign in</Link>
           <Link className="btn btn-primary btn-sm" href="/signup">
@@ -64,7 +57,6 @@ export function SiteFoot() {
             <div className="foot-col">
               <h4>Product</h4>
               <Link href="/#how">How it works</Link>
-              <Link href="/pricing">Pricing</Link>
               <Link href="/signup">Start free</Link>
               <Link href="/login">Sign in</Link>
             </div>

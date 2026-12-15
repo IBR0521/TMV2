@@ -5,7 +5,7 @@ import "./site.css";
  * The small parts the inner site pages are built from.
  *
  * They live here rather than in the pages for the same reason the kit exists:
- * so that a heading on the pricing page and a heading on the terms page are
+ * so that a heading on the privacy page and a heading on the terms page are
  * the same heading. They are not the app's kit — the site has its own
  * language — and nothing in the app may import them.
  */

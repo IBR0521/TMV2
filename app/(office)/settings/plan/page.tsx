@@ -30,8 +30,8 @@ export const metadata = { title: 'Plan and billing' };
  *
  * What the plan covers, what is being used against it, and — when the trial
  * is nearly up or a payment has failed — exactly what happens next and when.
- * The published price is quoted from src/domain/pricing.ts, the same module
- * the public pricing page reads, so the two cannot disagree.
+ * The price is quoted from src/domain/pricing.ts, the one place it is set.
+ * There is no public price page (owner's decision, 15 December 2026).
  *
  * The banner about a trial that is nearly up or a payment that failed is the
  * office shell's, on every screen; it is not repeated here.
@@ -89,14 +89,13 @@ export default async function PlanPage() {
         <Metric
           label="At this size"
           value={<Amount cents={view.monthlyCents} decimals={false} />}
-          sub="A month, at the published price"
+          sub="A month, at the current price"
         />
       </SummaryStrip>
 
       <Panel label="What you may do">
         <PanelHeader
           title="What you may do"
-          action={{ label: 'See the published price', href: '/pricing' }}
         />
         <SplitRow
           title="Reading and exporting"

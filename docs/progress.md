@@ -2655,3 +2655,30 @@ Not changed, for the owner:
 
 Checks: typecheck, lint, UI guard (298 files), 1332 unit/action/RLS,
 e2e and visual 37/37 (new: `automation-settings.spec.ts`).
+
+### 15 December 2026 — no price on the public site
+
+Owner's decision: no public price until carriers have used TruckMates and
+said so. The first ten get it free as founding carriers (plan in the
+"First 10 carriers" doc).
+
+Done:
+- `/pricing` is gone; it redirects to the home page (not permanent, so it
+  can come back).
+- Home page: the price section, "See the price", the "$99 a month" tile and
+  the price line under the hero are gone. The hero's second button is "See
+  how it works"; the tile is now the driver app.
+- Header and footer: no Pricing link.
+- Terms, section 4: the price is shown in Settings → Plan before anyone
+  subscribes, and nothing is charged until a plan is picked.
+- Kept: billing, Paddle, `src/domain/pricing`, Settings → Plan (it no longer
+  links to the public page), and `PriceTable` in the site pieces for when
+  the page returns.
+
+Open:
+- The trial is still 14 days. A founding carrier's six months is their
+  `subscriptions.trial_ends_at`, set by hand, until there is a reason to
+  build more.
+- `app/(site)/legal.ts` still has placeholders for the company name,
+  address and emails; the terms and privacy pages say so. Outreach email
+  needs a real postal address (CAN-SPAM).

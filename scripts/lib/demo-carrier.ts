@@ -17,7 +17,7 @@ import { buildDraft, type PaidLoad, type PayProfile } from '../../src/domain/pay
 import { quarterOf, quarterRange } from '../../src/domain/ifta';
 import { instantFromWallClock } from '../../src/domain/time';
 import { paperFor } from './demo-paperwork';
-import type { Clients } from './provision';
+import { placeDrivers, type Clients } from './provision';
 
 /**
  * The same demo every time.
@@ -161,21 +161,7 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
   // -------------------------------------------------------------------------
   // The fleet, the customers and the docks
   // -------------------------------------------------------------------------
-  const drivers = await c.admin
-    .from('drivers')
-    .insert(
-      DRIVERS.map((driver) => ({
-        company_id: companyId,
-        name: driver.name,
-        phone: driver.phone,
-        type: driver.type,
-        home_location: driver.home,
-      })),
-    )
-    .select('id, name');
-  if (drivers.error) throw new Error(`drivers: ${drivers.error.message}`);
-
-  const driverId = new Map(drivers.data.map((row) => [row.name, row.id] as const));
+  const driverId = await placeDrivers(c, companyId, DRIVERS);
 
   // The driver login has to point at a driver row, or the phone app has
   // nobody to show and sends them back to sign in. scripts/seed.ts gives

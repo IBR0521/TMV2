@@ -9,6 +9,7 @@ import {
   FormActions,
   FormGrid,
   Input,
+  Notice,
   Panel,
   PanelHeader,
   TextLink,
@@ -98,7 +99,14 @@ export default function SignupPage() {
   }
 
   return (
-    <form method="post" onSubmit={signUp}>
+    <form method="post" onSubmit={signUp} className="flex flex-col gap-4">
+      {/* This page starts a new carrier. Somebody whose company already uses
+          TruckMates joins through their invitation instead; signing up here
+          walked a driver into company setup on 15 December 2026. */}
+      <Notice label="Joining a carrier">
+        Driver or office staff at a company that already uses TruckMates? Don&rsquo;t sign up here.
+        Ask them to invite you, then open the link in that email.
+      </Notice>
       <Panel>
         <PanelHeader title="Create your account" />
         <FormGrid columns={1}>

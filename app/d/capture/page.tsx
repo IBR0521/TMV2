@@ -3,6 +3,7 @@ import { isOfficeRole } from '@/domain/roles';
 import { getContext } from '@/server/context';
 import { asDriver, myLoads } from '@/server/services/driver';
 import { CaptureScreen } from './capture-screen';
+import { NotLinked } from '../not-linked';
 
 export const metadata = { title: 'Paperwork' };
 
@@ -11,7 +12,8 @@ export default async function CapturePage() {
   const ctx = await getContext();
   if (ctx === null) redirect('/login');
   if (isOfficeRole(ctx.role)) redirect('/today');
-  if (ctx.driverId === null) redirect('/login');
+  // A driver login linked to no driver: say so, rather than loop through sign-in.
+  if (ctx.driverId === null) return <NotLinked ctx={ctx} />;
 
   const loads = await myLoads(asDriver(ctx));
 

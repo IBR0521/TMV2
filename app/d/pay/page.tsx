@@ -4,6 +4,7 @@ import { isOfficeRole } from '@/domain/roles';
 import { asDriver } from '@/server/services/driver';
 import { myPay } from '@/server/services/driver-pay';
 import { PayScreen } from './pay-screen';
+import { NotLinked } from '../not-linked';
 
 export const metadata = { title: 'My pay' };
 
@@ -19,7 +20,8 @@ export default async function PayPage() {
   const ctx = await getContext();
   if (ctx === null) redirect('/login');
   if (isOfficeRole(ctx.role)) redirect('/pay');
-  if (ctx.driverId === null) redirect('/login');
+  // A driver login linked to no driver: say so, rather than loop through sign-in.
+  if (ctx.driverId === null) return <NotLinked ctx={ctx} />;
 
   const settlements = await myPay(asDriver(ctx));
 

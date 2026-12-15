@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, FormActions, FormGrid, Input, Panel, PanelHeader, Select } from '@/ui';
+import { Button, Field, FormActions, FormGrid, Input, Notice, Panel, PanelHeader, Select } from '@/ui';
 import { US_TIMEZONES } from '@/domain/facilities';
 import { useHydrated } from '@/client/use-hydrated';
 import { createCompany } from '@/server/actions/companies';
@@ -97,6 +97,13 @@ export default function OnboardingPage() {
         title="Set up your carrier"
         subtitle="Four short steps. Everything after this one can wait."
       />
+
+      {/* For the person who signed up when they should have been invited:
+          a driver or dispatcher has no carrier to set up. */}
+      <Notice label="Joining a carrier">
+        Driver or office staff at a company that already uses TruckMates? Don&rsquo;t fill this in.
+        Ask them to invite you, then open the link in that email while signed in.
+      </Notice>
 
       <Panel>
         <PanelHeader title="Carrier details" />

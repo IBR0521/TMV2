@@ -1,5 +1,45 @@
 # Progress
 
+## A driver invited from Settings, and the loop it caused
+
+**Status: fixed, waiting to merge.** 15 December 2026, after the owner tried
+it with a second account.
+
+### What happened
+
+Somebody signed up on /signup, which starts a new carrier, so it asked for a
+company name and DOT number. The carrier then invited that account from
+Settings → Users and roles with the role Driver. That invitation names no
+driver record (only invites sent from Fleet do), so accepting it gave the
+person a driver membership with no driver behind it. Signing in then went
+round in a circle: Today sends a driver to /d, /d sent anyone without a driver
+record back to /login, and /login sends a signed-in person to Today. The page
+and the app kept reloading.
+
+### What changed
+
+- `tm_accept_invitation` (migration 20261215000100): accepting a driver
+  invitation that names no driver keeps the driver the account is already
+  linked to at that company, or makes one named after the person, links the
+  invitation to it, and writes `driver.created` to the audit log. Fleet invites
+  are unchanged.
+- The same migration repairs every account already in this state, once: on
+  production that is Ibrohim Raxmatov at TruckDrive, who appears under Fleet →
+  Drivers after the deploy. The office should fill in his pay rule there.
+- The driver app no longer sends an unlinked account to /login: it shows "Not
+  set up yet" with a sign-out button and says to ask the office for an invite
+  from Fleet.
+- Sign-up and company setup both say, at the top, that a driver or office
+  person at a carrier that already uses TruckMates should not fill them in but
+  open their invitation instead.
+- `tests/rls/driver-invite.test.ts` (3); the test fixture now invites its
+  driver from a driver record, as Fleet does.
+
+### Open
+
+- An office person who signed up by mistake still owns an empty carrier of
+  their own. Nothing stops that yet beyond the new line on the page.
+
 ## The driver app, as a real Android app
 
 **Status: it builds, and installs from a file.** Started 13 December 2026,

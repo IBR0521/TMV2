@@ -15,3 +15,5 @@ export { DriverScreen, DriverCaption, DriverCard, DriverKeyValue, InsetNote, Che
 export { AppearanceScript, APPEARANCE_CHOICES, THEME_COLORS, readAppearance, saveAppearance, subscribeAppearance, type Appearance } from "./appearance";
 export { StepTrack, type TrackStep } from "./track";
 export { SidePanel, SidePanelSection } from "./side-panel";
+export { MapView, type MapPoint, type LatLng } from "./map";
+export { AddressInput, type AddressSuggestion } from "./address-input";

@@ -37,6 +37,11 @@ const facilityForm = z.object({
     .optional()
     .default('')
     .transform((value) => (value === '' ? null : value)),
+  /** Coordinates from a picked suggestion; absent when the address was typed. */
+  place: z
+    .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+    .nullable()
+    .optional(),
 });
 
 export const saveFacility = action(facilityForm, OFFICE, async (ctx, input) => {
@@ -47,6 +52,7 @@ export const saveFacility = action(facilityForm, OFFICE, async (ctx, input) => {
     timezone: input.timezone,
     detentionFreeMinutes: input.detentionFreeMinutes,
     notes: input.notes,
+    place: input.place ?? null,
   });
   revalidatePath('/customers/facilities');
   return { facilityId };

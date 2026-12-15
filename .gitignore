@@ -34,3 +34,6 @@ docs/*.pdf
 # password is — it ships inside every copy of the app — but it is one
 # owner's project and does not belong in a public repository.
 android/app/google-services.json
+
+# The driver app, copied out for installing on a phone
+/TruckMates-Driver-*.apk

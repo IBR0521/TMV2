@@ -230,11 +230,11 @@
   background: var(--blue);
   display: grid;
   place-items: center;
-}
-
-.mark-glyph svg {
-  width: 16px;
-  height: 16px;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
 .nav-links {

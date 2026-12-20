@@ -1,8 +1,61 @@
 # Progress
 
+## A load typed in whole, never waiting on the reader
+
+**Status: built, waiting to merge.** 20 December 2026, fix 5 of the seven from
+the owner's walkthrough ("when AI was not working I was stuck with no way to
+add loads manually").
+
+### What was wrong
+
+- The form on New load made an empty draft: customer, reference, miles. Stops
+  and the rate went on afterwards, one at a time, on the load, and every stop
+  needed a place already saved on the Facilities screen. With the reader down,
+  typing a rate con in took four screens and felt like no way at all.
+- While a document was being read the screen said "Reading it now" and offered
+  nothing else for 45 seconds, until it decided the reader was down.
+
+### What changed
+
+- **One form, first on the page** (`app/(office)/loads/new/type-it-in.tsx`):
+  customer, rate, their load number, miles, the pickup and the delivery (place,
+  appointment, their reference), notes. A new customer or a new place is typed
+  in right there ("A new customer…", "A new place…") and kept for next time.
+- **Save as booked** (the primary button) books it in one go; the fields a
+  booking needs are checked first and named one by one. **Save as draft** asks
+  for nothing. More stops and extra charges go on the load, as before.
+- `createTypedLoad` (`src/server/services/typed-load.ts`) makes the customer,
+  places, load, stops and linehaul charge through the same services as
+  everything else, then books it with the usual rule. Nothing in it touches
+  the reader or the worker.
+- The rate con drop is below the form ("Or drop a rate con"). While a document
+  is being read, **Type it in instead** opens the form with the file attached.
+- A refused reading still fills in the reference and miles, and the file still
+  goes on the load.
+
+### Also fixed: scheduled jobs skipped carriers past the first thousand
+
+- The database API returns at most 1,000 rows and says nothing when it stops.
+  Closing the week, overdue invoices, compliance and maintenance checks, the
+  weekly digest and the quarter each read "every carrier" in one request, so
+  carrier 1,001 onwards never got any of them. Found when the local test
+  database reached 1,300 carriers and the pay test stopped passing. Each job now
+  reads carriers in pages (`worker/every-row.ts`); a week the office asks for
+  reads only that carrier. Not a problem on the live site yet.
+
+### Tests
+
+- `tests/e2e/typing-a-load-in.spec.ts`: booking asks for what is missing; a
+  load typed in with a new customer and two new places is booked, with its
+  stops and rate; the new customer and places are in the lists next time.
+- `tests/domain/every-row.test.ts`: past the cap, a short page, an exact page,
+  an error.
+- `rate-con.spec.ts` and `editing-in-place.spec.ts` use Save as draft where
+  they used Create load.
+
 ## Archived means gone everywhere; Restore, and Delete for what was never used
 
-**Status: built, waiting to merge.** 20 December 2026, fix 3 of the seven from
+**Status: merged (#41); migration 20261220000200 live 20 December 2026.** Fix 3 of the seven from
 the owner's walkthrough.
 
 ### What was wrong
@@ -46,10 +99,6 @@ the owner's walkthrough.
 - `tests/e2e/archiving.spec.ts`: a truck archived, found, restored, archived
   again and deleted.
 - `function-grants.test.ts` lists `tm_delete_unused`.
-
-### Needs doing on the live database
-
-- Migration 20261220000200 has to be pushed after merging.
 
 ## Everything that can be added can be changed; stops in driving order
 

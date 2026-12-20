@@ -3,12 +3,13 @@ import { Breadcrumb, Button, EmptyState, Notice, PageHeader, Panel, PanelHeader,
 import { requireRole } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listCustomers } from '@/server/services/customers';
+import { listFacilities } from '@/server/services/facilities';
 import { getRateCon } from '@/server/services/rate-con';
 import { plainRefusal } from '@/domain/rate-con';
-import { LoadForm } from '../load-form';
 import { RateConDrop } from './rate-con-drop';
 import { ReadingPoll } from './reading-poll';
 import { ReviewDraft } from './review-draft';
+import { TypeItIn } from './type-it-in';
 import { WhatItRead } from './what-it-read';
 
 export const metadata = { title: 'New load' };
@@ -25,13 +26,18 @@ export const metadata = { title: 'New load' };
 export default async function NewLoadPage({
   searchParams,
 }: {
-  searchParams: Promise<{ document?: string }>;
+  searchParams: Promise<{ document?: string; typed?: string }>;
 }) {
   const ctx = await requireRole('loads', ['owner', 'dispatcher']);
-  const { document: documentId } = await searchParams;
+  const { document: documentId, typed } = await searchParams;
 
-  const [company, customers] = await Promise.all([getCompany(ctx), listCustomers(ctx)]);
+  const [company, customers, facilities] = await Promise.all([
+    getCompany(ctx),
+    listCustomers(ctx),
+    listFacilities(ctx),
+  ]);
   const forForm = customers.map((customer) => ({ id: customer.id, name: customer.name }));
+  const places = facilities.map((facility) => ({ id: facility.id, name: facility.name }));
 
   const view = documentId === undefined ? null : await getRateCon(ctx, documentId);
   if (documentId !== undefined && view === null) notFound();
@@ -46,10 +52,12 @@ export default async function NewLoadPage({
    * form, and Check again looks once more without throwing away anything
    * typed into the form below by refreshing on its own.
    */
+  // "Type it in instead" while it is being read: nobody has to wait on the reader.
   const stalled =
-    view !== null &&
+    (view !== null && typed === '1') ||
+    (view !== null &&
     ((view.status === 'uploaded' && view.waitingSeconds > 45) ||
-      (view.status === 'extracting' && view.waitingSeconds > 180));
+      (view.status === 'extracting' && view.waitingSeconds > 180)));
 
   // Still being read. The poll refreshes this page when the worker is done.
   if (view !== null && !stalled && (view.status === 'uploaded' || view.status === 'extracting')) {
@@ -62,6 +70,7 @@ export default async function NewLoadPage({
           <EmptyState
             title="Reading it now"
             hint="This takes a few seconds. Everything it finds is yours to check before anything is saved."
+            action={<Button href={`/loads/new?document=${view.documentId}&typed=1`}>Type it in instead</Button>}
           />
         </Panel>
 
@@ -112,10 +121,15 @@ export default async function NewLoadPage({
 
       <PageHeader
         title="New load"
-        subtitle="Stops and charges are added on the load itself, once it exists."
+        subtitle="Type it in, or drop a rate con below and check what it reads. More stops and charges go on the load."
       />
 
-      {view === null ? null : stalled ? (
+      {view === null ? null : typed === '1' && view.refused === null && view.draft === null ? (
+        <Notice tone="info" label="Typing it in">
+          The rate con goes on the load once it is saved. Or{' '}
+          <TextLink href={`/loads/new?document=${view.documentId}`}>see what it read</TextLink>.
+        </Notice>
+      ) : stalled ? (
         <Notice tone="warning" label="Not read yet">
           {view.status === 'uploaded'
             ? 'Nothing has started reading this document: the reader is not running right now. '
@@ -139,34 +153,29 @@ export default async function NewLoadPage({
           at an empty form wondering whether the reading had happened. */}
       {view?.refused == null ? null : <WhatItRead reading={view.refused} />}
 
-      <Panel label="Drop a rate con">
-        <PanelHeader title="Drop a rate con" />
-        <RateConDrop />
-      </Panel>
+      <TypeItIn
+        key={view?.refused == null ? 'blank' : `read:${view.documentId}`}
+        customers={forForm}
+        facilities={places}
+        companyTimezone={company.timezone}
+        prefill={
+          view?.refused == null
+            ? undefined
+            : {
+                customerId: view.matchedCustomerId,
+                brokerRef: view.refused.brokerRef,
+                totalMiles: view.refused.totalMiles,
+              }
+        }
+        fromDocumentId={view?.documentId}
+      />
 
-      <Panel label="Load">
-        <PanelHeader title="Details" />
-        {/* Keyed, so the reading arriving actually reaches the fields.
-            This screen polls while the document is being read, which means
-            the form mounts first with nothing in it — and useState takes its
-            initial value once, at mount. Without the key the prefill lands
-            on a component that has already decided its fields are empty, and
-            nothing visible happens. */}
-        <LoadForm
-          key={view?.refused == null ? 'blank' : `read:${view.documentId}`}
-          customers={forForm}
-          prefill={
-            view?.refused == null
-              ? undefined
-              : {
-                  customerId: view.matchedCustomerId,
-                  brokerRef: view.refused.brokerRef,
-                  totalMiles: view.refused.totalMiles,
-                }
-          }
-          fromDocumentId={view?.documentId}
-        />
-      </Panel>
+      {view === null ? (
+        <Panel label="Or drop a rate con">
+          <PanelHeader title="Or drop a rate con" />
+          <RateConDrop />
+        </Panel>
+      ) : null}
     </>
   );
 }

@@ -2,9 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { CUSTOMER_TYPES } from '@/domain/customers';
+import { isUsTimezone } from '@/domain/facilities';
 import { CHARGE_KINDS, LOAD_STATUSES, parseMoneyToCents } from '@/domain/load';
 import { action } from '../action';
 import * as loads from '../services/loads';
+import { createTypedLoad, type TypedPlace, type TypedStop } from '../services/typed-load';
 
 /**
  * Thin wrappers. No schema here carries a company_id — the wrapper refuses to
@@ -290,3 +293,100 @@ export const removeCheckCall = action(
     return { removed: true };
   },
 );
+
+// ---------------------------------------------------------------------------
+// A load typed in whole (src/server/services/typed-load.ts)
+// ---------------------------------------------------------------------------
+const placeChoice = z.union([z.uuid(), z.literal(''), z.literal('new')]).optional().default('');
+
+const typedLoadForm = z
+  .object({
+    customer: placeChoice,
+    newCustomerName: optionalText(120),
+    newCustomerType: z.enum(CUSTOMER_TYPES).optional().default('broker'),
+    brokerRef: optionalText(60),
+    rate: z
+      .string()
+      .trim()
+      .optional()
+      .default('')
+      .refine((raw) => raw === '' || (parseMoneyToCents(raw) ?? 0) > 0, 'Enter the rate like 2712 or 2712.50')
+      .transform((raw) => (raw === '' ? null : parseMoneyToCents(raw))),
+    totalMiles: miles,
+    notes: optionalText(2_000),
+    pickupPlace: placeChoice,
+    pickupName: optionalText(120),
+    pickupAddress: optionalText(300),
+    pickupTimezone: z.string().optional().default(''),
+    pickupAppt: when,
+    pickupRef: optionalText(60),
+    deliveryPlace: placeChoice,
+    deliveryName: optionalText(120),
+    deliveryAddress: optionalText(300),
+    deliveryTimezone: z.string().optional().default(''),
+    deliveryAppt: when,
+    deliveryRef: optionalText(60),
+    book: z.boolean(),
+    fromDocumentId: z.uuid().optional(),
+  })
+  .superRefine((input, issue) => {
+    const say = (path: string, message: string) => issue.addIssue({ code: 'custom', path: [path], message });
+    const row = input as unknown as Record<string, string | null>;
+
+    if (input.customer === 'new' && input.newCustomerName === null) say('newCustomerName', 'Enter the customer’s name.');
+
+    for (const prefix of ['pickup', 'delivery'] as const) {
+      if (row[`${prefix}Place`] !== 'new') continue;
+      if (row[`${prefix}Name`] === null) say(`${prefix}Name`, 'Enter the name of the place.');
+      if (row[`${prefix}Address`] === null) say(`${prefix}Address`, 'Enter the address.');
+      if (!isUsTimezone(row[`${prefix}Timezone`] ?? '')) say(`${prefix}Timezone`, 'Choose the time zone.');
+    }
+
+    // Booking needs what any booking needs; a draft can be finished later.
+    if (input.book) {
+      if (input.customer === '') say('customer', 'Choose the customer, or save it as a draft.');
+      if (row.pickupPlace === '') say('pickupPlace', 'Choose where it picks up, or save it as a draft.');
+      if (row.deliveryPlace === '') say('deliveryPlace', 'Choose where it delivers, or save it as a draft.');
+      if (input.rate === null) say('rate', 'Enter the rate, or save it as a draft.');
+    }
+  });
+
+function typedStopOf(row: Record<string, string | null>, prefix: 'pickup' | 'delivery'): TypedStop {
+  const choice = row[`${prefix}Place`] ?? '';
+  const place: TypedPlace =
+    choice === 'new'
+      ? {
+          kind: 'new',
+          name: row[`${prefix}Name`] ?? '',
+          address: row[`${prefix}Address`] ?? '',
+          timezone: row[`${prefix}Timezone`] ?? '',
+        }
+      : choice === ''
+        ? { kind: 'none' }
+        : { kind: 'saved', facilityId: choice };
+  return { place, apptStart: row[`${prefix}Appt`] ?? null, reference: row[`${prefix}Ref`] ?? null };
+}
+
+export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => {
+  const row = input as unknown as Record<string, string | null>;
+  const loadId = await createTypedLoad(ctx, {
+    customer:
+      input.customer === 'new'
+        ? { kind: 'new', name: input.newCustomerName ?? '', type: input.newCustomerType }
+        : input.customer === ''
+          ? { kind: 'none' }
+          : { kind: 'saved', customerId: input.customer },
+    brokerRef: input.brokerRef,
+    rateCents: input.rate,
+    totalMiles: input.totalMiles,
+    notes: input.notes,
+    pickup: typedStopOf(row, 'pickup'),
+    delivery: typedStopOf(row, 'delivery'),
+    book: input.book,
+    fromDocumentId: input.fromDocumentId,
+  });
+
+  revalidatePath('/loads');
+  revalidatePath('/customers');
+  return { loadId };
+});

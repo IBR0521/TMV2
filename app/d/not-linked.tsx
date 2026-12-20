@@ -16,7 +16,7 @@ export async function NotLinked({ ctx }: { ctx: Ctx }) {
   const company = await getCompany(ctx);
 
   return (
-    <DriverScreen title="Not set up yet" tab="me" actions={<SignOut />}>
+    <DriverScreen title="Not set up yet" tab="me" actions={<SignOut then="/login?next=%2Fd" />}>
       <DriverCard label="Not set up yet">
         <DriverCaption>{company.name}</DriverCaption>
         <div className="mt-1.5 text-16 font-semibold">You are signed in as {ctx.name}</div>

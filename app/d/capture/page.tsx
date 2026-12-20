@@ -10,7 +10,8 @@ export const metadata = { title: 'Paperwork' };
 /** D3, Capture (docs/spec/screens.md). */
 export default async function CapturePage() {
   const ctx = await getContext();
-  if (ctx === null) redirect('/login');
+  // Back here after signing in: the app is not the website (src/nav.ts).
+  if (ctx === null) redirect('/login?next=%2Fd%2Fcapture');
   if (isOfficeRole(ctx.role)) redirect('/today');
   // A driver login linked to no driver: say so, rather than loop through sign-in.
   if (ctx.driverId === null) return <NotLinked ctx={ctx} />;

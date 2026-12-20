@@ -1,6 +1,7 @@
 import { Button, ListRow, PageHeader, Panel, PanelHeader } from '@/ui';
 import { canManageTeam } from '@/domain/roles';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { DriverSettings } from './driver-settings';
 import { AppearanceSetting } from './appearance';
 import { SignOut } from './sign-out';
 
@@ -18,6 +19,9 @@ const SCREENS = [
 ];
 
 export default async function SettingsPage() {
+  const driver = await driverOnPage();
+  if (driver !== null) return <DriverSettings ctx={driver} now={new Date()} />;
+
   const ctx = await requireSection('settings');
   const screens = SCREENS.filter((screen) => !screen.ownerOnly || canManageTeam(ctx.role));
 

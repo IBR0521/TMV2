@@ -84,6 +84,8 @@ The owner sees all 9 sections, a dispatcher sees 5 and accounting sees 8. Hidden
 
 Who approves settlements (owner only, or accounting too) is a per-company setting.
 
+A driver signing in on the website gets the same layout with four sections of their own: Today (their current load, its next step, what is waiting on them), Loads (their own loads, never a rate or a customer), Pay (their approved settlements) and Settings (profile, licence and medical card, appearance). Every other section answers "not found". The installed driver app keeps the phone screens below (owner's decision, 15 December 2026).
+
 ### Driver app screens
 
 Five screens designed for one thumb, a glance at a dock and no signal. It opens straight onto the current load.

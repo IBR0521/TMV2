@@ -18,7 +18,8 @@ export const metadata = { title: 'My pay' };
  */
 export default async function PayPage() {
   const ctx = await getContext();
-  if (ctx === null) redirect('/login');
+  // Back here after signing in: the app is not the website (src/nav.ts).
+  if (ctx === null) redirect('/login?next=%2Fd%2Fpay');
   if (isOfficeRole(ctx.role)) redirect('/pay');
   // A driver login linked to no driver: say so, rather than loop through sign-in.
   if (ctx.driverId === null) return <NotLinked ctx={ctx} />;

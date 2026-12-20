@@ -1,9 +1,79 @@
 # Progress
 
+## Drivers on the website
+
+**Status: built, waiting to merge.** 15–20 December 2026, after the owner
+asked that a driver signing in on the website see the website, not the phone
+app's screens.
+
+### What the owner decided
+
+- Website everywhere: anybody signing in at truckmates-logistic.com gets the
+  website's layout, on a computer or a phone browser. Only the installed
+  TruckMates Driver app keeps the phone screens (it opens /d itself).
+- A driver's menu is Today, Loads, Pay and Settings.
+
+### What changed
+
+- `src/ui/navigation.ts`: a driver menu (`MENU_BY_ROLE.driver`), with Driver
+  pay called Pay. AppShell, Sidebar and MobileNav take any role.
+- Routing: the office layout draws the frame for a driver too; `requireSection`
+  answers "not found" to a driver instead of sending them to /d, so every
+  office screen stays closed to them. The four pages in their menu check
+  `driverOnPage()` first and render a driver version. Search is closed to
+  drivers. The home page sends everyone to /today.
+- The app stays the app: its pages send a signed-out phone to
+  `/login?next=/d...`, its sign-out returns there, and the proxy honours `next`
+  for somebody already signed in.
+- Pages (`app/(office)/_driver` and a `driver-*.tsx` beside each page):
+  - Today: the load they are on with its stops and its one next step ("I've
+    arrived", then "Loaded and leaving"), the loads after it, and what is
+    waiting on them (a photo to retake, a delivered load with no POD, a card
+    running out).
+  - Loads: their own loads, ahead and delivered; a load page with stops, the
+    papers on it and a form to send more. Never a rate, a customer or the rate
+    confirmation.
+  - Pay: their settlements; a settlement page with its lines, "Question this"
+    and the statement.
+  - Settings: who they are, their licence and medical card with a way to send a
+    renewal, light or dark, sign out.
+- `src/server/services/driver-web.ts` and `src/server/actions/driver-web.ts`:
+  the website writes the same driver facts the phone does, so the worker and
+  the office cannot tell the two apart. A paper is joined into one PDF in the
+  browser by the app's own code, uploaded to the same folder, and recorded as
+  the same `document_captured` fact. A stop can only be given its next step.
+  Facts the worker has not applied yet are shown as done, as the phone does.
+- Fixed in passing: the app's sync refused a renewal photo (it has no load),
+  and refusing it refused the whole outbox — arrivals queued behind it
+  included. `loadId` may now be null for a photograph and nothing else.
+
+### Tests
+
+- `tests/rls/driver-web.test.ts` (7): an arrival shows at once, only the next
+  step is taken, a colleague's load is refused, a paper is the phone's fact,
+  the rate confirmation is never listed, a renewal with no load is taken.
+- `tests/e2e/driver-website.spec.ts`: sign in, the four-section menu, arrive,
+  open the load, send two photos as a BOL, Settings, and four office pages
+  that show "not found". The three phone tests now open /d after accepting
+  the invitation, since accepting lands on the website.
+- Ran locally against a build pointed at the local database: the new test and
+  the three phone tests pass. `driver-paperwork` failed once with the capture
+  screen opening on BOL before the worker had applied the arrival, and passed
+  on the rerun; that timing is older than this change.
+
+### Open
+
+- A blocked office page shows the not-found page with status 200, because the
+  office shell streams behind a loading screen. True for every role; not
+  changed here.
+- The driver's website pages have no visual baselines; the approved ones are
+  unchanged.
+
 ## A driver invited from Settings, and the loop it caused
 
-**Status: fixed, waiting to merge.** 15 December 2026, after the owner tried
-it with a second account.
+**Status: merged (#37); the migration is not on the live database yet.**
+15 December 2026, after the owner tried it with a second account. Until
+20261215000100 is pushed, the stuck account still sees "Not set up yet".
 
 ### What happened
 

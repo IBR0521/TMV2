@@ -159,3 +159,22 @@ export function stillRunningInto(load: BoardLoad, weekStartsAt: string): boolean
   if (load.firstPickupAt >= weekStartsAt) return false;
   return load.lastDeliveryAt === null || load.lastDeliveryAt >= weekStartsAt;
 }
+
+/** Roughly what one driver covers in a day under the hours rules. */
+export const MILES_A_DAY = 550;
+
+/**
+ * When a load with no delivery time on it should be done, for drawing it.
+ *
+ * Without this, a load with no delivery date ran to the end of every week on
+ * the board, as if it never ended (owner, 20 December 2026). It is an
+ * estimate and the board says so: the pickup plus a day per 550 miles, or the
+ * pickup day alone when the miles are not known either.
+ */
+export function estimatedDeliveryAt(firstPickupAt: string | null, totalMiles: number | null): string | null {
+  if (firstPickupAt === null) return null;
+  const at = new Date(firstPickupAt);
+  if (Number.isNaN(at.getTime())) return null;
+  const days = totalMiles === null || totalMiles <= 0 ? 0 : Math.ceil(totalMiles / MILES_A_DAY);
+  return new Date(at.getTime() + days * 86_400_000).toISOString();
+}

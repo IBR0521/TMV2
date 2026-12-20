@@ -18,7 +18,7 @@ import {
   Timeline,
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
-import { shortDay, wallClockOf } from '@/domain/time';
+import { appointmentLabel, shortDay, wallClockOf } from '@/domain/time';
 import { driverOnPage, requireSection } from '@/server/guard';
 import { DriverLoad } from './driver-load';
 import { getCompany } from '@/server/services/companies';
@@ -178,7 +178,7 @@ export default async function LoadPage({
     reference: stop.reference,
     notes: stop.notes,
     state: stopState(stop, stops),
-    label: `${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${when(stop.apptStart, stop.timezone)}`,
+    label: `${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}`,
     detail: stopDetail(stop),
   }));
 

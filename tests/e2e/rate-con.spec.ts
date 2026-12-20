@@ -118,6 +118,9 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   await expect(page.getByLabel('Broker reference')).not.toHaveValue('');
   const form = page.getByRole('region', { name: 'Stops' });
   await expect(form).toContainText('Memphis Rail Yard');
+  // The delivery date was printed with no time: it is kept, as the whole day.
+  await expect(form).toContainText('Delivery · ');
+  await expect(form).toContainText('any time');
   await expect(page.getByLabel('Customer name')).toHaveValue(/gulf lane transport services/i);
   await expect(page.getByLabel('Rate', { exact: true })).toHaveValue('');
 
@@ -131,6 +134,7 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   // money is what was wrong and nothing here invented a rate.
   const stops = page.getByRole('region', { name: 'Stops' });
   await expect(stops).toContainText('Memphis Rail Yard', { timeout: 30_000 });
+  await expect(stops).toContainText(/Delivery · \w{3} \d{1,2} · any time/);
   const details = page.getByRole('region', { name: 'Details' });
   await expect(details.getByText('GL-20918')).toBeVisible();
   await expect(details.getByText('612 loaded')).toBeVisible();

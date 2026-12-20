@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apptWords, dayWords, instantFromWallClock, wallClockOf } from '@/domain/time';
+import { apptWords, dayWords, instantFromWallClock, wallClockOf, appointmentLabel } from '@/domain/time';
 
 /**
  * The bug this module was written for: a dispatcher typed 08:00 for a Memphis
@@ -153,5 +153,17 @@ describe('a calendar date in words', () => {
     expect(dayWords('')).toBe('');
     expect(dayWords('soon')).toBe('soon');
     expect(dayWords('2026-13-01')).toBe('2026-13-01');
+  });
+});
+
+describe('a stop appointment in words', () => {
+  it('says "any time" for a date with no time', () => {
+    // 00:00–23:59 in New York.
+    expect(appointmentLabel('2026-12-22T05:00:00Z', '2026-12-23T04:59:00Z', 'America/New_York')).toBe('Dec 22 · any time');
+  });
+
+  it('gives the dock time otherwise', () => {
+    expect(appointmentLabel('2026-12-18T14:00:00Z', null, 'America/New_York')).toBe('Dec 18, 09:00');
+    expect(appointmentLabel(null, null, 'America/New_York')).toBe('No appointment');
   });
 });

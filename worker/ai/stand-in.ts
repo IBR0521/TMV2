@@ -98,6 +98,9 @@ const DOES_NOT_ADD_UP: RateConDraft = {
     { kind: 'linehaul', description: null, amountCents: 198_000 },
     { kind: 'fuel_surcharge', description: null, amountCents: 24_000 },
   ],
+  // A delivery date printed with no time, the way most rate cons print it:
+  // the reader keeps it as the whole day (wholeDayWindow), not as nothing.
+  stops: [CLEAN.stops[0]!, { ...CLEAN.stops[1]!, apptStart: 'D+2T00:00', apptEnd: 'D+2T23:59' }],
   totalMiles: 612,
   uncertain: [],
 };

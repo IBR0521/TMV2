@@ -242,6 +242,12 @@ describe('the appointment, in the dock’s own time', () => {
     ).toBe('Tomorrow 13:00–15:00');
   });
 
+  it('says "any time" for a date the paper gave without a time', () => {
+    expect(
+      appointmentWords(stop({ apptStart: '2026-11-30T00:00', apptEnd: '2026-11-30T23:59' }), now),
+    ).toBe('Tomorrow, any time');
+  });
+
   it('names the day when it is further off', () => {
     expect(
       appointmentWords(stop({ apptStart: '2026-12-03T07:00', apptEnd: null }), now),

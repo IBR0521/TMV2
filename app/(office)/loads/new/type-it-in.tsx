@@ -51,6 +51,8 @@ export type TypedStopDraft = {
   address: string;
   timezone: string;
   appt: string;
+  /** A date with no time, from the paper: the whole of that day. */
+  allDay?: boolean;
   reference: string;
 };
 
@@ -72,12 +74,13 @@ function pickupsFirst<T extends { type: Kind }>(stops: readonly T[]): T[] {
   return [...stops.filter((stop) => stop.type === 'pickup'), ...stops.filter((stop) => stop.type === 'delivery')];
 }
 
-/** "Dec 18, 09:00" from "2026-12-18T09:00": the dock's own clock, as typed. */
-function apptWords(appt: string): string {
+/** "Dec 18, 09:00" from "2026-12-18T09:00": the dock's own clock, as typed. "Dec 22 · any time" for a date alone. */
+function apptWords(appt: string, allDay = false): string {
   const [day, time] = appt.split('T');
   const at = new Date(`${day}T00:00:00Z`);
   if (day === undefined || Number.isNaN(at.getTime())) return 'No appointment';
   const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(at);
+  if (allDay) return `${date} · any time`;
   return time === undefined ? date : `${date}, ${time.slice(0, 5)}`;
 }
 
@@ -237,6 +240,7 @@ export function TypeItIn({
           address: stop.address,
           timezone: stop.timezone,
           appt: stop.appt,
+          allDay: stop.allDay === true,
           reference: stop.reference,
         })),
         book,
@@ -376,7 +380,7 @@ export function TypeItIn({
             key={stop.key}
             number={index + 1}
             state="upcoming"
-            label={`${KIND_WORD[stop.type]} · ${stop.appt === '' ? 'No appointment' : apptWords(stop.appt)}`}
+            label={`${KIND_WORD[stop.type]} · ${stop.appt === '' ? 'No appointment' : apptWords(stop.appt, stop.allDay === true)}`}
             title={placeName(stop)}
             detail={
               [
@@ -484,7 +488,8 @@ export function TypeItIn({
               type="datetime-local"
               value={draft.appt}
               aria-label="Stop appointment"
-              onChange={(event) => setD({ appt: event.target.value })}
+              // A time typed in is a time: the stop is no longer "any time that day".
+              onChange={(event) => setD({ appt: event.target.value, allDay: false })}
             />
           </Field>
 

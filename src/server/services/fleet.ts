@@ -14,6 +14,7 @@ import type { Ctx } from '../context';
 import { todayInZone } from '../clock';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
+import { refuseIfOnOpenLoads } from './archive';
 import * as audit from './audit';
 import { getEntitlements } from './entitlements';
 
@@ -241,6 +242,8 @@ export async function saveDriver(ctx: Ctx, input: DriverInput): Promise<string> 
 }
 
 export async function archiveDriver(ctx: Ctx, driverId: string): Promise<void> {
+  await refuseIfOnOpenLoads(ctx, 'driver', driverId);
+
   const { data, error } = await ctx.db
     .from('drivers')
     .update({ archived_at: new Date().toISOString(), status: 'inactive' })
@@ -406,6 +409,8 @@ export async function saveTruck(ctx: Ctx, input: TruckInput): Promise<string> {
 }
 
 export async function archiveTruck(ctx: Ctx, truckId: string): Promise<void> {
+  await refuseIfOnOpenLoads(ctx, 'truck', truckId);
+
   const { data, error } = await ctx.db
     .from('trucks')
     .update({ archived_at: new Date().toISOString(), status: 'inactive' })
@@ -509,6 +514,8 @@ export async function saveTrailer(ctx: Ctx, input: TrailerInput): Promise<string
 }
 
 export async function archiveTrailer(ctx: Ctx, trailerId: string): Promise<void> {
+  await refuseIfOnOpenLoads(ctx, 'trailer', trailerId);
+
   const { data, error } = await ctx.db
     .from('trailers')
     .update({ archived_at: new Date().toISOString(), status: 'inactive' })

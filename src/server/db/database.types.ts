@@ -1490,6 +1490,9 @@ isOneToOne: false
 "tm_create_company_with_owner":
 { Args: { "p_dot_number": string,"p_mc_number": string,"p_name": string,"p_timezone": string }; Returns: string
                            },
+"tm_delete_unused":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
+                           },
 "tm_next_settlement_number":
 { Args: { "p_company_id": string }; Returns: string
                            },

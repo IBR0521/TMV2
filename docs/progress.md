@@ -1,8 +1,59 @@
 # Progress
 
+## Archived means gone everywhere; Restore, and Delete for what was never used
+
+**Status: built, waiting to merge.** 20 December 2026, fix 3 of the seven from
+the owner's walkthrough.
+
+### What was wrong
+
+- Archiving a driver took them off the Fleet list and nothing else: they could
+  still sign in, and archiving somebody on a load still going left that load
+  with a driver nobody could see or pick.
+- Trucks and trailers had no Archive button at all, nothing archived could be
+  brought back, and a record typed in by mistake could not be got rid of.
+- The Archive buttons ignored a refusal: a failed archive simply did nothing.
+
+### What changed
+
+- **Sign-in follows the driver.** Archiving a driver switches off the sign-in
+  linked to them, in the same transaction; restoring switches it back on
+  (trigger in migration 20261220000200). The one driver already archived on the
+  live site is switched off by the same migration.
+- **Not while a load is going.** A driver, truck or trailer on a load that is
+  not delivered or cancelled cannot be archived, nor a customer with such a
+  load; the message names the loads (`src/server/services/archive.ts`).
+- **One Archive button** (`app/(office)/_archive/archive-button.tsx`) on
+  drivers, customers, and now trucks and trailers. It asks first and, when
+  refused, says why instead of doing nothing.
+- **Archived lists with Restore** at the bottom of Drivers, Trucks and
+  trailers, and Customers, shown only once something is archived.
+- **Delete, owner only, for a record nothing points at.** This changes CLAUDE.md
+  rule 2 for master data, at the owner's request (20 December 2026): anything
+  with history (loads, pay, costs, fuel, invoices, payments, a sign-in) still
+  can only be archived. `tm_delete_unused(kind, id)` is SECURITY DEFINER because
+  the tables grant no DELETE to anybody; it takes no company id, checks that the
+  caller is the record's company's owner, refuses anything referenced, and
+  writes `<kind>.deleted` to the audit log. It asks once more in words.
+- The pickers and boards already left archived records out; the names stay on
+  old loads, which is the history being kept.
+
+### Tests
+
+- `tests/rls/archive.test.ts`: sign-in off and back on; refused on a load
+  still going, with its number; listing and restoring; delete for the owner
+  only, never with history, never another carrier's, four kinds only.
+- `tests/e2e/archiving.spec.ts`: a truck archived, found, restored, archived
+  again and deleted.
+- `function-grants.test.ts` lists `tm_delete_unused`.
+
+### Needs doing on the live database
+
+- Migration 20261220000200 has to be pushed after merging.
+
 ## Everything that can be added can be changed; stops in driving order
 
-**Status: built, waiting to merge.** 20 December 2026, fixes 2 and 4 of the
+**Status: merged (#40); migration 20261220000100 live 20 December 2026.** Fixes 2 and 4 of the
 seven from the owner's walkthrough (they share the stops panel, so they ship
 together).
 
@@ -44,10 +95,6 @@ together).
   rate is the new sum; a later pickup lands before the delivery, a stop moves
   and is edited; a contact, a cost (and its removal) and paperwork are changed.
 - `function-grants.test.ts` lists `tm_order_stops`.
-
-### Needs doing on the live database
-
-- Migration 20261220000100 has to be pushed after merging, like the others.
 
 ## Sign-up, email links and invitations
 

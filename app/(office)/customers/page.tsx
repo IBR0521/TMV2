@@ -15,6 +15,7 @@ import { customerTypeLabel, paymentTermsLabel } from '@/domain/customers';
 import { paySpeedLabel, type PayRecord } from '@/domain/pay-speed';
 import { requireSection } from '@/server/guard';
 import { listCustomers, type CustomerRow } from '@/server/services/customers';
+import { ArchivedPanel } from '../_archive/archived-panel';
 import { listFacilities } from '@/server/services/facilities';
 import { getInvoicingSettings } from '@/server/services/invoicing-settings';
 import { payRecordsFor } from '@/server/services/billing';
@@ -148,6 +149,8 @@ export default async function CustomersPage() {
           <DataTable columns={columnsFor(settings.defaultTermsDays, pay)} rows={customers} rowKey={(customer) => customer.id} />
         )}
       </Panel>
+
+      <ArchivedPanel ctx={ctx} kind="customer" />
     </>
   );
 }

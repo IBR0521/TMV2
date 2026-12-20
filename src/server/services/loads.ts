@@ -11,6 +11,7 @@ import {
 import { isNewOrder, moveStop, pickupsFirst } from '@/domain/stop-order';
 import { instantFromWallClock } from '@/domain/time';
 import { cityOf } from '@/domain/facilities';
+import { isLate, loadOutlook, type LoadOutlook } from '@/domain/deadline';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
@@ -62,6 +63,11 @@ export type LoadRow = {
    * is all the office can know; it does not mean the truck is not moving.
    */
   nextStop: { name: string | null; apptStart: string | null; zone: string; late: boolean } | null;
+  /**
+   * What the deadlines say (src/domain/deadline.ts): late stops, when the
+   * truck should reach each one, and the first deadline it will miss.
+   */
+  outlook: LoadOutlook;
 };
 
 export type StopRow = {
@@ -261,9 +267,15 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
 
   const facilities = await ctx.db
     .from('facilities')
-    .select('id, name, address')
+    .select('id, name, address, lat, lng')
     .eq('company_id', ctx.companyId);
   if (facilities.error) fail(facilities.error, 'The facilities could not be read.');
+  const facilityPlace = new Map(
+    facilities.data.flatMap((row) =>
+      row.lat === null || row.lng === null ? [] : [[row.id, { lat: row.lat, lng: row.lng }] as const],
+    ),
+  );
+  const now = new Date();
 
   const customerName = new Map(customers.data.map((row) => [row.id, row.name] as const));
   const driverName = new Map(drivers.data.map((row) => [row.id, row.name] as const));
@@ -332,11 +344,24 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
               name: heading.facility_id === null ? null : facilityName.get(heading.facility_id) ?? null,
               apptStart: heading.appt_start,
               zone: heading.timezone,
-              late:
-                heading.arrived_at === null
-                && heading.appt_start !== null
-                && new Date(heading.appt_start).getTime() < Date.now(),
+              // Late by its deadline, not by the start of its window.
+              late: isLate(
+                { apptStart: heading.appt_start, apptEnd: heading.appt_end, arrivedAt: heading.arrived_at },
+                now,
+              ),
             },
+      outlook: loadOutlook(
+        ownStops.map((stop) => ({
+          seq: stop.seq,
+          apptStart: stop.appt_start,
+          apptEnd: stop.appt_end,
+          arrivedAt: stop.arrived_at,
+          departedAt: stop.departed_at,
+          place: stop.facility_id === null ? null : (facilityPlace.get(stop.facility_id) ?? null),
+        })),
+        row.total_miles,
+        now,
+      ),
       estimate: estimateProfit({
         charges: ownCharges,
         miles: row.total_miles,

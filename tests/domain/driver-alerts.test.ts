@@ -106,3 +106,20 @@ describe('the catalogue', () => {
     expect(defaultModeFor('stop.rescheduled.tell_driver')).toBe('auto');
   });
 });
+
+describe('a deadline in the notification', () => {
+  const body = (stop: { name: string; apptStart: string | null; apptEnd: string | null; seq: number }) =>
+    notices(loadDispatchedAlertRule, 'load.dispatched', facts({ stop }))[0]?.body;
+
+  it('says the deadline outright', () => {
+    expect(body({ name: 'Store 1738', apptStart: null, apptEnd: '2026-12-23T12:00', seq: 2 })).toBe(
+      'Store 1738, by 12:00 on Dec 23.',
+    );
+    expect(body({ name: 'Store 1738', apptStart: '2026-12-22T08:00', apptEnd: '2026-12-23T12:00', seq: 2 })).toBe(
+      'Store 1738, 08:00 on Dec 22, deadline 12:00 on Dec 23.',
+    );
+    expect(body({ name: 'Store 1738', apptStart: '2026-12-22T00:00', apptEnd: '2026-12-22T23:59', seq: 2 })).toBe(
+      'Store 1738, any time on Dec 22.',
+    );
+  });
+});

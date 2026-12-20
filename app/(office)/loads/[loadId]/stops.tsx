@@ -13,6 +13,7 @@ import {
   Select,
   StopItem,
   Textarea,
+  StatusChip,
 } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { canMove } from '@/domain/stop-order';
@@ -57,6 +58,8 @@ export type StopView = {
   state: 'done' | 'current' | 'upcoming';
   label: string;
   detail: string;
+  /** Orange words when the stop is late or will miss its deadline. */
+  warning: string | null;
 };
 
 export function Stops({
@@ -320,7 +323,16 @@ export function Stops({
             state={stop.state}
             label={stop.label}
             title={stop.facilityName ?? 'Facility not chosen'}
-            detail={stop.detail}
+            detail={
+              stop.warning === null ? (
+                stop.detail
+              ) : (
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <StatusChip tone="warning">{stop.warning}</StatusChip>
+                  {stop.detail}
+                </span>
+              )
+            }
             aside={
               canEdit ? (
                 <>

@@ -1,8 +1,39 @@
 # Progress
 
+## The deadline drives everything
+
+**Status: built, waiting to merge; one migration
+(20261221000100_deadline_reschedules) to push.** 21 December 2026. The owner
+added a deadline and nothing changed: "if deadline is changed or added, then
+whole thing should do its thing based on what changed".
+
+### What was wrong
+
+Every screen worked out "late" for itself, from the appointment alone: the
+board, Today's count and fleet words, the loads list. The deadline was shown
+and then ignored, and the driver was not told when it moved.
+
+### What changed
+
+- src/domain/deadline.ts: one rule. A stop is due at its deadline, or its
+  appointment without one, with 30 minutes' grace. loadOutlook projects when
+  the truck reaches each stop: from what happened (departed/arrived) or the
+  first appointment, legs between geocoded docks × 1.2 scaled to the load's
+  miles (shared evenly when docks are not on the map), 550 miles a day,
+  2 hours a dock, waiting for appointments, never in the past. It stops
+  projecting at a leg it cannot measure.
+- Load page and quick view: a stop says "Late · due …" or "Misses its
+  deadline · gets there about …" in orange.
+- Board: orange "late" or "misses deadline Dec 23 12:00"; the truck stays
+  busy until the later of the deadline and the projected arrival.
+- Today: running-late count and fleet "3 h late" count from the deadline.
+- Loads list: the next stop's Late chip uses the deadline.
+- Driver: the stop.rescheduled trigger fires on appt_end too, and the
+  notification says the deadline ("by 12:00 on Dec 23").
+
 ## A deadline on every stop
 
-**Status: built, waiting to merge.** 21 December 2026. The owner: "where do
+**Status: merged (#50).** 21 December 2026. The owner: "where do
 I add the deadline if it doesn't read it from the document", and it should be
 there when the load is made, not only when editing.
 

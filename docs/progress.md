@@ -1,8 +1,34 @@
 # Progress
 
+## Pickups on top by themselves
+
+**Status: built, waiting to merge.** 20 December 2026. The owner, on a BHK
+load with its pickup thirteenth of fourteen stops: "when it's pick up, it
+should automatically be on the top of the list", not moved there with Up.
+
+### What was wrong
+
+Fix 4 (#40) only placed a newly added pickup in front of the deliveries and
+offered Up and Down for everything else. A load whose stops came off a rate
+con in the printed order kept its pickup near the bottom.
+
+### What changed
+
+- **Always pickups, then deliveries** (`pickupsFirst` in
+  `src/domain/stop-order.ts`), enforced in `saveStop` on every add and every
+  edit (changing a stop from delivery to pickup moves it up) and on removal.
+  Every way a stop is made goes through `saveStop`: the stop form, a typed-in
+  load, a confirmed reading and "use the stops it read".
+- **Up and Down** only reorder pickups among pickups and deliveries among
+  deliveries; the button that would cross over is disabled.
+- **Migration `20261220000400_pickups_first.sql`** puts existing loads in
+  order once, keeping the order within each kind. Delivered and cancelled
+  loads are left as history. On the live site that is one load (the BHK one);
+  one delivered load is out of order and stays so.
+
 ## Maps: placing a dock, and where the trucks are
 
-**Status: built, tested, pull request open.** Branch `maps`, 15 December 2026,
+**Status: merged (#36), 20 December 2026.** Built 15 December 2026,
 at the owner's request: "easier to find or choose addresses" and "show where
 the driver is, from the driver app's GPS".
 
@@ -71,7 +97,7 @@ the driver is, from the driver app's GPS".
   (owner's choice, 15 December 2026).
 ## The office can see when the worker is paused
 
-**Status: built, waiting to merge.** 20 December 2026, fix 6 of the seven from
+**Status: merged (#44); migration live.** 20 December 2026, fix 6 of the seven from
 the owner's walkthrough ("the AI worker").
 
 ### What was wrong

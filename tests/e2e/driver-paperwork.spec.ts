@@ -33,7 +33,10 @@ async function aDriverOnTheRoad(browser: Browser) {
 
   await phonePage.goto(new URL(link).pathname);
   await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+  // A driver lands on the website like everybody else; this test is the
+  // phone app, which opens its own screens at /d.
+  await expect(phonePage).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await phonePage.goto('/d');
 
   return { office, officePage, phone, phonePage };
 }

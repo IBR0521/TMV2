@@ -19,7 +19,8 @@ import {
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
 import { shortDay, wallClockOf } from '@/domain/time';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { DriverLoad } from './driver-load';
 import { getCompany } from '@/server/services/companies';
 import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
@@ -85,6 +86,11 @@ export default async function LoadPage({
   params: Promise<{ loadId: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const driver = await driverOnPage();
+  if (driver !== null) {
+    return <DriverLoad ctx={driver} loadId={(await params).loadId} now={new Date()} />;
+  }
+
   const ctx = await requireSection('loads');
   const { loadId } = await params;
   const { tab } = await searchParams;

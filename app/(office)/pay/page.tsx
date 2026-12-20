@@ -7,7 +7,9 @@ import {
   SearchField,
   SummaryStrip,
 } from '@/ui';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { getContext } from '@/server/context';
+import { DriverPayList } from './driver-pay';
 import { canApprove, listSettlements } from '@/server/services/settlements';
 import { PayActions } from './pay-actions';
 import {
@@ -18,7 +20,11 @@ import {
   type PayView,
 } from './settlements-list';
 
-export const metadata = { title: 'Driver pay' };
+/** A driver sees this section as their own Pay, in the menu and the tab alike. */
+export async function generateMetadata() {
+  const ctx = await getContext();
+  return { title: ctx?.role === 'driver' ? 'Pay' : 'Driver pay' };
+}
 
 /**
  * Settlements (docs/spec/screens.md, row 10).
@@ -33,6 +39,9 @@ export default async function PayPage({
 }: {
   searchParams: Promise<{ view?: string; period?: string }>;
 }) {
+  const driver = await driverOnPage();
+  if (driver !== null) return <DriverPayList ctx={driver} />;
+
   const ctx = await requireSection('pay');
   const { view: asked, period } = await searchParams;
   const view: PayView = asked !== undefined && isPayView(asked) ? asked : 'drafts';

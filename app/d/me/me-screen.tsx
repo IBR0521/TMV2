@@ -136,7 +136,7 @@ export function MeScreen({
             onClick={() =>
               startTransition(async () => {
                 await signOut({});
-                router.replace('/login');
+                router.replace('/login?next=%2Fd');
                 router.refresh();
               })
             }

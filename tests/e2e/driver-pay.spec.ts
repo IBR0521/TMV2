@@ -132,7 +132,10 @@ test('a week of work becomes pay the driver can read', async ({ browser }) => {
 
   await phonePage.goto(new URL(link).pathname);
   await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+  // A driver lands on the website like everybody else; this test is the
+  // phone app, which opens its own screens at /d.
+  await expect(phonePage).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await phonePage.goto('/d');
 
   await phonePage.goto('/d/pay');
   await expect(phonePage.getByText('$241.80').first()).toBeVisible({ timeout: 30_000 });

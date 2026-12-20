@@ -36,6 +36,7 @@ export const questionMyPay = action(
     await questionLine(asDriver(ctx), input.lineId, input.note);
 
     revalidatePath('/d/pay');
+    revalidatePath('/pay', 'layout');
     return { asked: true };
   },
 );

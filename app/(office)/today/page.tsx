@@ -27,6 +27,7 @@ import { GapList } from './gap-list';
 import { SuggestionList } from './suggestion-list';
 import { SuggestionsLive } from './suggestions-live';
 import { TestEventButton } from './test-event-button';
+import { DriverToday } from './driver-today';
 
 export const metadata = { title: 'Today' };
 
@@ -55,6 +56,7 @@ function longDate(now: Date, timeZone: string): string {
 export default async function TodayPage() {
   const ctx = await getContext();
   if (!ctx) redirect(await wherever());
+  if (ctx.role === 'driver') return <DriverToday ctx={ctx} now={new Date()} />;
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -71,8 +73,7 @@ export default async function TodayPage() {
    * platform plan). Each role sees the ones it can close: invoices for whoever
    * has Billing, pay for whoever has Driver pay, PODs for everyone.
    */
-  // A driver never reaches Today (the guard sends them to /d), so no menu.
-  const menu: readonly string[] = ctx.role === 'driver' ? [] : MENU_BY_ROLE[ctx.role];
+  const menu: readonly string[] = MENU_BY_ROLE[ctx.role];
   const missing = (await gaps(ctx, suggestions)).filter((gap) =>
     gap.key.startsWith('invoice:') ? menu.includes('billing')
     : gap.key.startsWith('settlement:') ? menu.includes('pay')

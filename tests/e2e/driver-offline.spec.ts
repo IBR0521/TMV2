@@ -91,10 +91,10 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
 
   await phonePage.goto(new URL(link).pathname);
   await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
-
-  // Accepting lands on /today, which sends a driver to their own app: the
-  // office shell is not theirs to see.
-  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+  // A driver lands on the website like everybody else; this test is the
+  // phone app, which opens its own screens at /d.
+  await expect(phonePage).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await phonePage.goto('/d');
   await expect(phonePage.getByText('Memphis Rail Yard')).toBeVisible({ timeout: 30_000 });
   await expect(phonePage.getByText('Stop 1 of 2 · Pickup')).toBeVisible();
 

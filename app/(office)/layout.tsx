@@ -18,7 +18,17 @@ import { countOpen } from '@/server/services/suggestions';
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
   if (!ctx) redirect(await wherever());
-  if (!isOfficeRole(ctx.role)) redirect('/d');
+
+  // A driver gets the same frame with their own four sections. None of the
+  // office's plan and inbox figures: those are the carrier's business.
+  if (!isOfficeRole(ctx.role)) {
+    const company = await getCompany(ctx);
+    return (
+      <OfficeShell role="driver" companyName={company.name} todayCount={0}>
+        {children}
+      </OfficeShell>
+    );
+  }
 
   const [company, entitlements, openCount, access] = await Promise.all([
     getCompany(ctx),
@@ -36,7 +46,7 @@ export default async function OfficeLayout({ children }: { children: React.React
 
   return (
     <OfficeShell
-      role={ctx.role === 'driver' ? 'dispatcher' : ctx.role}
+      role={ctx.role}
       companyName={company.name}
       todayCount={openCount}
       planLabel={planLabel}

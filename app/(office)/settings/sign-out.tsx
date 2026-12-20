@@ -7,7 +7,7 @@ import { useHydrated } from '@/client/use-hydrated';
 import { signOut } from '@/server/actions/session';
 
 /** Signing out, on the screen where somebody looks for their account. */
-export function SignOut() {
+export function SignOut({ then = '/login' }: { then?: '/login' | '/login?next=%2Fd' } = {}) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
@@ -18,7 +18,7 @@ export function SignOut() {
       onClick={() =>
         startTransition(async () => {
           await signOut({});
-          router.replace('/login');
+          router.replace(then);
           router.refresh();
         })
       }

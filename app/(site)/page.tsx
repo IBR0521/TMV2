@@ -1,5 +1,4 @@
 import { redirect } from 'next/navigation';
-import { isOfficeRole } from '@/domain/roles';
 import { getContext, getSession } from '@/server/context';
 import { HomeSections } from '@/ui/site/sections';
 
@@ -33,7 +32,9 @@ export default async function LandingPage() {
   if (session) {
     const ctx = await getContext();
     if (!ctx) redirect('/onboarding');
-    redirect(isOfficeRole(ctx.role) ? '/today' : '/d');
+    // Everybody, drivers included, lands on the website's Today. The installed
+    // driver app opens its own screens at /d and never comes through here.
+    redirect('/today');
   }
 
   return <HomeSections />;

@@ -1,8 +1,45 @@
 # Progress
 
+## The office can see when the worker is paused
+
+**Status: built, waiting to merge.** 20 December 2026, fix 6 of the seven from
+the owner's walkthrough ("the AI worker").
+
+### What was wrong
+
+The worker ran on the owner's Mac (`pnpm worker:live`). When the Mac slept,
+nothing automatic happened (reading documents, invoices, pay weeks, the
+digest), and the only sign was a document stuck at "Reading it now".
+
+### What changed
+
+- **A heartbeat.** Migration `20261220000300_worker_heartbeat.sql`: one row,
+  `worker_heartbeat.seen_at`. The worker stamps it every minute while taking
+  jobs (`worker/heartbeat.ts`). Signed-in people may read it, nobody but the
+  worker may write it. Not a tenant table: one timestamp, the same for all.
+- **A banner on every office screen** when the stamp is over three minutes
+  old: "Automatic steps are paused. Nothing has run by itself for 2 hours…
+  Loads can still be typed in." (`src/domain/worker-status.ts`, the office
+  layout). A failed read counts as running, so a hiccup does not cry wolf.
+- **New load stops waiting** on a document as soon as the worker is known to
+  be paused, instead of after 45 seconds.
+- **The server.** `scripts/worker-server.sh` already set up a box; it now
+  restarts the worker when run again (that is how to update it), never stops
+  to ask about pnpm, and says to use the session pooler (5432) for
+  `DATABASE_URL`, not 6543, which the job runner cannot use. Tried in a clean
+  Ubuntu 24.04 container: installs, and the worker starts as its own user
+  (stopping only because the secrets file was empty).
+- **docs/ops.md**: the owner's steps, Hetzner account to running worker.
+
+### Still the owner's
+
+- Rent the server and follow docs/ops.md. Until then the banner is honest:
+  it shows whenever the Mac's worker is not running.
+- Push the migration to the live database after merging.
+
 ## A document that is not a rate con is read once
 
-**Status: built, waiting to merge.** 20 December 2026, fix 7 of the seven from
+**Status: merged (#43).** 20 December 2026, fix 7 of the seven from
 the owner's walkthrough (AI cost).
 
 ### What was wrong

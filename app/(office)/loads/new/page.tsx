@@ -5,6 +5,7 @@ import { getCompany } from '@/server/services/companies';
 import { listCustomers } from '@/server/services/customers';
 import { listFacilities } from '@/server/services/facilities';
 import { getRateCon } from '@/server/services/rate-con';
+import { getWorkerStatus } from '@/server/services/worker-status';
 import { plainRefusal } from '@/domain/rate-con';
 import { RateConDrop } from './rate-con-drop';
 import { ReadingPoll } from './reading-poll';
@@ -31,10 +32,11 @@ export default async function NewLoadPage({
   const ctx = await requireRole('loads', ['owner', 'dispatcher']);
   const { document: documentId, typed } = await searchParams;
 
-  const [company, customers, facilities] = await Promise.all([
+  const [company, customers, facilities, worker] = await Promise.all([
     getCompany(ctx),
     listCustomers(ctx),
     listFacilities(ctx),
+    getWorkerStatus(ctx),
   ]);
   const forForm = customers.map((customer) => ({ id: customer.id, name: customer.name }));
   const places = facilities.map((facility) => ({ id: facility.id, name: facility.name }));
@@ -53,8 +55,11 @@ export default async function NewLoadPage({
    * typed into the form below by refreshing on its own.
    */
   // "Type it in instead" while it is being read: nobody has to wait on the reader.
+  // And with the worker known to be paused there is nothing to wait for at all.
+  const waiting = view !== null && (view.status === 'uploaded' || view.status === 'extracting');
   const stalled =
     (view !== null && typed === '1') ||
+    (waiting && worker.paused) ||
     (view !== null &&
     ((view.status === 'uploaded' && view.waitingSeconds > 45) ||
       (view.status === 'extracting' && view.waitingSeconds > 180)));
@@ -133,7 +138,9 @@ export default async function NewLoadPage({
         <Notice tone="warning" label="Not read yet">
           {view.status === 'uploaded'
             ? 'Nothing has started reading this document: the reader is not running right now. '
-            : 'Reading this document is taking far longer than it should. '}
+            : worker.paused
+              ? 'Reading this document stopped: the reader is not running right now. '
+              : 'Reading this document is taking far longer than it should. '}
           Type the load in below, or{' '}
           <TextLink href={`/loads/new?document=${view.documentId}`}>check again</TextLink>.
         </Notice>

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { config as loadEnv } from 'dotenv';
 import { run, type Runner } from 'graphile-worker';
 import { connectionString } from './db';
+import { startHeartbeat } from './heartbeat';
 import { applyDriverFacts } from './tasks/apply-driver-facts';
 import { checkComplianceExpiry } from './tasks/check-compliance-expiry';
 import { checkMaintenanceDue } from './tasks/check-maintenance-due';
@@ -79,6 +80,7 @@ async function main(): Promise<void> {
   // the worker has died is worse than none: the tests waited on it, and the
   // jobs it promised to run were never going to run.
   let consuming = true;
+  let stopping = false;
 
   const health = createServer((request, response) => {
     if (request.url?.startsWith('/health')) {
@@ -103,15 +105,18 @@ async function main(): Promise<void> {
     }
     response.writeHead(404).end();
   });
+  // The same fact, for the website: the office shows "paused" when it stops.
+  const stopBeating = startHeartbeat(() => consuming && !stopping);
+
   health.listen(HEALTH_PORT, '127.0.0.1', () => {
     console.log(`worker: ready, health on http://127.0.0.1:${HEALTH_PORT}/health`);
   });
 
-  let stopping = false;
   const stop = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     console.log(`worker: ${signal}, finishing the job in hand`);
+    stopBeating();
     health.close();
     await runner.stop();
   };
@@ -123,6 +128,7 @@ async function main(): Promise<void> {
     await runner.promise;
   } finally {
     consuming = false;
+    stopBeating();
     health.close();
   }
 

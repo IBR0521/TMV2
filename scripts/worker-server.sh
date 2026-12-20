@@ -29,6 +29,9 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq curl git ca-certificates >/dev/null
 
+# Corepack fetches the pnpm version package.json names; never stop to ask.
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
 echo "==> Node"
 if ! command -v node >/dev/null || [ "$(node -v | cut -c2-3)" -lt 22 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
@@ -62,7 +65,10 @@ if [ ! -f "$ENV_FILE" ]; then
 # the job queue. Keeping them here, on the one machine that needs them, is
 # the whole reason this box exists separately.
 
-# Supabase. The pooled connection (port 6543) for the queue.
+# Supabase. DATABASE_URL is the queue: use the session pooler (port 5432),
+# the same value as in .env.production.local. Not the transaction pooler on
+# 6543 — the job runner listens for new jobs and prepares statements, and
+# that mode allows neither.
 NEXT_PUBLIC_SUPABASE_URL=
 SUPABASE_SERVICE_ROLE_KEY=
 DATABASE_URL=
@@ -108,6 +114,7 @@ Type=simple
 User=truckmates
 WorkingDirectory=$HOME_DIR
 EnvironmentFile=$ENV_FILE
+Environment=COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 ExecStart=/usr/bin/env pnpm worker
 
 # It waits for work, so it should always be waiting. Ten seconds between
@@ -134,6 +141,12 @@ UNIT
 systemctl daemon-reload
 systemctl enable truckmates-worker >/dev/null
 
+# Run again to update: the new code takes over at once.
+if systemctl is-active --quiet truckmates-worker; then
+  systemctl restart truckmates-worker
+  echo "    restarted on the new code"
+fi
+
 cat <<'DONE'
 
 ==> Installed.
@@ -145,6 +158,6 @@ Next, on this box:
   systemctl status truckmates-worker
   journalctl -u truckmates-worker -f
 
-To update it later, run this script again: it pulls the branch, reinstalls
-and leaves /etc/truckmates.env alone.
+To update it later, run this script again: it pulls the branch, reinstalls,
+restarts the worker and leaves /etc/truckmates.env alone.
 DONE

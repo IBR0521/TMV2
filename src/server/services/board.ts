@@ -1,3 +1,4 @@
+import { needsADriver, stillRunningInto } from '@/domain/dispatch';
 import { seenWords } from '@/domain/geofence';
 import type { Ctx } from '../context';
 import { todayInZone } from '../clock';
@@ -163,6 +164,8 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     const from = columnFor(load.firstPickupAt, days, timezone);
     const to = columnFor(load.lastDeliveryAt, days, timezone);
     if (from !== null || to !== null) return true;
+    // Begun before this week and still going: still on its truck.
+    if (stillRunningInto(load, `${days[0]?.date ?? start}T00:00:00Z`)) return true;
     // It may also straddle the whole window: picked up before, delivered after.
     return (
       load.firstPickupAt !== null &&
@@ -288,8 +291,10 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
         blocks: blocksFor(truck.id),
       };
     }),
-    unassigned: live
-      .filter((load) => load.driverId === null)
+    // Every load waiting for a driver, not only those dated this week: one
+    // whose pickup has passed still needs a driver, more urgently if anything.
+    unassigned: loads
+      .filter(needsADriver)
       .sort((a, b) => (a.firstPickupAt ?? '').localeCompare(b.firstPickupAt ?? '')),
     drivers: drivers.data.map((row) => ({ id: row.id, name: row.name })),
     trucksForAssigning: trucks.data.map((row) => ({ id: row.id, unit: row.unit_number })),

@@ -2,6 +2,7 @@ import type { Task } from 'graphile-worker';
 import { weekContaining } from '../../src/domain/pay';
 import { carrierPay, buildWeek, weekToBuild, type Books } from '../../src/server/services/settlements';
 import { serviceDb } from '../db';
+import { everyRow } from '../every-row';
 
 /**
  * The week closing, and every driver's pay drafting itself.
@@ -36,10 +37,12 @@ export const closeTheWeek: Task = async (payload, helpers) => {
       : null;
   const askedDay = typeof day === 'string' ? day : null;
 
-  const { data: companies, error } = await db
-    .from('companies')
-    .select('id, timezone, week_closes_at_hour')
-    .is('archived_at', null);
+  // Asked for by one office: read that carrier only. On the hour: every one.
+  const { data: companies, error } = await everyRow((from, to) => {
+    let query = db.from('companies').select('id, timezone, week_closes_at_hour').is('archived_at', null);
+    if (asked !== null) query = query.eq('id', asked);
+    return query.order('id', { ascending: true }).range(from, to);
+  });
 
   if (error) throw new Error(`companies: ${error.message}`);
 

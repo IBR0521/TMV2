@@ -2,6 +2,7 @@ import type { Task } from 'graphile-worker';
 import { agingBucket } from '../../src/domain/invoice';
 import { todayInZone } from '../../src/server/clock';
 import { serviceDb } from '../db';
+import { everyRow } from '../every-row';
 
 /**
  * The daily check for invoices nobody has paid.
@@ -24,10 +25,9 @@ import { serviceDb } from '../db';
 export const checkOverdueInvoices: Task = async (_payload, helpers) => {
   const db = serviceDb();
 
-  const { data: companies, error } = await db
-    .from('companies')
-    .select('id, timezone')
-    .is('archived_at', null);
+  const { data: companies, error } = await everyRow((from, to) =>
+    db.from('companies').select('id, timezone').is('archived_at', null).order('id', { ascending: true }).range(from, to),
+  );
 
   if (error) throw new Error(`companies: ${error.message}`);
 

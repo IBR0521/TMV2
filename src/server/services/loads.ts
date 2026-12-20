@@ -8,6 +8,7 @@ import {
   rateCents,
   type ProfitEstimate,
 } from '@/domain/load';
+import { isNewOrder, moveStop, placeNewStop } from '@/domain/stop-order';
 import { instantFromWallClock } from '@/domain/time';
 import { cityOf } from '@/domain/facilities';
 import type { Ctx } from '../context';
@@ -679,14 +680,30 @@ export async function saveStop(ctx: Ctx, input: StopInput): Promise<string> {
   };
 
   if (input.id === undefined) {
-    const { data, error } = await ctx.db.from('load_stops').insert(row).select('id').single();
-    if (error) fail(error, 'That stop could not be added. Each stop needs its own number.');
+    // On the end first, under a number nobody has, then into its place: a
+    // pickup in front of the deliveries, a delivery last (src/domain/stop-order).
+    const existing = await stopOrder(ctx, input.loadId);
+    const last = existing.reduce((max, stop) => Math.max(max, stop.seq), 0);
+
+    const { data, error } = await ctx.db
+      .from('load_stops')
+      .insert({ ...row, seq: last + 1 })
+      .select('id')
+      .single();
+    if (error) fail(error, 'That stop could not be added.');
+
+    const order = placeNewStop([...existing, { id: data.id, type: input.type, seq: last + 1 }], data.id);
+    await writeStopOrder(ctx, input.loadId, [...existing.map((stop) => stop.id), data.id], order);
     return data.id;
   }
 
+  // Editing never renumbers: where a stop sits is changed by moving it.
+  const { seq: _unchangedSeq, ...edited } = row;
+  void _unchangedSeq;
+
   const { data, error } = await ctx.db
     .from('load_stops')
-    .update(row)
+    .update(edited)
     .eq('company_id', ctx.companyId)
     .eq('id', input.id)
     .select('id')
@@ -703,11 +720,53 @@ export async function removeStop(ctx: Ctx, stopId: string): Promise<void> {
     .delete()
     .eq('company_id', ctx.companyId)
     .eq('id', stopId)
-    .select('id')
+    .select('id, load_id')
     .maybeSingle();
 
   if (error) fail(error, 'That stop could not be removed.');
   if (data === null) throw new ActionError('That stop no longer exists.');
+
+  // Close the gap, so the stops read 1, 2, 3 again.
+  const remaining = await stopOrder(ctx, data.load_id);
+  const ids = remaining.map((stop) => stop.id);
+  if (remaining.some((stop, index) => stop.seq !== index + 1)) {
+    await writeStopOrder(ctx, data.load_id, [], ids);
+  }
+}
+
+/** A load's stops in their current order. */
+async function stopOrder(
+  ctx: Ctx,
+  loadId: string,
+): Promise<{ id: string; type: 'pickup' | 'delivery'; seq: number }[]> {
+  const { data, error } = await ctx.db
+    .from('load_stops')
+    .select('id, type, seq')
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId)
+    .order('seq', { ascending: true });
+
+  if (error) fail(error, 'The stops could not be read.');
+  return data;
+}
+
+async function writeStopOrder(ctx: Ctx, loadId: string, before: string[], after: string[]): Promise<void> {
+  if (!isNewOrder(before, after)) return;
+  const { error } = await ctx.db.rpc('tm_order_stops', { p_load_id: loadId, p_stop_ids: after });
+  if (error) fail(error, 'The stops could not be put in order.');
+}
+
+/** Moving a stop one place up or down the load. */
+export async function moveLoadStop(
+  ctx: Ctx,
+  loadId: string,
+  stopId: string,
+  direction: 'up' | 'down',
+): Promise<void> {
+  const stops = await stopOrder(ctx, loadId);
+  const ids = stops.map((stop) => stop.id);
+  if (!ids.includes(stopId)) throw new ActionError('That stop is not on this load any more.');
+  await writeStopOrder(ctx, loadId, ids, moveStop(ids, stopId, direction));
 }
 
 /** Arriving and leaving. Detention in phase 3a is worked out from these. */

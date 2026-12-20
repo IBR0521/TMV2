@@ -170,6 +170,16 @@ export const removeStop = action(
   },
 );
 
+export const moveStop = action(
+  z.object({ loadId: z.uuid(), stopId: z.uuid(), direction: z.enum(['up', 'down']) }),
+  DISPATCH,
+  async (ctx, input) => {
+    await loads.moveLoadStop(ctx, input.loadId, input.stopId, input.direction);
+    revalidatePath(`/loads/${input.loadId}`);
+    return { moved: true };
+  },
+);
+
 /** Arriving and leaving a stop, entered by the office until the driver app. */
 export const markStopTime = action(
   z.object({

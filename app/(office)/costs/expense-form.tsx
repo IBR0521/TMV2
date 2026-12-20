@@ -13,12 +13,14 @@ import {
 } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { EXPENSE_CATEGORIES, expenseCategoryLabel } from '@/server/services/costs';
-import { saveExpense } from '@/server/actions/costs';
+import type { ExpenseRow } from '@/server/services/costs';
+import { removeExpense, saveExpense } from '@/server/actions/costs';
 
 export type Pickable = { id: string; label: string };
 
 /**
- * Adding a cost.
+ * Adding a cost, or changing one (opened from Edit on its row; the page keys
+ * this form by the cost, so each opens with its own values).
  *
  * The two flags are a choice rather than two switches, because a cost cannot
  * be both paid back to a driver and charged to them, and a screen that lets
@@ -29,22 +31,26 @@ export function ExpenseForm({
   trucks,
   drivers,
   today,
+  editing = null,
 }: {
   trucks: Pickable[];
   drivers: Pickable[];
   today: string;
+  editing?: ExpenseRow | null;
 }) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [category, setCategory] = useState<string>('tolls');
-  const [spentOn, setSpentOn] = useState(today);
-  const [amount, setAmount] = useState('');
-  const [vendor, setVendor] = useState('');
-  const [truckId, setTruckId] = useState('');
-  const [driverId, setDriverId] = useState('');
-  const [whose, setWhose] = useState<'carrier' | 'reimburse' | 'deduct'>('carrier');
+  const [category, setCategory] = useState<string>(editing?.category ?? 'tolls');
+  const [spentOn, setSpentOn] = useState(editing?.spentOn ?? today);
+  const [amount, setAmount] = useState(editing === null ? '' : (editing.amountCents / 100).toFixed(2));
+  const [vendor, setVendor] = useState(editing?.vendor ?? '');
+  const [truckId, setTruckId] = useState(editing?.truckId ?? '');
+  const [driverId, setDriverId] = useState(editing?.driverId ?? '');
+  const [whose, setWhose] = useState<'carrier' | 'reimburse' | 'deduct'>(
+    editing?.reimburseDriver ? 'reimburse' : editing?.deductDriver ? 'deduct' : 'carrier',
+  );
 
   const [problem, setProblem] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -59,6 +65,10 @@ export function ExpenseForm({
 
     startTransition(async () => {
       const result = await saveExpense({
+        id: editing?.id,
+        // Neither is on this form, so a change keeps what the cost had.
+        loadId: editing?.loadId ?? '',
+        note: editing?.note ?? '',
         category: category as (typeof EXPENSE_CATEGORIES)[number],
         spentOn,
         amount,
@@ -75,9 +85,29 @@ export function ExpenseForm({
         return;
       }
 
+      if (editing !== null) {
+        router.replace('/costs');
+        router.refresh();
+        return;
+      }
+
       setAmount('');
       setVendor('');
       setSaid('Added.');
+      router.refresh();
+    });
+  }
+
+  function remove() {
+    if (editing === null) return;
+    setProblem(null);
+    startTransition(async () => {
+      const result = await removeExpense({ expenseId: editing.id });
+      if (!result.ok) {
+        setProblem(result.error);
+        return;
+      }
+      router.replace('/costs');
       router.refresh();
     });
   }
@@ -180,8 +210,16 @@ export function ExpenseForm({
       </FormGrid>
 
       <FormActions>
+        {editing === null ? null : (
+          <>
+            <Button disabled={pending || !ready} onClick={remove}>
+              Remove
+            </Button>
+            <Button href="/costs">Cancel</Button>
+          </>
+        )}
         <Button variant="primary" disabled={pending || !ready} onClick={save}>
-          {pending ? 'Saving' : 'Add the cost'}
+          {pending ? 'Saving' : editing === null ? 'Add the cost' : 'Save changes'}
         </Button>
       </FormActions>
     </>

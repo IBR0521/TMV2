@@ -84,6 +84,7 @@ const AGREED: Record<string, string> = {
   tm_accept_invitation: 'Accepting an invitation, for auth.uid() only.',
   tm_charge_words: 'What to call a charge with no description. Reads nothing.',
   tm_create_company_with_owner: 'Signup, and it refuses a null auth_user_id().',
+  tm_order_stops: 'Putting a load’s stops in order: INVOKER, so RLS still decides.',
   tm_rate_take: 'The rate limiter. Takes no subject, so only its caller pays.',
 };
 

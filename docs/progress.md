@@ -1,5 +1,54 @@
 # Progress
 
+## Everything that can be added can be changed; stops in driving order
+
+**Status: built, waiting to merge.** 20 December 2026, fixes 2 and 4 of the
+seven from the owner's walkthrough (they share the stops panel, so they ship
+together).
+
+### What was wrong
+
+- Charges, stops, contacts, licence and card records and costs had Add and
+  Remove and nothing else; costs could not even be removed from the screen.
+  Changing a charge's amount added a second line, and the load's profit counted
+  both. The services could already update a record; the screens never asked.
+- A new stop always went on the end, so a pickup typed in after a rate con was
+  read with only its deliveries sat under all of them, and no stop could move.
+
+### What changed
+
+- Charges, stops, contacts and paperwork: each row has Edit, which puts it back
+  in the panel's own form; saving replaces it ("Save changes", with Cancel).
+- Costs: each row has Edit (`/costs?edit=<id>`), which opens the same form as
+  "Change a cost" with Save changes, Cancel and Remove. A cost already on a
+  settlement has no Edit: the correction goes on the next one (rule 3). A
+  receipt read into a cost stays attached when it is corrected by hand.
+- Paperwork keeps its scan when edited; replacing the scan is remove and add.
+- Stops: Up and Down on every stop, and a new pickup goes in front of the
+  deliveries, a new delivery last (`src/domain/stop-order.ts`). Removing a stop
+  closes the gap. Editing a stop keeps its place and its appointment window.
+- `tm_order_stops` (migration 20261220000100): renumbers a load's stops in one
+  transaction, since (load, seq) is unique. SECURITY INVOKER; it refuses a list
+  that is not exactly the load's stops, which is also what another carrier's
+  load looks like through RLS.
+- Check calls stay add and remove: each is a timestamped note, and a wrong one
+  is replaced, not rewritten.
+- The two driver browser tests that waited on one page load now reload the
+  office list until the load moves; they failed by timing on the #39 run.
+
+### Tests
+
+- `tests/domain/stop-order.test.ts`, `tests/rls/stop-order.test.ts` (own
+  carrier orders; a short or doubled list, another carrier and a driver cannot).
+- `tests/e2e/changing-records.spec.ts`: a charge changed stays one line and the
+  rate is the new sum; a later pickup lands before the delivery, a stop moves
+  and is edited; a contact, a cost (and its removal) and paperwork are changed.
+- `function-grants.test.ts` lists `tm_order_stops`.
+
+### Needs doing on the live database
+
+- Migration 20261220000100 has to be pushed after merging, like the others.
+
 ## Sign-up, email links and invitations
 
 **Status: merged (#39).** 20 December 2026, the first of seven

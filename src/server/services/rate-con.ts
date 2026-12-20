@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   checkDraft,
+  draftRateCents,
   matchCustomer,
   matchFacility,
   normalizeMc,
@@ -685,4 +686,75 @@ export async function useTheReading(
   });
 
   return { stops: made, filled };
+}
+
+// ---------------------------------------------------------------------------
+// A refused reading, into the form that types a load in
+// ---------------------------------------------------------------------------
+/** One stop of the New load form, filled from what the document says. */
+export type FormStop = {
+  type: 'pickup' | 'delivery';
+  /** A saved facility's id, "new" for a place made on saving, or "" when it could not be told. */
+  place: string;
+  name: string;
+  address: string;
+  timezone: string;
+  /** "2026-12-18T09:00", as a datetime-local field takes it. */
+  appt: string;
+  reference: string;
+};
+
+/**
+ * What the form starts with when the checks refused a reading.
+ *
+ * The owner, 20 December 2026: the reader had found fourteen stops and the
+ * form still asked for a pickup and a delivery from scratch, with the
+ * deliveries sitting in a table above it. The form now starts with every stop
+ * it found, already matched to a saved place where there is one and otherwise
+ * a new place with the name, address and time zone off the document, so the
+ * only things left to type are the things the document did not have.
+ * Nothing is saved until the person saves the load.
+ */
+export async function formFromReading(
+  ctx: Ctx,
+  reading: RateConDraft,
+): Promise<{ stops: FormStop[]; rate: string }> {
+  const [facilities, company] = await Promise.all([listFacilities(ctx), getCompany(ctx)]);
+  const docks = facilities.map((facility) => ({
+    id: facility.id,
+    name: facility.name,
+    address: facility.address,
+  }));
+
+  const stops = (reading.stops ?? []).map((stop): FormStop => {
+    const matched = matchFacility(stop, docks);
+    const address = addressOf(stop);
+    const place = matched ?? (stop.name !== null && address !== '' ? 'new' : '');
+    return {
+      type: stop.type,
+      place,
+      name: matched === null ? (stop.name ?? '') : '',
+      address: matched === null ? address : '',
+      timezone: zoneForState(stop.state, company.timezone),
+      appt: stop.apptStart === null ? '' : stop.apptStart.slice(0, 16),
+      reference: stop.reference ?? '',
+    };
+  });
+
+  // The money only when the money passed its own check: lines that do not
+  // add up to the printed total are not a rate anybody should book on.
+  const broken = new Set(checkDraft(reading).problems.map((problem) => problem.field.split('.')[0]));
+  const cents = draftRateCents(reading);
+  const rate =
+    broken.has('charges') || cents <= 0
+      ? ''
+      : `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+
+  return {
+    stops: [
+      ...stops.filter((stop) => stop.type === 'pickup'),
+      ...stops.filter((stop) => stop.type === 'delivery'),
+    ],
+    rate,
+  };
 }

@@ -1,5 +1,29 @@
 # Progress
 
+## The form takes what the reader found, and any number of stops
+
+**Status: built, waiting to merge** (on top of "Pickups on top by
+themselves"). 20 December 2026. The owner, on a refused reading with
+thirteen deliveries listed above the form: the form still demanded a pickup
+and a delivery from scratch, and typing several deliveries meant one at a
+time, save, and back.
+
+### What changed
+
+- **Stops are a list** on New load (`app/(office)/loads/new/type-it-in.tsx`):
+  each stop a row with Edit and Remove, pickups always on top, and one editor
+  under the list. "Add delivery" puts the stop on the list and leaves the
+  editor empty and ready for the next; nothing is saved until the load is.
+  A stop typed in but not added yet still goes with the load.
+- **A refused reading fills the form** (`formFromReading` in
+  `src/server/services/rate-con.ts`): every stop it found, matched to a saved
+  place or as a new place with the name, address and time zone off the
+  document; the broker as a new customer when it is not one yet; the rate
+  when the money passed its check. The stops are no longer shown twice.
+- `typeInLoad` takes `stops: [...]` instead of one pickup and one delivery;
+  booking needs a customer, a rate, a pickup, a delivery, and a place for
+  every stop. The same new place twice on one load is made once.
+
 ## Pickups on top by themselves
 
 **Status: built, waiting to merge.** 20 December 2026. The owner, on a BHK

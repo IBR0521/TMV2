@@ -9,9 +9,11 @@ import {
   FormActions,
   FormGrid,
   Input,
+  Notice,
   Panel,
   PanelHeader,
   Select,
+  StopItem,
   Textarea,
 } from '@/ui';
 import { CUSTOMER_TYPES, customerTypeLabel, type CustomerType } from '@/domain/customers';
@@ -20,22 +22,29 @@ import { useHydrated } from '@/client/use-hydrated';
 import { typeInLoad } from '@/server/actions/loads';
 
 /**
- * A load typed in whole: who, the pickup, the delivery, the rate.
+ * A load typed in whole: who, the rate, and every stop.
  *
  * This is the way to add a load that does not depend on anything else
- * working — not the reader, not the worker. It used to make an empty draft
- * and send the person to the load to add each stop and charge separately, from
- * places that had to be saved on another screen first; when the reader was
- * down that was the only way, and it felt like no way at all (owner's
- * walkthrough, 20 December 2026). A new customer or place is typed in right
- * here. More stops and extra charges go on the load afterwards.
+ * working — not the reader, not the worker. A new customer or place is typed
+ * in right here.
  *
- * Save as booked is the one primary button. Save as draft is for a load still
- * being arranged; it asks for nothing.
+ * Stops are a list, as many as the load has (owner, 20 December 2026: one
+ * delivery, save, come back for the next, was a waste of time). The editor
+ * under the list stays open after "Add delivery", empty and ready for the
+ * next one. Pickups always sit above deliveries.
+ *
+ * When the reader found stops but the checks refused the reading, the list
+ * starts with all of them, matched to saved places or as new places off the
+ * document, so the only thing left to type is what the document did not have.
+ *
+ * Save as booked is the one primary button. Save as draft asks for nothing.
  */
 type Option = { id: string; name: string };
+type Kind = 'pickup' | 'delivery';
 
-type StopState = {
+export type TypedStopDraft = {
+  type: Kind;
+  /** A saved facility id, "new", or "" for not decided yet. */
   place: string;
   name: string;
   address: string;
@@ -44,20 +53,37 @@ type StopState = {
   reference: string;
 };
 
-const EMPTY_STOP: StopState = {
-  place: '',
-  name: '',
-  address: '',
-  timezone: 'America/Chicago',
-  appt: '',
-  reference: '',
-};
-
 export type TypeItInPrefill = {
   customerId?: string | null;
+  /** The broker the document names, when it is nobody on the customer list yet. */
+  newCustomerName?: string | null;
   brokerRef?: string | null;
   totalMiles?: number | null;
+  rate?: string;
+  stops?: TypedStopDraft[];
 };
+
+type ListedStop = TypedStopDraft & { key: number };
+
+const KIND_WORD: Record<Kind, string> = { pickup: 'Pickup', delivery: 'Delivery' };
+
+function pickupsFirst<T extends { type: Kind }>(stops: readonly T[]): T[] {
+  return [...stops.filter((stop) => stop.type === 'pickup'), ...stops.filter((stop) => stop.type === 'delivery')];
+}
+
+/** "Dec 18, 09:00" from "2026-12-18T09:00": the dock's own clock, as typed. */
+function apptWords(appt: string): string {
+  const [day, time] = appt.split('T');
+  const at = new Date(`${day}T00:00:00Z`);
+  if (day === undefined || Number.isNaN(at.getTime())) return 'No appointment';
+  const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(at);
+  return time === undefined ? date : `${date}, ${time.slice(0, 5)}`;
+}
+
+/** Nothing in the editor worth keeping. */
+function isBlank(stop: TypedStopDraft): boolean {
+  return stop.place === '' && stop.appt === '' && stop.reference.trim() === '';
+}
 
 export function TypeItIn({
   customers,
@@ -78,26 +104,120 @@ export function TypeItIn({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  const [customer, setCustomer] = useState(prefill?.customerId ?? '');
-  const [newCustomerName, setNewCustomerName] = useState('');
+  const [customer, setCustomer] = useState(
+    prefill?.customerId ?? (prefill?.newCustomerName ? 'new' : ''),
+  );
+  const [newCustomerName, setNewCustomerName] = useState(prefill?.newCustomerName ?? '');
   const [newCustomerType, setNewCustomerType] = useState<CustomerType>('broker');
   const [brokerRef, setBrokerRef] = useState(prefill?.brokerRef ?? '');
-  const [rate, setRate] = useState('');
+  const [rate, setRate] = useState(prefill?.rate ?? '');
   const [totalMiles, setTotalMiles] = useState(
     prefill?.totalMiles === null || prefill?.totalMiles === undefined ? '' : String(prefill.totalMiles),
   );
   const [notes, setNotes] = useState('');
+
   const startZone = US_TIMEZONES.some((entry) => entry.zone === companyTimezone)
     ? companyTimezone
-    : EMPTY_STOP.timezone;
-  const [pickup, setPickup] = useState<StopState>({ ...EMPTY_STOP, timezone: startZone });
-  const [delivery, setDelivery] = useState<StopState>({ ...EMPTY_STOP, timezone: startZone });
+    : 'America/Chicago';
+  const blank = (type: Kind): TypedStopDraft => ({
+    type,
+    place: '',
+    name: '',
+    address: '',
+    timezone: startZone,
+    appt: '',
+    reference: '',
+  });
+
+  const [stops, setStops] = useState<ListedStop[]>(() =>
+    pickupsFirst(prefill?.stops ?? []).map((stop, index) => ({ ...stop, key: index })),
+  );
+  const [nextKey, setNextKey] = useState((prefill?.stops ?? []).length);
+  const nextKind = (list: readonly TypedStopDraft[]): Kind =>
+    list.some((stop) => stop.type === 'pickup') ? 'delivery' : 'pickup';
+  const [draft, setDraft] = useState<TypedStopDraft>(() => blank(nextKind(prefill?.stops ?? [])));
+  /** The listed stop being changed in the editor, or null when adding. */
+  const [editingKey, setEditingKey] = useState<number | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const first = (key: string): string | undefined => fieldErrors[key]?.[0];
+  const placeName = (stop: TypedStopDraft): string =>
+    stop.place === 'new'
+      ? stop.name || 'A new place'
+      : (facilities.find((facility) => facility.id === stop.place)?.name ?? 'Where: not decided yet');
+
+  /** Why the editor's stop cannot go on the list yet, or null. */
+  function problemWith(stop: TypedStopDraft): string | null {
+    if (stop.place === 'new') {
+      if (stop.name.trim() === '') return 'Enter the name of the place.';
+      if (stop.address.trim() === '') return 'Enter the address.';
+    }
+    return null;
+  }
+
+  function putDraft() {
+    const problem = problemWith(draft);
+    if (problem !== null) {
+      setDraftError(problem);
+      return;
+    }
+    setDraftError(null);
+    if (editingKey !== null) {
+      setStops((list) =>
+        pickupsFirst(list.map((stop) => (stop.key === editingKey ? { ...draft, key: editingKey } : stop))),
+      );
+      setEditingKey(null);
+      setDraft(blank(nextKind(stops)));
+      return;
+    }
+    const added = [...stops, { ...draft, key: nextKey }];
+    setStops(pickupsFirst(added));
+    setNextKey(nextKey + 1);
+    // Ready for the next one: once there is a pickup, that is a delivery,
+    // and delivery after delivery after that.
+    setDraft(blank(nextKind(added)));
+  }
+
+  function edit(stop: ListedStop) {
+    setDraftError(null);
+    setEditingKey(stop.key);
+    setDraft({ ...stop });
+  }
+
+  function cancelEdit() {
+    setDraftError(null);
+    setEditingKey(null);
+    setDraft(blank(nextKind(stops)));
+  }
+
+  function remove(key: number) {
+    const left = stops.filter((stop) => stop.key !== key);
+    setStops(left);
+    if (editingKey === key) {
+      setEditingKey(null);
+      setDraft(blank(nextKind(left)));
+    }
+  }
 
   function save(book: boolean) {
     setError(null);
     setFieldErrors({});
+
+    // A stop typed into the editor but not added yet is still meant: it goes
+    // with the rest rather than being lost on the way to the load.
+    let list: TypedStopDraft[] = stops;
+    if (editingKey !== null) {
+      list = stops.map((stop) => (stop.key === editingKey ? draft : stop));
+    } else if (!isBlank(draft)) {
+      const problem = problemWith(draft);
+      if (problem !== null) {
+        setDraftError(problem);
+        return;
+      }
+      list = [...stops, draft];
+    }
+    const ordered = pickupsFirst(list);
+
     startTransition(async () => {
       const result = await typeInLoad({
         customer,
@@ -107,18 +227,15 @@ export function TypeItIn({
         rate,
         totalMiles,
         notes,
-        pickupPlace: pickup.place,
-        pickupName: pickup.name,
-        pickupAddress: pickup.address,
-        pickupTimezone: pickup.timezone,
-        pickupAppt: pickup.appt,
-        pickupRef: pickup.reference,
-        deliveryPlace: delivery.place,
-        deliveryName: delivery.name,
-        deliveryAddress: delivery.address,
-        deliveryTimezone: delivery.timezone,
-        deliveryAppt: delivery.appt,
-        deliveryRef: delivery.reference,
+        stops: ordered.map((stop) => ({
+          type: stop.type,
+          place: stop.place,
+          name: stop.name,
+          address: stop.address,
+          timezone: stop.timezone,
+          appt: stop.appt,
+          reference: stop.reference,
+        })),
         book,
         fromDocumentId,
       });
@@ -132,95 +249,24 @@ export function TypeItIn({
     });
   }
 
-  function stopPanel(
-    prefix: 'pickup' | 'delivery',
-    stop: StopState,
-    change: (next: StopState) => void,
-  ) {
-    const title = prefix === 'pickup' ? 'Pickup' : 'Delivery';
-    const set = (patch: Partial<StopState>) => change({ ...stop, ...patch });
-    return (
-      <Panel label={title}>
-        <PanelHeader title={title} />
-        <FormGrid>
-          <Field
-            label="Where"
-            hint={stop.place === 'new' ? 'Saved as a place, so next time it is in the list.' : undefined}
-            error={first(`${prefix}Place`)}
-          >
-            <Select
-              value={stop.place}
-              aria-label={`${title} place`}
-              onChange={(event) => set({ place: event.target.value })}
-            >
-              <option value="">Not decided yet</option>
-              {facilities.map((facility) => (
-                <option key={facility.id} value={facility.id}>
-                  {facility.name}
-                </option>
-              ))}
-              <option value="new">A new place…</option>
-            </Select>
-          </Field>
-
-          <Field label="Appointment" hint="The time at the dock, local to the dock." error={first(`${prefix}Appt`)}>
-            <Input
-              type="datetime-local"
-              value={stop.appt}
-              aria-label={`${title} appointment`}
-              onChange={(event) => set({ appt: event.target.value })}
-            />
-          </Field>
-
-          {stop.place === 'new' ? (
-            <>
-              <Field label="Name of the place" error={first(`${prefix}Name`)}>
-                <Input
-                  value={stop.name}
-                  aria-label={`${title} name`}
-                  placeholder="Sysco Houston DC"
-                  onChange={(event) => set({ name: event.target.value })}
-                />
-              </Field>
-
-              <Field label="Time zone" error={first(`${prefix}Timezone`)}>
-                <Select
-                  value={stop.timezone}
-                  aria-label={`${title} time zone`}
-                  onChange={(event) => set({ timezone: event.target.value })}
-                >
-                  {US_TIMEZONES.map((entry) => (
-                    <option key={entry.zone} value={entry.zone}>
-                      {entry.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
-              <Field label="Address" error={first(`${prefix}Address`)}>
-                <Input
-                  value={stop.address}
-                  aria-label={`${title} address`}
-                  placeholder="10710 Greens Crossing Blvd, Houston, TX 77038"
-                  onChange={(event) => set({ address: event.target.value })}
-                />
-              </Field>
-            </>
-          ) : null}
-
-          <Field label="Their reference" hint="PU or delivery number." error={first(`${prefix}Ref`)}>
-            <Input
-              value={stop.reference}
-              aria-label={`${title} reference`}
-              onChange={(event) => set({ reference: event.target.value })}
-            />
-          </Field>
-        </FormGrid>
-      </Panel>
-    );
-  }
-
+  const setD = (patch: Partial<TypedStopDraft>) => setDraft({ ...draft, ...patch });
   const general = Object.keys(fieldErrors).length === 0 ? (error ?? undefined) : undefined;
+
+  // Stop problems from the server, said once, in words, under the list.
+  const stopProblems = Object.entries(fieldErrors)
+    .filter(([key]) => key === 'stops' || key.startsWith('stops.'))
+    .flatMap(([key, messages]) => {
+      const index = Number(key.split('.')[1]);
+      if (Number.isNaN(index)) return messages;
+      const stop = pickupsFirst(stops)[index];
+      const which = stop === undefined ? `Stop ${index + 1}` : `Stop ${index + 1} (${placeName(stop)})`;
+      return messages.map((message) => `${which}: ${message}`);
+    });
+
+  const pickups = stops.filter((stop) => stop.type === 'pickup').length;
+  const deliveries = stops.length - pickups;
+  const adding = editingKey === null;
+  const kindWord = KIND_WORD[draft.type];
 
   return (
     <>
@@ -288,8 +334,148 @@ export function TypeItIn({
         </FormGrid>
       </Panel>
 
-      {stopPanel('pickup', pickup, setPickup)}
-      {stopPanel('delivery', delivery, setDelivery)}
+      <Panel label="Stops">
+        <PanelHeader
+          title="Stops"
+          count={
+            stops.length === 0
+              ? undefined
+              : `${pickups} pickup${pickups === 1 ? '' : 's'} · ${deliveries} deliver${deliveries === 1 ? 'y' : 'ies'}`
+          }
+        />
+
+        {pickupsFirst(stops).map((stop, index) => (
+          <StopItem
+            key={stop.key}
+            number={index + 1}
+            state="upcoming"
+            label={`${KIND_WORD[stop.type]} · ${stop.appt === '' ? 'No appointment' : apptWords(stop.appt)}`}
+            title={placeName(stop)}
+            detail={
+              [
+                stop.place === 'new' ? `New place · ${stop.address}` : null,
+                stop.reference === '' ? null : `Ref ${stop.reference}`,
+              ]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+            aside={
+              <>
+                <Button
+                  size="sm"
+                  aria-label={`Edit stop ${index + 1}`}
+                  disabled={pending || !ready || editingKey === stop.key}
+                  onClick={() => edit(stop)}
+                >
+                  {editingKey === stop.key ? 'Editing' : 'Edit'}
+                </Button>
+                <Button
+                  size="sm"
+                  aria-label={`Remove stop ${index + 1}`}
+                  disabled={pending || !ready}
+                  onClick={() => remove(stop.key)}
+                >
+                  Remove
+                </Button>
+              </>
+            }
+          />
+        ))}
+
+        {stopProblems.length === 0 ? null : (
+          <Notice tone="warning" label="Stops">
+            {stopProblems.join(' ')}
+          </Notice>
+        )}
+
+        <FormGrid>
+          <Field label="Pickup or delivery">
+            <Select
+              value={draft.type}
+              aria-label="Pickup or delivery"
+              onChange={(event) => setD({ type: event.target.value as Kind })}
+            >
+              <option value="pickup">Pickup</option>
+              <option value="delivery">Delivery</option>
+            </Select>
+          </Field>
+
+          <Field
+            label="Where"
+            hint={draft.place === 'new' ? 'Saved as a place, so next time it is in the list.' : undefined}
+            error={draftError ?? undefined}
+          >
+            <Select value={draft.place} aria-label="Stop place" onChange={(event) => setD({ place: event.target.value })}>
+              <option value="">Not decided yet</option>
+              {facilities.map((facility) => (
+                <option key={facility.id} value={facility.id}>
+                  {facility.name}
+                </option>
+              ))}
+              <option value="new">A new place…</option>
+            </Select>
+          </Field>
+
+          {draft.place === 'new' ? (
+            <>
+              <Field label="Name of the place">
+                <Input
+                  value={draft.name}
+                  aria-label="Stop name"
+                  placeholder="Sysco Houston DC"
+                  onChange={(event) => setD({ name: event.target.value })}
+                />
+              </Field>
+
+              <Field label="Address">
+                <Input
+                  value={draft.address}
+                  aria-label="Stop address"
+                  placeholder="10710 Greens Crossing Blvd, Houston, TX 77038"
+                  onChange={(event) => setD({ address: event.target.value })}
+                />
+              </Field>
+
+              <Field label="Time zone">
+                <Select
+                  value={draft.timezone}
+                  aria-label="Stop time zone"
+                  onChange={(event) => setD({ timezone: event.target.value })}
+                >
+                  {US_TIMEZONES.map((entry) => (
+                    <option key={entry.zone} value={entry.zone}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          ) : null}
+
+          <Field label="Appointment" hint="The time at the dock, local to the dock.">
+            <Input
+              type="datetime-local"
+              value={draft.appt}
+              aria-label="Stop appointment"
+              onChange={(event) => setD({ appt: event.target.value })}
+            />
+          </Field>
+
+          <Field label="Their reference" hint="PU or delivery number.">
+            <Input
+              value={draft.reference}
+              aria-label="Stop reference"
+              onChange={(event) => setD({ reference: event.target.value })}
+            />
+          </Field>
+        </FormGrid>
+        <FormActions>
+          {adding ? null : <Button onClick={cancelEdit}>Cancel</Button>}
+          <Button disabled={pending || !ready} onClick={putDraft}>
+            {adding ? `Add ${kindWord.toLowerCase()}` : 'Save stop'}
+          </Button>
+        </FormActions>
+      </Panel>
 
       <Panel label="Notes and save">
         <FormGrid columns={1}>

@@ -102,7 +102,7 @@ AI only turns a document into a structured draft; code validates it and a person
 1. **Upload.** The file is stored and hashed. The same file uploaded twice reuses the first result at no cost.
 2. **Quota check.** The worker checks this month's ai_usage against the plan's quota. Over quota means manual entry, never a surprise bill.
 3. **Extract.** The PDF or photo goes to claude-haiku-5-5 with a strict output schema per document kind (rate con, BOL, POD, receipt, lumper).
-4. **Validate in code.** Schema check plus business checks: dates in order, rate equals the sum of charges, known state codes. One failure triggers a single retry on claude-sonnet-5-5; a second failure falls back to manual entry.
+4. **Validate in code.** Schema check plus business checks: dates in order, rate equals the sum of charges, known state codes. One failure triggers a single retry on claude-sonnet-5-5; a second failure falls back to manual entry. A document that has no rate, or no stops at all, is not retried: the reading was right, the document is not a rate con.
 5. **Match.** Broker, facilities and load are matched to existing records by MC number, address and reference number. Unmatched ones become "create new?" choices.
 6. **Review.** The person sees the draft with uncertain fields highlighted, fixes them and confirms. Corrections are saved to tune prompts later.
 

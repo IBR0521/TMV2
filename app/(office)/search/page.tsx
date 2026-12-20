@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Button, EmptyState, ListRow, PageHeader, Panel, PanelHeader, SearchField, TextLink } from '@/ui';
 import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
@@ -30,6 +30,8 @@ export default async function SearchPage({
 }) {
   const ctx = await getContext();
   if (ctx === null) redirect(await wherever());
+  // Search reaches the whole carrier; a driver's world is their own loads.
+  if (ctx.role === 'driver') notFound();
 
   const { q } = await searchParams;
   const results = await search(ctx, q ?? '');

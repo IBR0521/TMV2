@@ -11,7 +11,8 @@ export const metadata = { title: 'Me' };
 /** D5, Me (docs/spec/screens.md). */
 export default async function MePage() {
   const ctx = await getContext();
-  if (ctx === null) redirect('/login');
+  // Back here after signing in: the app is not the website (src/nav.ts).
+  if (ctx === null) redirect('/login?next=%2Fd%2Fme');
   if (isOfficeRole(ctx.role)) redirect('/today');
   // A driver login linked to no driver: say so, rather than loop through sign-in.
   if (ctx.driverId === null) return <NotLinked ctx={ctx} />;

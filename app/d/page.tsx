@@ -16,7 +16,8 @@ export const metadata = { title: 'My loads' };
  */
 export default async function DriverPage() {
   const ctx = await getContext();
-  if (ctx === null) redirect('/login');
+  // Back here after signing in: the app is not the website (src/nav.ts).
+  if (ctx === null) redirect('/login?next=%2Fd');
 
   // The office has its own app. An owner who is also set up as a driver lands
   // here only by asking for it, and gets sent back.

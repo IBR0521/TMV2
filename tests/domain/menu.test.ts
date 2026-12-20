@@ -45,6 +45,15 @@ describe('the office menu', () => {
     expect(keys).not.toContain('dispatch');
   });
 
+  it('shows a driver their own four: Today, Loads, Pay and Settings', () => {
+    expect(menuFor('driver').map((item) => [item.key, item.label])).toEqual([
+      ['today', 'Today'],
+      ['loads', 'Loads'],
+      ['pay', 'Pay'],
+      ['settings', 'Settings'],
+    ]);
+  });
+
   it('keeps hidden sections out of a role menu entirely', () => {
     expect(MENU_BY_ROLE.dispatcher).not.toContain('billing');
     expect(MENU_BY_ROLE.accounting).not.toContain('dispatch');

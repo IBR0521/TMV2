@@ -27,7 +27,7 @@ export function MobileNav({
   todayCount,
   planLabel,
 }: {
-  role: Exclude<Role, "driver">;
+  role: Role;
   active: NavKey;
   companyName: string;
   todayCount?: number;

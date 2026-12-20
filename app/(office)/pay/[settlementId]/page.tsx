@@ -17,7 +17,8 @@ import {
   StatusChip,
 } from '@/ui';
 import { payBasisLabel, type PayBasis } from '@/domain/pay';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { DriverSettlement } from '../driver-pay';
 import { canApprove, getSettlement } from '@/server/services/settlements';
 import { RemoveLine, SettlementActions } from './settlement-actions';
 
@@ -51,6 +52,11 @@ export default async function SettlementPage({
 }: {
   params: Promise<{ settlementId: string }>;
 }) {
+  const driver = await driverOnPage();
+  if (driver !== null) {
+    return <DriverSettlement ctx={driver} settlementId={(await params).settlementId} />;
+  }
+
   const ctx = await requireSection('pay');
   const { settlementId } = await params;
 

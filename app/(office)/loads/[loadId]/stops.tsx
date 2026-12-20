@@ -15,6 +15,7 @@ import {
   Textarea,
 } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
+import { canMove } from '@/domain/stop-order';
 import { markStopTime, moveStop, removeStop, saveStop } from '@/server/actions/loads';
 
 /**
@@ -30,9 +31,9 @@ import { markStopTime, moveStop, removeStop, saveStop } from '@/server/actions/l
  * truck is at. It used to sit open under the stops permanently, which made
  * the load page read as a form half filled in.
  *
- * A stop is changed in place (Edit) and moved up or down the load. A new
- * pickup goes in front of the deliveries by itself (src/domain/stop-order);
- * before, every new stop went on the end.
+ * A stop is changed in place (Edit). Pickups are always above deliveries, by
+ * themselves (src/domain/stop-order); Up and Down only choose the order among
+ * the pickups, or among the deliveries.
  */
 export type StopView = {
   id: string;
@@ -221,7 +222,7 @@ export function Stops({
                       <Button
                         size="sm"
                         aria-label={`Move stop ${stop.seq} up`}
-                        disabled={pending || !ready || index === 0}
+                        disabled={pending || !ready || !canMove(stops, stop.id, 'up')}
                         onClick={() => move(stop.id, 'up')}
                       >
                         Up
@@ -229,7 +230,7 @@ export function Stops({
                       <Button
                         size="sm"
                         aria-label={`Move stop ${stop.seq} down`}
-                        disabled={pending || !ready || index === stops.length - 1}
+                        disabled={pending || !ready || !canMove(stops, stop.id, 'down')}
                         onClick={() => move(stop.id, 'down')}
                       >
                         Down

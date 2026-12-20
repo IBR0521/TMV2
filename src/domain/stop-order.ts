@@ -1,38 +1,53 @@
 /**
- * Where a stop goes in the order a load is driven.
+ * The order a load's stops are driven in: every pickup first, then every
+ * delivery. Always, by itself.
  *
- * A load is picked up, then delivered: a pickup added later still belongs in
- * front of the deliveries, not after them. A pickup typed in after a rate con
- * was read with only its deliveries ended up last on the load (live site,
- * December 2026). A delivery added later goes on the end.
- *
- * Multi-stop loads are not always this tidy — a second pickup on the way, a
- * drop and hook — which is what moving a stop up or down is for. These only
- * choose a sensible starting place.
+ * The owner's words (20 December 2026): "when it's pick up, it should
+ * automatically be on the top of the list." The first fix only put a newly
+ * added pickup in front of the deliveries and offered Up and Down for the
+ * rest, which left a load read off a rate con with its pickup thirteenth and
+ * somebody pressing Up twelve times. Now the order is enforced on every add,
+ * edit and removal, and Up and Down only reorder pickups among pickups and
+ * deliveries among deliveries: which dock first, never whether to deliver
+ * before loading.
  */
 export type OrderedStop = { id: string; type: 'pickup' | 'delivery' };
 
-/** The order once a new stop (already at the end of `stops`) is put in place. */
-export function placeNewStop(stops: readonly OrderedStop[], newId: string): string[] {
-  const others = stops.filter((stop) => stop.id !== newId);
-  const added = stops.find((stop) => stop.id === newId);
-  if (added === undefined) return stops.map((stop) => stop.id);
-
-  if (added.type === 'delivery') return [...others.map((stop) => stop.id), newId];
-
-  const firstDelivery = others.findIndex((stop) => stop.type === 'delivery');
-  const at = firstDelivery === -1 ? others.length : firstDelivery;
-  const ids = others.map((stop) => stop.id);
-  ids.splice(at, 0, newId);
-  return ids;
+/** Pickups, then deliveries, each keeping the order it had. */
+export function pickupsFirst(stops: readonly OrderedStop[]): string[] {
+  return [
+    ...stops.filter((stop) => stop.type === 'pickup'),
+    ...stops.filter((stop) => stop.type === 'delivery'),
+  ].map((stop) => stop.id);
 }
 
-/** The order with one stop swapped with its neighbour, or unchanged at an end. */
-export function moveStop(ids: readonly string[], stopId: string, direction: 'up' | 'down'): string[] {
-  const order = [...ids];
+/**
+ * Whether a stop can move one place without crossing into the other kind:
+ * the first delivery cannot go up past the last pickup, and the last pickup
+ * cannot go down past the first delivery.
+ */
+export function canMove(
+  stops: readonly OrderedStop[],
+  stopId: string,
+  direction: 'up' | 'down',
+): boolean {
+  const from = stops.findIndex((stop) => stop.id === stopId);
+  const to = direction === 'up' ? from - 1 : from + 1;
+  if (from === -1 || to < 0 || to >= stops.length) return false;
+  return stops[to]!.type === stops[from]!.type;
+}
+
+/** The order with one stop swapped with its neighbour of the same kind, or unchanged. */
+export function moveStop(
+  stops: readonly OrderedStop[],
+  stopId: string,
+  direction: 'up' | 'down',
+): string[] {
+  const order = pickupsFirst(stops);
+  const sorted = order.map((id) => stops.find((stop) => stop.id === id)!);
+  if (!canMove(sorted, stopId, direction)) return order;
   const from = order.indexOf(stopId);
   const to = direction === 'up' ? from - 1 : from + 1;
-  if (from === -1 || to < 0 || to >= order.length) return order;
   [order[from], order[to]] = [order[to]!, order[from]!];
   return order;
 }

@@ -45,7 +45,7 @@ test('a charge is changed in place, not added to', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Charges' }).getByText('$2,792.00')).toBeVisible();
 });
 
-test('a pickup added later goes in front of the deliveries, and stops move and change', async ({ page }) => {
+test('pickups stay above deliveries by themselves, and stops change in place', async ({ page }) => {
   await createCarrier(page, 'Stop Freight');
   await bookedLoad(page);
 
@@ -69,12 +69,19 @@ test('a pickup added later goes in front of the deliveries, and stops move and c
     'Delivery',
   ]);
 
-  // Moving the delivery up puts it between the two pickups.
-  await stops.getByRole('button', { name: 'Move stop 3 up' }).click();
+  // A delivery cannot be moved above a pickup: pickups stay on top.
+  await expect(stops.getByRole('button', { name: 'Move stop 3 up' })).toBeDisabled();
+  await expect(stops.getByRole('button', { name: 'Move stop 2 down' })).toBeDisabled();
+  await expect(stops.getByRole('button', { name: 'Move stop 2 up' })).toBeEnabled();
+
+  // A pickup changed into a delivery goes down among the deliveries by itself.
+  await stops.getByRole('button', { name: 'Edit stop 1' }).click();
+  await stops.getByLabel('Pickup or delivery').selectOption('delivery');
+  await stops.getByRole('button', { name: 'Save stop 1' }).click();
   await expect.poll(async () => (await labels()).map((text) => text.split(' ')[0])).toEqual([
     'Pickup',
     'Delivery',
-    'Pickup',
+    'Delivery',
   ]);
 
   // And a stop is changed where it is: its reference, saved over itself.

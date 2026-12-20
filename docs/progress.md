@@ -1,5 +1,59 @@
 # Progress
 
+## Sign-up, email links and invitations
+
+**Status: built, waiting to merge.** 20 December 2026, the first of seven
+fixes from the owner's walkthrough (the other six: editing, archive, stop
+order, typing a load in, the worker, AI cost).
+
+### What was wrong
+
+- Nothing turned an email link into a session. A confirmation link landed on
+  the home page with its code unused, so the person was still signed out. One
+  live sign-up on 17 December never got past this.
+- Sign-up ignored where the person came from. An invitation's "Create an
+  account" button opened /signup?next=/join/…, and sign-up sent them to carrier
+  setup instead, so invited people started carriers of their own.
+- The password reset link relied on the browser picking the code up itself,
+  which only works in the browser that asked for it.
+
+### What changed
+
+- `app/auth/confirm/route.ts`: every email link lands here. It accepts
+  Supabase's default `?code=` and the `?token_hash=&type=` form, signs the
+  person in and sends them to `next`. A code opened in another browser (sign
+  up on a laptop, open the email on a phone) goes to sign-in with "Email
+  confirmed", destination kept; a used or expired link says so; a reset link
+  that fails goes back to Forgot password for a new one.
+- Sign-up keeps `next`. It sends the confirmation email back through
+  /auth/confirm to that place, and when coming from an invitation it explains
+  the invitation instead of warning people off, then returns them to accept it.
+- Sign-in says what an email link left behind, and on an invitation offers
+  "No account yet? Create one" with the invitation kept.
+- `src/domain/next-path.ts`: one check for "a path on this site", now also
+  refusing `/\…`, which browsers treat as another site.
+- The proxy sends a signed-in person at /login or /signup to `next` (the same
+  change as #38, so the two merge cleanly).
+
+### Needs the owner, in the Supabase dashboard (Authentication → URL
+configuration)
+
+- Site URL: `https://www.truckmates-logistic.com`.
+- Redirect URLs: add `https://www.truckmates-logistic.com/auth/confirm`.
+  Without it Supabase ignores the link's destination and uses the Site URL.
+- Still pending from #37: the migration that links invited drivers to a driver
+  record is not on the live database yet.
+
+### Tests
+
+- `tests/domain/next-path.test.ts`.
+- `tests/e2e/email-links.spec.ts`: a real link signs in and keeps `next`; the
+  same link twice says expired; another browser's code says confirmed and keeps
+  the invitation; an expired reset link goes back for a new one; `//evil`
+  never leaves the site.
+- `tests/e2e/signup-and-team.spec.ts`: the dispatcher now opens the invitation,
+  creates the account from there and lands back on it.
+
 ## A driver invited from Settings, and the loop it caused
 
 **Status: fixed, waiting to merge.** 15 December 2026, after the owner tried

@@ -306,6 +306,8 @@ const typedStopForm = z.object({
   address: optionalText(300),
   timezone: z.string().optional().default(''),
   appt: when,
+  /** A date with no time, from the paper: the whole of that day. */
+  allDay: z.boolean().optional().default(false),
   reference: optionalText(60),
 });
 
@@ -374,7 +376,7 @@ function typedStopOf(stop: z.infer<typeof typedStopForm>): TypedStop {
       : stop.place === ''
         ? { kind: 'none' }
         : { kind: 'saved', facilityId: stop.place };
-  return { type: stop.type, place, apptStart: stop.appt ?? null, reference: stop.reference };
+  return { type: stop.type, place, apptStart: stop.appt ?? null, allDay: stop.allDay, reference: stop.reference };
 }
 
 export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => {

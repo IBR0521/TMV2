@@ -1,9 +1,34 @@
 # Progress
 
+## Delivery dates kept, and the board ends a load where it ends
+
+**Status: built, waiting to merge.** 20 December 2026. The owner's two loads
+had no delivery dates, so Dispatch drew them to the end of the week "as if
+the load goes on forever".
+
+### What was wrong
+
+The reader was told to drop any appointment printed without a time, and rate
+cons print delivery dates that way ("Deliver: 12/22"). Every one of the 13
+deliveries on the BHK reading came back null and flagged. And the board,
+given no delivery time, ran the load to the last day of the week.
+
+### What changed
+
+- The reader returns a date with no time as YYYY-MM-DD, takes a "deliver by"
+  date as the end of the window, and copies a date printed once for the
+  whole load to each delivery (flagged). wholeDayWindow keeps it as
+  00:00–23:59 at the dock; the load page, quick view, New load form and
+  driver app say "Dec 22 · any time".
+- Board: a load with no delivery time ends at its pickup plus a day per 550
+  miles (estimatedDeliveryAt), titled "no delivery date". One whose estimate
+  has passed and is still not delivered stays on the board up to today.
+- Not done: loads already saved keep their missing dates; add them on the
+  load's stops.
+
 ## A rate by the mile, and the stop editor where the stop is
 
-**Status: built, waiting to merge** (on top of "Dispatch sees every load
-waiting for a driver"). 20 December 2026. The owner typed $2.80 a mile for a
+**Status: merged (#48).** 20 December 2026. The owner typed $2.80 a mile for a
 2,201-mile load and it was saved as $2.80 for the whole load; and Edit on the
 first of fourteen stops opened its form under the last stop, off the screen,
 so the page looked frozen.
@@ -21,7 +46,7 @@ so the page looked frozen.
 
 ## Dispatch sees every load waiting for a driver
 
-**Status: built, waiting to merge.** 20 December 2026. The owner booked a
+**Status: merged (#47).** 20 December 2026. The owner booked a
 load (pickup Dec 18, no delivery times) and could not find it on Dispatch:
 Loads said "Needs a driver 1", Dispatch said "Every load has a driver".
 

@@ -342,3 +342,43 @@ export function plainRefusal(stored: string | null): string | null {
   if (!prefix.test(stored)) return stored;
   return refusalSentence(stored.replace(prefix, '').replace(/\.$/, '').split('; '));
 }
+
+// ---------------------------------------------------------------------------
+// A date with no time
+// ---------------------------------------------------------------------------
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * An appointment printed as a date with no time, as the whole of that day.
+ *
+ * The reader used to be told to drop a date that had no time beside it, and
+ * rate cons print delivery dates that way ("Deliver: 12/22"), so a load with
+ * thirteen deliveries came in with no delivery date at all and sat on the
+ * Dispatch board as if it ran forever (owner, 20 December 2026). Now the
+ * reader returns the date alone and it is kept as 00:00–23:59 at that dock:
+ * a day to be there, which is what the paper says. A "deliver by" date with no
+ * start is the same day.
+ */
+export function wholeDayWindow(
+  start: string | null,
+  end: string | null,
+): { apptStart: string | null; apptEnd: string | null } {
+  const startDay = start !== null && DATE_ONLY.test(start);
+  const endDay = end !== null && DATE_ONLY.test(end);
+
+  if (start === null && end !== null) {
+    return endDay ? { apptStart: `${end}T00:00`, apptEnd: `${end}T23:59` } : { apptStart: end, apptEnd: null };
+  }
+  if (start === null) return { apptStart: null, apptEnd: null };
+
+  return {
+    apptStart: startDay ? `${start}T00:00` : start,
+    apptEnd: endDay ? `${end}T23:59` : end === null && startDay ? `${start}T23:59` : end,
+  };
+}
+
+/** True when a window is the whole of one day: a date with no time on the paper. */
+export function isWholeDay(start: string | null, end: string | null): boolean {
+  if (start === null || end === null) return false;
+  return start.slice(11, 16) === '00:00' && end.slice(11, 16) === '23:59' && start.slice(0, 10) === end.slice(0, 10);
+}

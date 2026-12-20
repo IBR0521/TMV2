@@ -3,7 +3,7 @@ import {
   bestCandidate,
   distanceMiles,
   type DriverCandidate,
-  rankCandidates, needsADriver, stillRunningInto, type BoardLoad } from '@/domain/dispatch';
+  rankCandidates, needsADriver, stillRunningInto, type BoardLoad, estimatedDeliveryAt } from '@/domain/dispatch';
 
 /**
  * Who should take this load. The suggestion is only as good as it is
@@ -146,5 +146,18 @@ describe('what the week board must not lose', () => {
 
   it('leaves a load starting this week to the dates themselves', () => {
     expect(stillRunningInto(load({ firstPickupAt: '2026-12-21T08:00:00Z' }), week)).toBe(false);
+  });
+});
+
+describe('a load with no delivery date on the board', () => {
+  it('ends a day per 550 miles after its pickup', () => {
+    // #1000: picked up Dec 18, 2,201 miles: about five days.
+    expect(estimatedDeliveryAt('2026-12-18T14:00:00.000Z', 2201)).toBe('2026-12-23T14:00:00.000Z');
+    expect(estimatedDeliveryAt('2026-12-18T14:00:00.000Z', 300)).toBe('2026-12-19T14:00:00.000Z');
+  });
+
+  it('is the pickup day alone with no miles, and nothing with no pickup', () => {
+    expect(estimatedDeliveryAt('2026-12-18T14:00:00.000Z', null)).toBe('2026-12-18T14:00:00.000Z');
+    expect(estimatedDeliveryAt(null, 2201)).toBeNull();
   });
 });

@@ -7,8 +7,7 @@ import {
   matchFacility,
   normalizeName,
   worthReadingAgain,
-  type RateConDraft,
-} from '@/domain/rate-con';
+  type RateConDraft, isWholeDay, wholeDayWindow } from '@/domain/rate-con';
 
 /**
  * The model is a reader, not an authority. Everything it returns is a claim
@@ -314,5 +313,30 @@ describe('reading it again on the dearer model', () => {
       stops: [{ ...draft().stops[0]!, state: 'TEXAS' }, draft().stops[1]!],
     });
     expect(worthReadingAgain(checkDraft(both))).toBe(true);
+  });
+});
+
+describe('a date printed with no time', () => {
+  it('is kept as the whole of that day, not dropped', () => {
+    expect(wholeDayWindow('2026-12-22', null)).toEqual({ apptStart: '2026-12-22T00:00', apptEnd: '2026-12-22T23:59' });
+  });
+
+  it('takes a "deliver by" date with no start as that day', () => {
+    expect(wholeDayWindow(null, '2026-12-22')).toEqual({ apptStart: '2026-12-22T00:00', apptEnd: '2026-12-22T23:59' });
+  });
+
+  it('leaves real times alone', () => {
+    expect(wholeDayWindow('2026-12-22T08:00', '2026-12-22T10:00')).toEqual({
+      apptStart: '2026-12-22T08:00',
+      apptEnd: '2026-12-22T10:00',
+    });
+    expect(wholeDayWindow('2026-12-22T08:00', null)).toEqual({ apptStart: '2026-12-22T08:00', apptEnd: null });
+    expect(wholeDayWindow(null, null)).toEqual({ apptStart: null, apptEnd: null });
+  });
+
+  it('knows a whole day when it sees one', () => {
+    expect(isWholeDay('2026-12-22T00:00', '2026-12-22T23:59')).toBe(true);
+    expect(isWholeDay('2026-12-22T08:00', '2026-12-22T23:59')).toBe(false);
+    expect(isWholeDay('2026-12-22T00:00', null)).toBe(false);
   });
 });

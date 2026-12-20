@@ -194,3 +194,19 @@ export function shortDay(isoDate: string): string {
   const words = dayWords(isoDate);
   return words === isoDate ? isoDate : words.slice(0, words.lastIndexOf(','));
 }
+
+/**
+ * A stop's appointment in words, at the dock: "Dec 18, 09:00", or
+ * "Dec 22 · any time" when the paper gave the date and no time (kept as the
+ * whole day, 00:00–23:59, by the reader).
+ */
+export function appointmentLabel(startIso: string | null, endIso: string | null, timeZone: string): string {
+  if (startIso === null) return 'No appointment';
+  const start = wallClockOf(startIso, timeZone);
+  const end = endIso === null ? null : wallClockOf(endIso, timeZone);
+  const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone }).format(new Date(startIso));
+  if (start !== null && end !== null && start.slice(0, 10) === end.slice(0, 10) && start.slice(11, 16) === '00:00' && end.slice(11, 16) === '23:59') {
+    return `${date} · any time`;
+  }
+  return start === null ? date : `${date}, ${start.slice(11, 16)}`;
+}

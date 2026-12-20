@@ -296,6 +296,8 @@ export function appointmentWords(stop: DriverStop, now: Date): string {
   const from = clock(stop.apptStart);
   const to = stop.apptEnd === null ? null : clock(stop.apptEnd);
 
+  // A date with no time on the paper is kept as the whole day.
+  if (from === '00:00' && to === '23:59') return `${day}, any time`;
   return to === null ? `${day} ${from}` : `${day} ${from}–${to}`;
 }
 

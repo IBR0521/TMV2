@@ -1,4 +1,4 @@
-import { needsADriver, stillRunningInto } from '@/domain/dispatch';
+import { estimatedDeliveryAt, needsADriver, stillRunningInto } from '@/domain/dispatch';
 import { seenWords } from '@/domain/geofence';
 import type { Ctx } from '../context';
 import { todayInZone } from '../clock';
@@ -158,20 +158,26 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
   }
   const last = days[days.length - 1];
 
+  // Where a load ends on the board: its last delivery time, or, with none on
+  // it, an estimate from its pickup and miles — never "the end of the week".
+  const endOf = (load: LoadRow): string | null =>
+    load.lastDeliveryAt ?? estimatedDeliveryAt(load.firstPickupAt, load.totalMiles);
+
   // A load is on the board if any part of it falls in the window.
   const inWindow = (load: LoadRow): boolean => {
     if (load.status === 'cancelled') return false;
     const from = columnFor(load.firstPickupAt, days, timezone);
-    const to = columnFor(load.lastDeliveryAt, days, timezone);
+    const to = columnFor(endOf(load), days, timezone);
     if (from !== null || to !== null) return true;
     // Begun before this week and still going: still on its truck.
+    // (By the dates on it: one with no delivery date that is not delivered
+    // is still out there, however long the estimate said it would take.)
     if (stillRunningInto(load, `${days[0]?.date ?? start}T00:00:00Z`)) return true;
     // It may also straddle the whole window: picked up before, delivered after.
     return (
       load.firstPickupAt !== null &&
-      load.lastDeliveryAt !== null &&
-      load.firstPickupAt < `${days[0]?.date ?? start}T00:00:00Z` &&
-      load.lastDeliveryAt > `${last?.date ?? start}T23:59:59Z`
+      (endOf(load) ?? '') > `${last?.date ?? start}T23:59:59Z` &&
+      load.firstPickupAt < `${days[0]?.date ?? start}T00:00:00Z`
     );
   };
 
@@ -180,6 +186,19 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
   const live = onBoard.filter((load) => load.status !== 'delivered');
 
   const todayColumn = days.findIndex((day) => day.date === today);
+
+  /**
+   * The last day a load covers on the board. Past the week: the last day. An
+   * estimate that has already run out with the load still not delivered:
+   * up to today, where it is still wanted, rather than the end of the week.
+   */
+  const endColumn = (load: LoadRow): number => {
+    const end = endOf(load);
+    const column = columnFor(end, days, timezone);
+    if (column !== null) return column;
+    if (end !== null && end < `${days[0]?.date ?? start}T00:00:00Z`) return todayColumn === -1 ? 1 : todayColumn + 1;
+    return BOARD_DAYS;
+  };
   const firstOpenDay =
     todayColumn !== -1 ? todayColumn + 1 : (days[0]?.date ?? today) > today ? 1 : BOARD_DAYS + 1;
 
@@ -195,7 +214,7 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
     for (const load of mine) {
       const from = columnFor(load.firstPickupAt, days, timezone) ?? 1;
-      const to = columnFor(load.lastDeliveryAt, days, timezone) ?? BOARD_DAYS;
+      const to = endColumn(load);
       const startDay = Math.max(1, Math.min(from, to));
       const span = Math.max(1, Math.min(BOARD_DAYS - startDay + 1, Math.abs(to - from) + 1));
 
@@ -217,7 +236,14 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
         // Two short lines, because a week's day column is narrow: the number,
         // then where it goes or what is wrong. The customer is one click
         // away, in the panel the block opens.
-        title: overdue ? `#${load.loadNumber} · late` : load.status === 'delivered' ? `#${load.loadNumber} · delivered` : `#${load.loadNumber}`,
+        title: [
+          `#${load.loadNumber}`,
+          overdue ? 'late' : load.status === 'delivered' ? 'delivered' : null,
+          // Drawn to an estimate, and saying so: the date is still wanted.
+          load.lastDeliveryAt === null && load.status !== 'delivered' ? 'no delivery date' : null,
+        ]
+          .filter((part) => part !== null)
+          .join(' · '),
         detail: lane(load),
       });
     }
@@ -229,7 +255,7 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
       if (suggestedTruck.get(load.id) !== truckId) continue;
 
       const from = columnFor(load.firstPickupAt, days, timezone) ?? 1;
-      const to = columnFor(load.lastDeliveryAt, days, timezone) ?? BOARD_DAYS;
+      const to = endColumn(load);
       const startDay = Math.max(1, Math.min(from, to));
       const span = Math.max(1, Math.min(BOARD_DAYS - startDay + 1, Math.abs(to - from) + 1));
 

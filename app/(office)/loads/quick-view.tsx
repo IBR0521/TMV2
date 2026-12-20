@@ -8,7 +8,7 @@ import {
   StopItem,
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel } from '@/domain/load';
-import { shortDay } from '@/domain/time';
+import { appointmentLabel, shortDay } from '@/domain/time';
 import { journeyInShort } from '@/domain/journey';
 import type { Ctx } from '@/server/context';
 import { getLoad, type StopRow } from '@/server/services/loads';
@@ -122,7 +122,7 @@ export async function LoadQuickView({
               key={stop.id}
               number={index + 1}
               state={stopState(stop, stops)}
-              label={`${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${when(stop.apptStart, stop.timezone)}`}
+              label={`${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}`}
               title={stop.facilityName ?? 'No facility'}
               detail={stop.city ?? undefined}
             />

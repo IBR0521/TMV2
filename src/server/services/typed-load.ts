@@ -31,6 +31,8 @@ export type TypedStop = {
   place: TypedPlace;
   /** Wall clock at the dock, "2026-12-21T08:00". */
   apptStart: string | null;
+  /** The paper gave a date and no time: the whole of that day at the dock. */
+  allDay?: boolean;
   reference: string | null;
 };
 
@@ -115,8 +117,8 @@ export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<strin
       seq,
       type: stop.type,
       facilityId,
-      apptStart: stop.apptStart,
-      apptEnd: null,
+      apptStart: stop.allDay === true && stop.apptStart !== null ? `${stop.apptStart.slice(0, 10)}T00:00` : stop.apptStart,
+      apptEnd: stop.allDay === true && stop.apptStart !== null ? `${stop.apptStart.slice(0, 10)}T23:59` : null,
       reference: stop.reference,
       notes: null,
     });

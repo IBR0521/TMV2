@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { EXPENSE_CATEGORIES } from '../../src/domain/expense-kinds';
 import { CHARGE_KINDS, parseMoneyToCents } from '../../src/domain/load';
 import { PHOTO_KINDS, type PhotoKind } from '../../src/domain/photo';
-import type { DraftCharge, DraftStop, RateConDraft } from '../../src/domain/rate-con';
+import { type DraftCharge, type DraftStop, type RateConDraft, wholeDayWindow } from '../../src/domain/rate-con';
 import {
   isPdf,
   type Look,
@@ -43,9 +43,17 @@ const Stop = z.object({
       'The appointment, or the start of the window, as YYYY-MM-DDTHH:MM in the '
       + "local time at this stop. Never convert to another zone. If the year is "
       + 'not printed, use the one that puts the date nearest the document date. '
-      + 'If no time is printed, leave this null and list it in uncertain.',
+      + 'If a date is printed with no time, return the date alone as YYYY-MM-DD: '
+      + 'never drop a date because it has no time. Null only when no date at all '
+      + 'is printed for this stop.',
     ),
-  apptEnd: z.string().nullable().describe('The end of the window, same format, or null.'),
+  apptEnd: z
+    .string()
+    .nullable()
+    .describe(
+      'The end of the window, same format, or null. A "deliver by" or "no later '
+      + 'than" date with no start goes here, as YYYY-MM-DD if it has no time.',
+    ),
   reference: z
     .string()
     .nullable()
@@ -107,6 +115,9 @@ const INSTRUCTION =
   + 'do not make them agree.\n'
   + '- Times belong to the dock they are at. A pickup in Memphis at 08:00 is 08:00 in Memphis.\n'
   + '- Multi-stop loads are not always printed in the order they are driven.\n'
+  + '- Delivery dates are often printed once for the whole load, in the header or beside '
+  + '"Delivery date", "Deliver by" or "ETA", rather than at each stop. Such a date belongs '
+  + 'to every delivery it covers: put it on each of them, and list those stops in uncertain.\n'
   + '- "TONU", "layover", "detention" and "lumper" are kinds of charge; anything else that is '
   + 'not linehaul or a fuel surcharge is "other" with the wording in the description.';
 
@@ -163,8 +174,8 @@ function toDraft(raw: Raw): RateConDraft {
     city: stop.city,
     state: stop.state === null ? null : stop.state.toUpperCase(),
     zip: stop.zip,
-    apptStart: stop.apptStart,
-    apptEnd: stop.apptEnd,
+    // A date with no time is the whole of that day, not nothing.
+    ...wholeDayWindow(stop.apptStart, stop.apptEnd),
     reference: stop.reference,
   }));
 

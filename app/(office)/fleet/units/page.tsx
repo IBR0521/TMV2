@@ -15,6 +15,7 @@ import { trailerTypeLabel, unitStatusLabel } from '@/domain/fleet';
 import type { ComplianceKind, Expiry, TrailerType, UnitStatus } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
 import { listTrailers, listTrucks } from '@/server/services/fleet';
+import { ArchivedPanel } from '../../_archive/archived-panel';
 
 export const metadata = { title: 'Trucks and trailers' };
 
@@ -176,6 +177,9 @@ export default async function UnitsPage({
           <DataTable columns={COLUMNS} rows={rows} rowKey={(unit) => unit.id} />
         )}
       </Panel>
+
+      <ArchivedPanel ctx={ctx} kind="truck" />
+      <ArchivedPanel ctx={ctx} kind="trailer" />
     </>
   );
 }

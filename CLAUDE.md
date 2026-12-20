@@ -42,6 +42,7 @@ Read the relevant spec section before starting any task.
 - Money is integer cents. Never floats for money.
 - Times are timestamptz; appointment windows also store the facility's IANA time zone.
 - Master data is archived (archived_at), never deleted. Financial records are voided, never deleted.
+- One exception, agreed 20 December 2026: the owner may delete a driver, truck, trailer or customer that nothing points at, only through tm_delete_unused. Anything with history is archived.
 - Human-readable numbers (load, invoice, settlement) come from number_sequences per company.
 - Never edit a migration that has been applied; add a new one.
 

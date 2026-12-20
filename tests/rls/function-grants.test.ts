@@ -84,6 +84,7 @@ const AGREED: Record<string, string> = {
   tm_accept_invitation: 'Accepting an invitation, for auth.uid() only.',
   tm_charge_words: 'What to call a charge with no description. Reads nothing.',
   tm_create_company_with_owner: 'Signup, and it refuses a null auth_user_id().',
+  tm_delete_unused: 'The owner deleting a record nothing points at; it checks the owner itself.',
   tm_order_stops: 'Putting a load’s stops in order: INVOKER, so RLS still decides.',
   tm_rate_take: 'The rate limiter. Takes no subject, so only its caller pays.',
 };
@@ -142,6 +143,7 @@ describe('what a browser can call', () => {
       'request_week_build',
       'tm_accept_invitation',
       'tm_create_company_with_owner',
+      'tm_delete_unused',
       'tm_rate_take',
     ];
 

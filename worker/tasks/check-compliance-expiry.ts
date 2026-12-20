@@ -2,6 +2,7 @@ import type { Task } from 'graphile-worker';
 import { daysUntil, expiryThreshold } from '../../src/domain/fleet';
 import { todayInZone } from '../../src/server/clock';
 import { serviceDb } from '../db';
+import { everyRow } from '../every-row';
 
 /**
  * The daily check for expiring paperwork (docs/spec/spec.md, Event catalog —
@@ -113,10 +114,9 @@ export function candidatesFor(
 export const checkComplianceExpiry: Task = async (_payload, helpers) => {
   const db = serviceDb();
 
-  const { data: companies, error: companiesError } = await db
-    .from('companies')
-    .select('id, timezone')
-    .is('archived_at', null);
+  const { data: companies, error: companiesError } = await everyRow((from, to) =>
+    db.from('companies').select('id, timezone').is('archived_at', null).order('id', { ascending: true }).range(from, to),
+  );
 
   if (companiesError) throw new Error(`companies: ${companiesError.message}`);
   if (!companies || companies.length === 0) return;

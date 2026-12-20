@@ -90,7 +90,7 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   await expect(page.getByText(/222000 cents, not the 240000 printed/)).toBeVisible();
 
   // And the form is right there, which is the whole point of refusing.
-  await expect(page.getByRole('button', { name: 'Create load' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save as draft' })).toBeVisible();
 
   /*
    * What it read is shown, even though it is refused.
@@ -113,7 +113,7 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   // up the same page is not work anybody should be doing.
   await expect(page.getByLabel('Broker reference')).not.toHaveValue('');
 
-  await page.getByRole('button', { name: 'Create load' }).click();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page).toHaveURL(/\/loads\/[0-9a-f-]+$/);
 
   /*

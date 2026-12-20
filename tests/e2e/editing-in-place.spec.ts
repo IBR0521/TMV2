@@ -103,7 +103,7 @@ test('a load is changed where it is read, and the page never moves', async ({ pa
    * when there are none, so the first one goes in here too.
    */
   await page.goto('/loads/new');
-  await page.getByRole('button', { name: 'Create load' }).click();
+  await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page).toHaveURL(/\/loads\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   const emptyLoad = page.url();
 

@@ -108,66 +108,34 @@ test('a reading that does not add up is refused, and the load can be typed in', 
   // Shown, not offered: nothing in that panel saves anything.
   await expect(read.getByRole('button')).toHaveCount(0);
 
-  // What the form can take, it has already taken. The reading named the
-  // broker's reference and the miles; retyping them off a panel two inches
-  // up the same page is not work anybody should be doing.
+  /*
+   * What the form can take, it has already taken (owner, 20 December 2026:
+   * the stops were read and shown, and the form still asked for a pickup and
+   * a delivery from scratch). The stops it found are in the form's list, the
+   * broker is the customer to be made, and the reference and miles are in.
+   * The money was the problem, so the rate is left for a person.
+   */
   await expect(page.getByLabel('Broker reference')).not.toHaveValue('');
+  const form = page.getByRole('region', { name: 'Stops' });
+  await expect(form).toContainText('Memphis Rail Yard');
+  await expect(page.getByLabel('Customer name')).toHaveValue(/gulf lane transport services/i);
+  await expect(page.getByLabel('Rate', { exact: true })).toHaveValue('');
+
+  // Read-only above the form, and without the stops twice.
+  await expect(read.getByText('Memphis Rail Yard')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Save as draft' }).click();
   await expect(page).toHaveURL(/\/loads\/[0-9a-f-]+$/);
 
-  /*
-   * And the document is on the load, which the screen had been promising
-   * since the day it was written and never did. load_id was set in exactly
-   * one place — the path where a reading passed its checks — so anybody who
-   * was refused and typed the load in got a load with no paperwork on it.
-   *
-   * The reading comes with it, beside the empty stops panel, because the
-   * person standing here is about to add those docks by hand.
-   */
-  const onTheLoad = page.getByRole('region', { name: 'What was read' });
-  await expect(onTheLoad).toBeVisible();
-  await expect(onTheLoad).toContainText('Memphis Rail Yard');
-
-  /*
-   * And it can be used, which is the part that was missing. Showing somebody
-   * the answer and making them type it in again is not a feature — the first
-   * version of this screen did exactly that, for seven stops.
-   *
-   * It makes stops and nothing else: no charge, no status, no customer. The
-   * reading was refused over money, and the money is still missing after.
-   */
-  // Scoped to the panel: "No stops yet" is also in the page title and in
-  // Next's route announcer, and an unscoped match finds all three.
+  // The load has its stops, broker, reference and miles, and no money: the
+  // money is what was wrong and nothing here invented a rate.
   const stops = page.getByRole('region', { name: 'Stops' });
-  await expect(stops).toContainText('No stops yet');
-
-  await onTheLoad.getByRole('button', { name: /Use this reading/ }).click();
-
   await expect(stops).toContainText('Memphis Rail Yard', { timeout: 30_000 });
-  await expect(stops).not.toContainText('No stops yet');
-
-  /*
-   * And the rest of it, piece by piece, which is the rule the button runs on:
-   * everything the checker had no complaint about goes on, and what it
-   * refused does not.
-   *
-   * This document was refused over money — $2,220 of lines under a $2,400
-   * total — so the money stays off. Its broker, their reference and its 612
-   * miles were never in question, so they go on. Before this they were left
-   * on the page for somebody to copy out, and the estimate sat at zero for
-   * want of miles that were printed on the document all along.
-   */
   const details = page.getByRole('region', { name: 'Details' });
-  await expect(details.getByText('GL-20918')).toBeVisible({ timeout: 30_000 });
+  await expect(details.getByText('GL-20918')).toBeVisible();
   await expect(details.getByText('612 loaded')).toBeVisible();
-  // A customer was set: the Customer cell is not the "Not set" placeholder.
-  await details.getByRole('button', { name: 'Edit' }).click();
-  await expect(details.getByLabel('Customer')).not.toHaveValue('');
-  await details.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText(/gulf lane transport services/i).first()).toBeVisible();
 
-  // Still not bookable: the rate is what was wrong and nothing here invented
-  // one. The revenue is nil and no charge was written.
   const money = page.getByRole('region', { name: 'Money' });
   await expect(money).toContainText('$0.00');
   await expect(page.getByRole('tab', { name: /Charges/ })).toContainText('0');

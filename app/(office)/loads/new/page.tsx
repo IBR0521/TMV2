@@ -4,7 +4,7 @@ import { requireRole } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
 import { listCustomers } from '@/server/services/customers';
 import { listFacilities } from '@/server/services/facilities';
-import { getRateCon } from '@/server/services/rate-con';
+import { formFromReading, getRateCon } from '@/server/services/rate-con';
 import { getWorkerStatus } from '@/server/services/worker-status';
 import { plainRefusal } from '@/domain/rate-con';
 import { RateConDrop } from './rate-con-drop';
@@ -84,6 +84,11 @@ export default async function NewLoadPage({
     );
   }
 
+  // A refused reading still found things: they go into the form, so only what
+  // the document did not have is left to type.
+  const fromReading =
+    view?.refused == null || view.loadId !== null ? null : await formFromReading(ctx, view.refused);
+
   // Already a load: there is nothing left to confirm.
   if (view !== null && view.loadId !== null) {
     return (
@@ -126,7 +131,7 @@ export default async function NewLoadPage({
 
       <PageHeader
         title="New load"
-        subtitle="Type it in, or drop a rate con below and check what it reads. More stops and charges go on the load."
+        subtitle="Type it in, every stop at once, or drop a rate con below and check what it reads."
       />
 
       {view === null ? null : typed === '1' && view.refused === null && view.draft === null ? (
@@ -149,16 +154,18 @@ export default async function NewLoadPage({
           {plainRefusal(view.problem) ?? 'Nothing could be read from that document.'}{' '}
           {view.refused === null
             ? 'Type the load in below; the file goes on the load.'
-            : (view.refused.stops ?? []).length === 0
+            : (fromReading?.stops ?? []).length === 0
               ? 'What it did read is below. Type the load in; the file goes on the load.'
-              : `Create the load below, and on its page the ${(view.refused.stops ?? []).length} stops it found go on in one click.`}
+              : `The ${(fromReading?.stops ?? []).length} stops it found are filled in below. Add what is missing, then save.`}
         </Notice>
       )}
 
       {/* Shown, never saved. The checks refused this reading and that stands;
           hiding it as well was the mistake, because it left somebody looking
           at an empty form wondering whether the reading had happened. */}
-      {view?.refused == null ? null : <WhatItRead reading={view.refused} />}
+      {view?.refused == null ? null : (
+        <WhatItRead reading={view.refused} withStops={(fromReading?.stops ?? []).length === 0} />
+      )}
 
       <TypeItIn
         key={view?.refused == null ? 'blank' : `read:${view.documentId}`}
@@ -170,8 +177,11 @@ export default async function NewLoadPage({
             ? undefined
             : {
                 customerId: view.matchedCustomerId,
+                newCustomerName: view.matchedCustomerId === null ? view.refused.brokerName : null,
                 brokerRef: view.refused.brokerRef,
                 totalMiles: view.refused.totalMiles,
+                rate: fromReading?.rate,
+                stops: fromReading?.stops,
               }
         }
         fromDocumentId={view?.documentId}

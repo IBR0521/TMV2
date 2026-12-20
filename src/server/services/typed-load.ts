@@ -17,7 +17,9 @@ import { moveLoad, saveCharge, saveLoad, saveStop } from './loads';
  * place is made on the way, the way confirming a reading makes them.
  *
  * Nothing here involves the reader or the worker, so it works with both of
- * them down. More stops, and any extra charges, go on the load afterwards.
+ * them down. As many pickups and deliveries as the load has go in at once
+ * (owner, 20 December 2026: entering one delivery, saving and coming back for
+ * the next was a waste of time); extra charges go on the load afterwards.
  */
 export type TypedPlace =
   | { kind: 'saved'; facilityId: string }
@@ -25,6 +27,7 @@ export type TypedPlace =
   | { kind: 'none' };
 
 export type TypedStop = {
+  type: 'pickup' | 'delivery';
   place: TypedPlace;
   /** Wall clock at the dock, "2026-12-21T08:00". */
   apptStart: string | null;
@@ -40,24 +43,38 @@ export type TypedLoad = {
   rateCents: number | null;
   totalMiles: number | null;
   notes: string | null;
-  pickup: TypedStop;
-  delivery: TypedStop;
+  /** In the order given; saveStop keeps the pickups above the deliveries. */
+  stops: TypedStop[];
   /** Book it now (everything is there), or keep it as a draft to finish later. */
   book: boolean;
   /** The document a refused reading came from; it goes on the load. */
   fromDocumentId?: string;
 };
 
-async function placeFor(ctx: Ctx, place: TypedPlace): Promise<string | null> {
+/**
+ * The facility for a stop, making a new one when asked. The same new place
+ * twice on one load (a rate con that stops at one warehouse to load and later
+ * to drop) is made once.
+ */
+async function placeFor(
+  ctx: Ctx,
+  place: TypedPlace,
+  made: Map<string, string>,
+): Promise<string | null> {
   if (place.kind === 'saved') return place.facilityId;
   if (place.kind === 'none') return null;
-  return saveFacility(ctx, {
+  const key = `${place.name.trim().toLowerCase()}|${place.address.trim().toLowerCase()}`;
+  const already = made.get(key);
+  if (already !== undefined) return already;
+  const id = await saveFacility(ctx, {
     name: place.name,
     address: place.address,
     timezone: place.timezone,
     detentionFreeMinutes: 120,
     notes: null,
   });
+  made.set(key, id);
+  return id;
 }
 
 export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<string> {
@@ -84,19 +101,17 @@ export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<strin
     fromDocumentId: input.fromDocumentId,
   });
 
+  const made = new Map<string, string>();
   let seq = 0;
-  for (const [type, stop] of [
-    ['pickup', input.pickup],
-    ['delivery', input.delivery],
-  ] as const) {
-    const facilityId = await placeFor(ctx, stop.place);
+  for (const stop of input.stops) {
+    const facilityId = await placeFor(ctx, stop.place, made);
     // A stop with nothing on it at all is not a stop yet.
     if (facilityId === null && stop.apptStart === null && stop.reference === null) continue;
     seq += 1;
     await saveStop(ctx, {
       loadId,
       seq,
-      type,
+      type: stop.type,
       facilityId,
       apptStart: stop.apptStart,
       apptEnd: null,

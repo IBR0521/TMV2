@@ -299,6 +299,16 @@ export const removeCheckCall = action(
 // ---------------------------------------------------------------------------
 const placeChoice = z.union([z.uuid(), z.literal(''), z.literal('new')]).optional().default('');
 
+const typedStopForm = z.object({
+  type: z.enum(['pickup', 'delivery']),
+  place: placeChoice,
+  name: optionalText(120),
+  address: optionalText(300),
+  timezone: z.string().optional().default(''),
+  appt: when,
+  reference: optionalText(60),
+});
+
 const typedLoadForm = z
   .object({
     customer: placeChoice,
@@ -314,61 +324,53 @@ const typedLoadForm = z
       .transform((raw) => (raw === '' ? null : parseMoneyToCents(raw))),
     totalMiles: miles,
     notes: optionalText(2_000),
-    pickupPlace: placeChoice,
-    pickupName: optionalText(120),
-    pickupAddress: optionalText(300),
-    pickupTimezone: z.string().optional().default(''),
-    pickupAppt: when,
-    pickupRef: optionalText(60),
-    deliveryPlace: placeChoice,
-    deliveryName: optionalText(120),
-    deliveryAddress: optionalText(300),
-    deliveryTimezone: z.string().optional().default(''),
-    deliveryAppt: when,
-    deliveryRef: optionalText(60),
+    /** Every pickup and delivery, as many as the load has. */
+    stops: z.array(typedStopForm).max(60, 'That is more stops than one load can hold.').default([]),
     book: z.boolean(),
     fromDocumentId: z.uuid().optional(),
   })
   .superRefine((input, issue) => {
-    const say = (path: string, message: string) => issue.addIssue({ code: 'custom', path: [path], message });
-    const row = input as unknown as Record<string, string | null>;
+    const say = (path: (string | number)[], message: string) =>
+      issue.addIssue({ code: 'custom', path, message });
 
-    if (input.customer === 'new' && input.newCustomerName === null) say('newCustomerName', 'Enter the customer’s name.');
+    if (input.customer === 'new' && input.newCustomerName === null) say(['newCustomerName'], 'Enter the customer’s name.');
 
-    for (const prefix of ['pickup', 'delivery'] as const) {
-      if (row[`${prefix}Place`] !== 'new') continue;
-      if (row[`${prefix}Name`] === null) say(`${prefix}Name`, 'Enter the name of the place.');
-      if (row[`${prefix}Address`] === null) say(`${prefix}Address`, 'Enter the address.');
-      if (!isUsTimezone(row[`${prefix}Timezone`] ?? '')) say(`${prefix}Timezone`, 'Choose the time zone.');
+    for (const [index, stop] of input.stops.entries()) {
+      if (stop.place !== 'new') continue;
+      if (stop.name === null) say(['stops', index, 'name'], 'Enter the name of the place.');
+      if (stop.address === null) say(['stops', index, 'address'], 'Enter the address.');
+      if (!isUsTimezone(stop.timezone)) say(['stops', index, 'timezone'], 'Choose the time zone.');
     }
 
     // Booking needs what any booking needs; a draft can be finished later.
     if (input.book) {
-      if (input.customer === '') say('customer', 'Choose the customer, or save it as a draft.');
-      if (row.pickupPlace === '') say('pickupPlace', 'Choose where it picks up, or save it as a draft.');
-      if (row.deliveryPlace === '') say('deliveryPlace', 'Choose where it delivers, or save it as a draft.');
-      if (input.rate === null) say('rate', 'Enter the rate, or save it as a draft.');
+      if (input.customer === '') say(['customer'], 'Choose the customer, or save it as a draft.');
+      if (input.rate === null) say(['rate'], 'Enter the rate, or save it as a draft.');
+      if (!input.stops.some((stop) => stop.type === 'pickup')) {
+        say(['stops'], 'Add where it picks up, or save it as a draft.');
+      }
+      if (!input.stops.some((stop) => stop.type === 'delivery')) {
+        say(['stops'], 'Add where it delivers, or save it as a draft.');
+      }
+      for (const [index, stop] of input.stops.entries()) {
+        if (stop.place === '') {
+          say(['stops', index, 'place'], 'Choose where this stop is, or save it as a draft.');
+        }
+      }
     }
   });
 
-function typedStopOf(row: Record<string, string | null>, prefix: 'pickup' | 'delivery'): TypedStop {
-  const choice = row[`${prefix}Place`] ?? '';
+function typedStopOf(stop: z.infer<typeof typedStopForm>): TypedStop {
   const place: TypedPlace =
-    choice === 'new'
-      ? {
-          kind: 'new',
-          name: row[`${prefix}Name`] ?? '',
-          address: row[`${prefix}Address`] ?? '',
-          timezone: row[`${prefix}Timezone`] ?? '',
-        }
-      : choice === ''
+    stop.place === 'new'
+      ? { kind: 'new', name: stop.name ?? '', address: stop.address ?? '', timezone: stop.timezone }
+      : stop.place === ''
         ? { kind: 'none' }
-        : { kind: 'saved', facilityId: choice };
-  return { place, apptStart: row[`${prefix}Appt`] ?? null, reference: row[`${prefix}Ref`] ?? null };
+        : { kind: 'saved', facilityId: stop.place };
+  return { type: stop.type, place, apptStart: stop.appt ?? null, reference: stop.reference };
 }
 
 export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => {
-  const row = input as unknown as Record<string, string | null>;
   const loadId = await createTypedLoad(ctx, {
     customer:
       input.customer === 'new'
@@ -380,8 +382,7 @@ export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => 
     rateCents: input.rate,
     totalMiles: input.totalMiles,
     notes: input.notes,
-    pickup: typedStopOf(row, 'pickup'),
-    delivery: typedStopOf(row, 'delivery'),
+    stops: input.stops.map(typedStopOf),
     book: input.book,
     fromDocumentId: input.fromDocumentId,
   });

@@ -40,15 +40,24 @@ function when(stop: DraftStop): string {
 export function WhatItRead({
   reading,
   footer,
+  withStops = true,
 }: {
   reading: RateConDraft;
   footer?: ReactNode;
+  /** False on New load when the stops are already in the form below. */
+  withStops?: boolean;
 }) {
-  const stops = reading.stops ?? [];
+  const all = reading.stops ?? [];
+  const stops = withStops ? all : [];
+
+  // Nothing left to show that the form below does not already hold.
+  if (stops.length === 0 && reading.brokerName === null && reading.brokerRef === null && footer === undefined) {
+    return null;
+  }
 
   return (
     <Panel label="What was read">
-      <PanelHeader title="What was read" count={stops.length} />
+      <PanelHeader title="What was read" count={all.length} />
 
       {reading.brokerName === null && reading.brokerRef === null ? null : (
         <CellGroup>

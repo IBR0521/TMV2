@@ -1,5 +1,74 @@
 # Progress
 
+## Maps: placing a dock, and where the trucks are
+
+**Status: built, tested, pull request open.** Branch `maps`, 15 December 2026,
+at the owner's request: "easier to find or choose addresses" and "show where
+the driver is, from the driver app's GPS".
+
+### Decided by the owner (15 December 2026)
+
+- **The basemap is OpenFreeMap**: free, no key or account, OpenStreetMap data,
+  commercial use allowed. It replaces the plan's Protomaps file on R2
+  (docs/spec/architecture.md), which nobody had set up; a self-hosted file
+  stays possible later without touching the screens.
+- **Address suggestions come from Photon** (komoot's free OpenStreetMap
+  search, no key), called from the browser, so what is typed never passes
+  through TruckMates. Only the typed text is sent.
+- **The truck map is a view on Dispatch**, beside the week board.
+
+### What was built
+
+- **Two kit components** (src/ui): `MapView` (MapLibre GL 5, light and dark
+  basemaps following the theme, labelled dots or one draggable pin) and
+  `AddressInput` (an Input that suggests as it is typed). Added with the
+  owner's go-ahead on the three choices above; both use tokens only.
+- **Facilities.** The address field suggests places. Picking one fills the
+  name if it is empty, sets the dock's time zone from the state on a new
+  facility, and saves the coordinates with it, marked placed by hand, so the
+  Census geocoder never goes looking for it. Costco Woodstock, which the
+  Census cannot find, is found by name. The facility page shows the dock on a
+  map; dragging the pin moves it, and a facility nobody could place takes a
+  click where the gate is (`placeFacilityPin`, already built in phase 2, now
+  has a screen).
+- **Dispatch → Map.** Every active truck where its driver's phone last put it
+  (`fleetMap`): the driver on the load it is running, or the owner-operator
+  when it is parked, the same rule the board uses for "seen 4 minutes ago".
+  Positions older than two hours are drawn faded. The list beside the map
+  names the trucks with no location yet, and a truck on a load whose phone has
+  gone quiet says "No recent location" in orange. Clicking a truck on a load
+  opens the load's quick view. The page refreshes itself every minute while
+  it is showing.
+
+### Tests
+
+- tests/domain/address.test.ts: search results to addresses (state names to
+  codes, cities and other countries skipped, repeats dropped).
+- tests/rls/facility-place.test.ts: a picked place is saved, kept on later
+  edits, replaced by a new pick, and dropped when the address is retyped.
+- tests/rls/fleet-map.test.ts: whose phone speaks for a truck, fresh and old
+  positions, unplaced trucks, and no other carrier's phones.
+- tests/e2e/maps.spec.ts: pick a suggestion, the facility is placed at once;
+  Dispatch switches between the board and the map. Both outside services are
+  answered from fixtures, so the test needs neither to be up.
+
+### Worth knowing
+
+- **Tiles are slow from Uzbekistan** (about 13 seconds for one tile when this
+  was built); from the US they come from a nearby cache. The map draws in the
+  background and nothing waits on it.
+- **MapLibre 6 was tried first and dropped.** It ships its worker as a separate
+  file the bundler does not serve; version 5 carries it inside and needs
+  nothing extra. Pinned at 5.24.1 because 5.24.2 is younger than pnpm's
+  minimum release age, and that rule was kept rather than excepted.
+- **The map needs the driver app.** Positions come from the Android app (all
+  day, screen off) or the web app while it is open. A truck whose driver has
+  not opened either shows as "No location yet".
+
+### Next
+
+- Merge after CI. Then the explainer and how-to videos with Kokoro voices
+  (owner's choice, 15 December 2026).
 ## The office can see when the worker is paused
 
 **Status: built, waiting to merge.** 20 December 2026, fix 6 of the seven from

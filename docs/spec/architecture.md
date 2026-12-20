@@ -8,7 +8,7 @@ v2 runs on three hosts: Vercel for the web app, Supabase for data, and one small
 - **Supabase:** Postgres (RLS on every table, events table and Graphile Worker job queue, PostGIS for state miles), Auth, File storage, Realtime.
 - **Hetzner VPS:** the Worker (rules, AI, scheduled jobs; only holder of the service key) reads jobs from Postgres and writes results back; Valhalla (truck routes) runs beside it from phase 7.
 - **Outside services:** Paddle (checkout, sales tax) talks to the Next.js app via checkout and webhooks; the worker calls Resend (email), Claude API (reads documents) and the US Census geocoder (addresses to coordinates).
-- Map tiles are a static Protomaps file on Cloudflare R2 served straight to browsers. Push notifications go from the worker through the browsers' own free push services (VAPID).
+- Map tiles come from OpenFreeMap, straight to browsers (owner's choice, 15 December 2026). Push notifications go from the worker through the browsers' own free push services (VAPID).
 
 ### Code structure
 
@@ -112,8 +112,8 @@ The raw AI output is kept with the document so any extracted value can be traced
 
 | Need | Approach | Cost |
 | --- | --- | --- |
-| Map display | MapLibre GL with a Protomaps basemap file (OpenStreetMap data) on Cloudflare R2 | Storage only |
-| Address to coordinates | US Census Bureau geocoder, saved on the facility record; a pin on the map fixes misses | Free |
+| Map display | MapLibre GL with OpenFreeMap's hosted tiles (OpenStreetMap data, no key); owner's choice 15 Dec 2026, replacing a self-hosted Protomaps file | Free |
+| Address to coordinates | Suggestions from Photon (OpenStreetMap search, from the browser) save coordinates directly; otherwise the US Census Bureau geocoder; a pin on the map fixes misses | Free |
 | Truck route and miles | Valhalla with the truck profile, called once when a load is booked or its stops change | Fixed server |
 | Miles per state (IFTA) | The route line is split by US state boundaries in PostGIS, stored in load_state_miles | Included |
 | Repeat lanes | Routes cached by origin and destination facility | Free |

@@ -52,6 +52,8 @@ Pick the pattern, copy the closest preview, change the data. Do not invent layou
 | Detail (Load, Invoice, Driver…) | AppShell → Breadcrumb → PageHeader (status chip; Edit + one primary next-step button) → Panel with StepTrack (where it is in the whole job) → Tabs → Columns (Panels · Timeline panel) | `LoadPreview` |
 | Board | AppShell → PageHeader → Columns (side Panel · Panel with Board) | `DispatchPreview` |
 | Quick view (a record beside a list or board) | SidePanel (Close, Escape) → SidePanelSections → footer Button to the full page; opened by a link that adds `?load=…` with `scroll={false}`, closed back to the list's own address | `app/(office)/loads/quick-view.tsx` |
+| Map (where a place or the trucks are) | Panel → PanelHeader → MapView: `points` for labelled dots that can link to a quick view, or `pin` + `onPin` for one draggable pin (clicking only places it when there is none yet). Beside it, the same things as a list of SplitRows, so nothing exists only on the map | `app/(office)/dispatch/fleet-map-view.tsx` |
+| Address field | AddressInput inside a Field: suggestions open under it as it is typed; the screen passes `suggest` and gets the whole choice, coordinates included, in `onChoose` | `app/(office)/customers/facilities/facility-form.tsx` |
 | Form (new = edit) | Panel → PanelHeader → FormGrid of Field + Input/Select → FormActions (secondary, then one primary) | — |
 | Driver app | DriverScreen → DriverCaption → DriverCard(s) → one Button size="xl" variant="primary" | `DriverPreview` |
 | Empty list | Panel → PanelHeader → EmptyState with one action | — |

@@ -280,3 +280,42 @@ export async function lastSeenByDriver(ctx: Ctx): Promise<Map<string, Whereabout
 
   return newest;
 }
+
+/**
+ * The newest position of each driver asked about, however old.
+ *
+ * lastSeenByDriver reads a recent window in one query, which suits the board's
+ * "seen 4 minutes ago". A map wants every truck it can place, including the
+ * one parked since Friday, so this asks once per driver for the newest row —
+ * each a single read of the (company_id, driver_id, at) index. A carrier has
+ * at most fifty drivers, and the asks run side by side.
+ */
+export async function newestPositions(
+  ctx: Ctx,
+  driverIds: readonly string[],
+): Promise<Map<string, Whereabouts>> {
+  const unique = [...new Set(driverIds)];
+
+  const rows = await Promise.all(
+    unique.map(async (driverId) => {
+      const { data, error } = await ctx.db
+        .from('driver_positions')
+        .select('driver_id, at, lat, lng')
+        .eq('company_id', ctx.companyId)
+        .eq('driver_id', driverId)
+        .order('at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) fail(error, 'The last known positions could not be read.');
+      return data;
+    }),
+  );
+
+  const newest = new Map<string, Whereabouts>();
+  for (const row of rows) {
+    if (row === null) continue;
+    newest.set(row.driver_id, { driverId: row.driver_id, at: row.at, lat: row.lat, lng: row.lng });
+  }
+  return newest;
+}

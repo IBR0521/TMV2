@@ -1,9 +1,29 @@
 # Progress
 
+## Dispatch sees every load waiting for a driver
+
+**Status: built, waiting to merge.** 20 December 2026. The owner booked a
+load (pickup Dec 18, no delivery times) and could not find it on Dispatch:
+Loads said "Needs a driver 1", Dispatch said "Every load has a driver".
+
+### What was wrong
+
+The board only took loads with a date inside the week on screen, and built
+"Needs a driver" from those. A pickup already passed, with no delivery time,
+fell outside every week. The same rule showed truck 117 as "Available" all
+week while it was on dispatched load #1000, picked up on the 18th.
+
+### What changed
+
+- `needsADriver` (src/domain/dispatch.ts): booked and no driver, whatever the
+  dates, the same rule as the Loads tab.
+- `stillRunningInto`: a booked, dispatched or in-transit load begun before
+  the week and not known to have finished before it stays on its truck,
+  across the week (marked late when it is dispatched and its pickup passed).
+
 ## The form takes what the reader found, and any number of stops
 
-**Status: built, waiting to merge** (on top of "Pickups on top by
-themselves"). 20 December 2026. The owner, on a refused reading with
+**Status: merged (#46, with #45; its migration live).** 20 December 2026. The owner, on a refused reading with
 thirteen deliveries listed above the form: the form still demanded a pickup
 and a delivery from scratch, and typing several deliveries meant one at a
 time, save, and back.
@@ -26,7 +46,7 @@ time, save, and back.
 
 ## Pickups on top by themselves
 
-**Status: built, waiting to merge.** 20 December 2026. The owner, on a BHK
+**Status: merged (#45); migration live.** 20 December 2026. The owner, on a BHK
 load with its pickup thirteenth of fourteen stops: "when it's pick up, it
 should automatically be on the top of the list", not moved there with Up.
 

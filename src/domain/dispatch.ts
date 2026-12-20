@@ -125,3 +125,37 @@ export function bestCandidate(
 ): Ranked | null {
   return rankCandidates(candidates, pickup)[0] ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// What the week board must not lose
+// ---------------------------------------------------------------------------
+export type BoardLoad = {
+  status: 'draft' | 'booked' | 'dispatched' | 'in_transit' | 'delivered' | 'cancelled';
+  driverId: string | null;
+  firstPickupAt: string | null;
+  lastDeliveryAt: string | null;
+};
+
+/**
+ * A load waiting for a driver, whatever its dates. The board's "Needs a
+ * driver" used to take only loads with a date in the week on screen, so a
+ * booked load whose pickup had already passed — or that had no delivery time
+ * yet — was on Loads as "Needs a driver 1" and nowhere on Dispatch (owner,
+ * 20 December 2026). The same rule as the Loads tab: booked, no driver.
+ */
+export function needsADriver(load: BoardLoad): boolean {
+  return load.status === 'booked' && load.driverId === null;
+}
+
+/**
+ * A load still being worked that began before the week on screen and is not
+ * known to have finished before it: it is still on its truck. Without this, a
+ * dispatched load picked up last Thursday with no delivery time showed its
+ * truck as "Available" all week.
+ */
+export function stillRunningInto(load: BoardLoad, weekStartsAt: string): boolean {
+  const running = load.status === 'booked' || load.status === 'dispatched' || load.status === 'in_transit';
+  if (!running || load.firstPickupAt === null) return false;
+  if (load.firstPickupAt >= weekStartsAt) return false;
+  return load.lastDeliveryAt === null || load.lastDeliveryAt >= weekStartsAt;
+}

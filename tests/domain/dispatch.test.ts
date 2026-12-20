@@ -3,8 +3,7 @@ import {
   bestCandidate,
   distanceMiles,
   type DriverCandidate,
-  rankCandidates,
-} from '@/domain/dispatch';
+  rankCandidates, needsADriver, stillRunningInto, type BoardLoad } from '@/domain/dispatch';
 
 /**
  * Who should take this load. The suggestion is only as good as it is
@@ -112,5 +111,40 @@ describe('ranking', () => {
     const best = bestCandidate([driver({ driverName: 'Only' })], DALLAS);
     expect(best?.candidate.driverName).toBe('Only');
     expect(best?.score).toBeGreaterThan(0);
+  });
+});
+
+describe('what the week board must not lose', () => {
+  const week = '2026-12-20T00:00:00Z';
+  const load = (over: Partial<BoardLoad> = {}): BoardLoad => ({
+    status: 'booked',
+    driverId: null,
+    firstPickupAt: '2026-12-18T14:00:00Z',
+    lastDeliveryAt: null,
+    ...over,
+  });
+
+  it('lists a booked load with no driver whatever its dates', () => {
+    expect(needsADriver(load())).toBe(true);
+    expect(needsADriver(load({ firstPickupAt: null }))).toBe(true);
+  });
+
+  it('does not list drafts, or loads that have a driver', () => {
+    expect(needsADriver(load({ status: 'draft' }))).toBe(false);
+    expect(needsADriver(load({ driverId: 'd1' }))).toBe(false);
+  });
+
+  it('keeps a load picked up last week, with no delivery time, on its truck', () => {
+    expect(stillRunningInto(load({ status: 'dispatched', driverId: 'd1' }), week)).toBe(true);
+  });
+
+  it('lets go of a load delivered before the week, or one done or cancelled', () => {
+    expect(stillRunningInto(load({ status: 'dispatched', lastDeliveryAt: '2026-12-19T10:00:00Z' }), week)).toBe(false);
+    expect(stillRunningInto(load({ status: 'delivered' }), week)).toBe(false);
+    expect(stillRunningInto(load({ status: 'cancelled' }), week)).toBe(false);
+  });
+
+  it('leaves a load starting this week to the dates themselves', () => {
+    expect(stillRunningInto(load({ firstPickupAt: '2026-12-21T08:00:00Z' }), week)).toBe(false);
   });
 });

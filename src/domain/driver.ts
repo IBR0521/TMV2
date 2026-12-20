@@ -285,6 +285,10 @@ export function stuck(outbox: readonly OutboxItem[]): OutboxItem[] {
  * be worked out without reading a clock.
  */
 export function appointmentWords(stop: DriverStop, now: Date): string {
+  // A deadline alone is still a time to be there by.
+  if (stop.apptStart === null && stop.apptEnd !== null && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(stop.apptEnd)) {
+    return `By ${dayWord(stop.apptEnd, now, stop.timezone)} ${clock(stop.apptEnd)}`;
+  }
   if (stop.apptStart === null) return 'No appointment given';
   // A value that is not a wall clock is a bug upstream, but a driver standing
   // at a dock should see the rest of their stop rather than a broken screen.

@@ -51,6 +51,8 @@ export type TypedStopDraft = {
   address: string;
   timezone: string;
   appt: string;
+  /** The latest the truck can be at the dock, as typed, or "". */
+  deadline?: string;
   /** A date with no time, from the paper: the whole of that day. */
   allDay?: boolean;
   reference: string;
@@ -84,9 +86,18 @@ function apptWords(appt: string, allDay = false): string {
   return time === undefined ? date : `${date}, ${time.slice(0, 5)}`;
 }
 
+/** "Dec 22, 08:00 · by Dec 22, 17:00", "By Dec 22, 17:00", or the appointment alone. */
+function timeWords(stop: TypedStopDraft): string {
+  const deadline = stop.deadline ?? '';
+  if (stop.appt === '' && deadline === '') return 'No appointment';
+  if (stop.appt === '') return `By ${apptWords(deadline)}`;
+  const start = apptWords(stop.appt, stop.allDay === true);
+  return deadline === '' ? start : `${start} · by ${apptWords(deadline)}`;
+}
+
 /** Nothing in the editor worth keeping. */
 function isBlank(stop: TypedStopDraft): boolean {
-  return stop.place === '' && stop.appt === '' && stop.reference.trim() === '';
+  return stop.place === '' && stop.appt === '' && (stop.deadline ?? '') === '' && stop.reference.trim() === '';
 }
 
 export function TypeItIn({
@@ -131,6 +142,7 @@ export function TypeItIn({
     address: '',
     timezone: startZone,
     appt: '',
+    deadline: '',
     reference: '',
   });
 
@@ -240,6 +252,7 @@ export function TypeItIn({
           address: stop.address,
           timezone: stop.timezone,
           appt: stop.appt,
+          deadline: stop.deadline ?? '',
           allDay: stop.allDay === true,
           reference: stop.reference,
         })),
@@ -380,7 +393,7 @@ export function TypeItIn({
             key={stop.key}
             number={index + 1}
             state="upcoming"
-            label={`${KIND_WORD[stop.type]} · ${stop.appt === '' ? 'No appointment' : apptWords(stop.appt, stop.allDay === true)}`}
+            label={`${KIND_WORD[stop.type]} · ${timeWords(stop)}`}
             title={placeName(stop)}
             detail={
               [
@@ -490,6 +503,15 @@ export function TypeItIn({
               aria-label="Stop appointment"
               // A time typed in is a time: the stop is no longer "any time that day".
               onChange={(event) => setD({ appt: event.target.value, allDay: false })}
+            />
+          </Field>
+
+          <Field label="Deadline" hint="The latest the truck can be there.">
+            <Input
+              type="datetime-local"
+              value={draft.deadline ?? ''}
+              aria-label="Stop deadline"
+              onChange={(event) => setD({ deadline: event.target.value, allDay: false })}
             />
           </Field>
 

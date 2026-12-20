@@ -20,7 +20,7 @@ import { removeContact, saveContact } from '@/server/actions/customers';
  *
  * A contact is removed, not archived: it is a person's phone number, not a
  * record of business, and one typed wrong should not stay on the screen for
- * ever.
+ * ever. One typed slightly wrong is corrected in place with Edit.
  */
 export type ContactView = {
   id: string;
@@ -40,17 +40,36 @@ export function Contacts({
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
+  const [editing, setEditing] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  function add() {
+  function clear() {
+    setEditing(null);
+    setName('');
+    setEmail('');
+    setPhone('');
+    setError(null);
+    setFieldErrors({});
+  }
+
+  function edit(contact: ContactView) {
+    setEditing(contact.id);
+    setName(contact.name);
+    setEmail(contact.email ?? '');
+    setPhone(contact.phone === null ? '' : formatPhone(contact.phone));
+    setError(null);
+    setFieldErrors({});
+  }
+
+  function save() {
     setError(null);
     setFieldErrors({});
     startTransition(async () => {
-      const result = await saveContact({ customerId, name, email, phone });
+      const result = await saveContact({ id: editing ?? undefined, customerId, name, email, phone });
 
       if (!result.ok) {
         setError(result.error);
@@ -58,9 +77,7 @@ export function Contacts({
         return;
       }
 
-      setName('');
-      setEmail('');
-      setPhone('');
+      clear();
       router.refresh();
     });
   }
@@ -73,6 +90,7 @@ export function Contacts({
         setError(result.error);
         return;
       }
+      if (editing === contactId) clear();
       router.refresh();
     });
   }
@@ -97,9 +115,19 @@ export function Contacts({
             label={contact.name}
             title={reach(contact)}
             action={
-              <Button size="sm" disabled={pending || !ready} onClick={() => remove(contact.id)}>
-                Remove
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  aria-label={`Edit ${contact.name}`}
+                  disabled={pending || !ready || editing === contact.id}
+                  onClick={() => edit(contact)}
+                >
+                  {editing === contact.id ? 'Editing' : 'Edit'}
+                </Button>
+                <Button size="sm" disabled={pending || !ready} onClick={() => remove(contact.id)}>
+                  Remove
+                </Button>
+              </>
             }
           />
         ))
@@ -135,8 +163,13 @@ export function Contacts({
       </FormGrid>
 
       <FormActions>
-        <Button disabled={pending || !ready} onClick={add}>
-          {pending ? 'Saving' : 'Add contact'}
+        {editing === null ? null : (
+          <Button disabled={pending} onClick={clear}>
+            Cancel
+          </Button>
+        )}
+        <Button disabled={pending || !ready} onClick={save}>
+          {pending ? 'Saving' : editing === null ? 'Add contact' : 'Save changes'}
         </Button>
       </FormActions>
     </>

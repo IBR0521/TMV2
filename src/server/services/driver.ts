@@ -116,7 +116,8 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
 export type IncomingFact = {
   id: string;
   kind: FactKind;
-  loadId: string;
+  /** Null only for a photograph of the driver's own paperwork. */
+  loadId: string | null;
   stopId: string | null;
   happenedAt: string;
   payload?: Record<string, unknown>;

@@ -37,6 +37,10 @@ import { accepts } from '@/domain/uploads';
  * to record it. When there is a file, the browser asks the server where to put
  * it, uploads it there, and then asks for the row — so it never chooses its
  * own path, and the storage policy checks the company folder again anyway.
+ *
+ * Edit corrects a record in place — a renewed card's new date, a typo in the
+ * note — and keeps its scan. Replacing the scan itself is removing the record
+ * and adding the new one, so an old file never hides behind a new date.
  */
 export type PaperworkRow = {
   id: string;
@@ -78,28 +82,55 @@ export function CompliancePanel({
   const [pending, startTransition] = useTransition();
 
   const kinds = complianceKindsFor(subject);
+  const [editing, setEditing] = useState<PaperworkRow | null>(null);
   const [kind, setKind] = useState<ComplianceKind>(kinds[0] ?? 'registration');
   const [expiresOn, setExpiresOn] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  function add() {
+  function clear() {
+    setEditing(null);
+    setKind(kinds[0] ?? 'registration');
+    setExpiresOn('');
+    setNote('');
+    setFile(null);
+    setError(null);
+  }
+
+  function edit(document: PaperworkRow) {
+    setEditing(document);
+    setKind(document.kind);
+    setExpiresOn(document.expiresOn ?? '');
+    setNote(document.note ?? '');
+    setFile(null);
+    setError(null);
+  }
+
+  function save() {
     setError(null);
     startTransition(async () => {
       const result =
-        file === null
-          ? await saveComplianceDocument({ subject, subjectId, kind, expiresOn, note })
-          : await withFile(file);
+        editing !== null
+          ? await saveComplianceDocument({
+              id: editing.id,
+              subject,
+              subjectId,
+              kind,
+              expiresOn,
+              note,
+              fileId: editing.fileId ?? '',
+            })
+          : file === null
+            ? await saveComplianceDocument({ subject, subjectId, kind, expiresOn, note })
+            : await withFile(file);
 
       if (!result.ok) {
         setError(result.error);
         return;
       }
 
-      setExpiresOn('');
-      setNote('');
-      setFile(null);
+      clear();
       router.refresh();
     });
   }
@@ -168,6 +199,7 @@ export function CompliancePanel({
         setError(result.error);
         return;
       }
+      if (editing?.id === documentId) clear();
       router.refresh();
     });
   }
@@ -215,6 +247,14 @@ export function CompliancePanel({
                 )}
                 <Button
                   size="sm"
+                  aria-label={`Edit ${complianceKindLabel(document.kind)}`}
+                  disabled={pending || !ready || editing?.id === document.id}
+                  onClick={() => edit(document)}
+                >
+                  {editing?.id === document.id ? 'Editing' : 'Edit'}
+                </Button>
+                <Button
+                  size="sm"
                   disabled={pending || !ready}
                   onClick={() => remove(document.id, document.fileId)}
                 >
@@ -259,22 +299,29 @@ export function CompliancePanel({
           />
         </Field>
 
-        <Field
-          label="Scan or photo"
-          hint={file === null ? 'Optional. PDF or a photo, up to 25 MB.' : file.name}
-        >
-          <Input
-            type="file"
-            accept={accepts()}
-            aria-label="Scan or photo"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-        </Field>
+        {editing !== null ? null : (
+          <Field
+            label="Scan or photo"
+            hint={file === null ? 'Optional. PDF or a photo, up to 25 MB.' : file.name}
+          >
+            <Input
+              type="file"
+              accept={accepts()}
+              aria-label="Scan or photo"
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </Field>
+        )}
       </FormGrid>
 
       <FormActions>
-        <Button disabled={pending || !ready} onClick={add}>
-          {pending ? 'Saving' : 'Add document'}
+        {editing === null ? null : (
+          <Button disabled={pending} onClick={clear}>
+            Cancel
+          </Button>
+        )}
+        <Button disabled={pending || !ready} onClick={save}>
+          {pending ? 'Saving' : editing === null ? 'Add document' : 'Save changes'}
         </Button>
       </FormActions>
     </>

@@ -69,6 +69,379 @@ the driver is, from the driver app's GPS".
 
 - Merge after CI. Then the explainer and how-to videos with Kokoro voices
   (owner's choice, 15 December 2026).
+## The office can see when the worker is paused
+
+**Status: built, waiting to merge.** 20 December 2026, fix 6 of the seven from
+the owner's walkthrough ("the AI worker").
+
+### What was wrong
+
+The worker ran on the owner's Mac (`pnpm worker:live`). When the Mac slept,
+nothing automatic happened (reading documents, invoices, pay weeks, the
+digest), and the only sign was a document stuck at "Reading it now".
+
+### What changed
+
+- **A heartbeat.** Migration `20261220000300_worker_heartbeat.sql`: one row,
+  `worker_heartbeat.seen_at`. The worker stamps it every minute while taking
+  jobs (`worker/heartbeat.ts`). Signed-in people may read it, nobody but the
+  worker may write it. Not a tenant table: one timestamp, the same for all.
+- **A banner on every office screen** when the stamp is over three minutes
+  old: "Automatic steps are paused. Nothing has run by itself for 2 hours…
+  Loads can still be typed in." (`src/domain/worker-status.ts`, the office
+  layout). A failed read counts as running, so a hiccup does not cry wolf.
+- **New load stops waiting** on a document as soon as the worker is known to
+  be paused, instead of after 45 seconds.
+- **The server.** `scripts/worker-server.sh` already set up a box; it now
+  restarts the worker when run again (that is how to update it), never stops
+  to ask about pnpm, and says to use the session pooler (5432) for
+  `DATABASE_URL`, not 6543, which the job runner cannot use. Tried in a clean
+  Ubuntu 24.04 container: installs, and the worker starts as its own user
+  (stopping only because the secrets file was empty).
+- **docs/ops.md**: the owner's steps, Hetzner account to running worker.
+
+### Still the owner's
+
+- Rent the server and follow docs/ops.md. Until then the banner is honest:
+  it shows whenever the Mac's worker is not running.
+- Push the migration to the live database after merging.
+
+## A document that is not a rate con is read once
+
+**Status: merged (#43).** 20 December 2026, fix 7 of the seven from
+the owner's walkthrough (AI cost).
+
+### What was wrong
+
+Every refused document was read twice: once on claude-haiku-5-5, then again on
+claude-sonnet-5-5, which costs twenty times as much per token. On the live site
+all seven refused documents failed for the same reason, "no pickup and no
+rate": they were not rate cons. The second reading never found a rate that was
+not printed, and it was most of the $0.26 spent.
+
+### What changed
+
+- `worthReadingAgain` in `src/domain/rate-con.ts`: a failed reading is retried
+  only when something it read is wrong (lines that do not add up, a bad state
+  or time, an odd mileage). When the only complaints are things the document
+  lacks, and those include the rate or every stop, it is not retried.
+- A missing pickup on a document that has a delivery and a rate is still
+  retried: that looks like a stop read as the wrong kind.
+- The pipeline (`worker/ai/pipeline.ts`) stops after the first reading in that
+  case; the office sees the same sentence as before ("No pickup and no rate on
+  it."), and the load can be typed in.
+- The architecture spec and the reader's comment say so.
+
+### Next
+
+- Fix 6: the worker on an always-on server, and a notice when it is paused.
+
+## A load typed in whole, never waiting on the reader
+
+**Status: merged (#42).** 20 December 2026, fix 5 of the seven from
+the owner's walkthrough ("when AI was not working I was stuck with no way to
+add loads manually").
+
+### What was wrong
+
+- The form on New load made an empty draft: customer, reference, miles. Stops
+  and the rate went on afterwards, one at a time, on the load, and every stop
+  needed a place already saved on the Facilities screen. With the reader down,
+  typing a rate con in took four screens and felt like no way at all.
+- While a document was being read the screen said "Reading it now" and offered
+  nothing else for 45 seconds, until it decided the reader was down.
+
+### What changed
+
+- **One form, first on the page** (`app/(office)/loads/new/type-it-in.tsx`):
+  customer, rate, their load number, miles, the pickup and the delivery (place,
+  appointment, their reference), notes. A new customer or a new place is typed
+  in right there ("A new customer…", "A new place…") and kept for next time.
+- **Save as booked** (the primary button) books it in one go; the fields a
+  booking needs are checked first and named one by one. **Save as draft** asks
+  for nothing. More stops and extra charges go on the load, as before.
+- `createTypedLoad` (`src/server/services/typed-load.ts`) makes the customer,
+  places, load, stops and linehaul charge through the same services as
+  everything else, then books it with the usual rule. Nothing in it touches
+  the reader or the worker.
+- The rate con drop is below the form ("Or drop a rate con"). While a document
+  is being read, **Type it in instead** opens the form with the file attached.
+- A refused reading still fills in the reference and miles, and the file still
+  goes on the load.
+
+### Also fixed: scheduled jobs skipped carriers past the first thousand
+
+- The database API returns at most 1,000 rows and says nothing when it stops.
+  Closing the week, overdue invoices, compliance and maintenance checks, the
+  weekly digest and the quarter each read "every carrier" in one request, so
+  carrier 1,001 onwards never got any of them. Found when the local test
+  database reached 1,300 carriers and the pay test stopped passing. Each job now
+  reads carriers in pages (`worker/every-row.ts`); a week the office asks for
+  reads only that carrier. Not a problem on the live site yet.
+
+### Tests
+
+- `tests/e2e/typing-a-load-in.spec.ts`: booking asks for what is missing; a
+  load typed in with a new customer and two new places is booked, with its
+  stops and rate; the new customer and places are in the lists next time.
+- `tests/domain/every-row.test.ts`: past the cap, a short page, an exact page,
+  an error.
+- `rate-con.spec.ts` and `editing-in-place.spec.ts` use Save as draft where
+  they used Create load.
+
+## Archived means gone everywhere; Restore, and Delete for what was never used
+
+**Status: merged (#41); migration 20261220000200 live 20 December 2026.** Fix 3 of the seven from
+the owner's walkthrough.
+
+### What was wrong
+
+- Archiving a driver took them off the Fleet list and nothing else: they could
+  still sign in, and archiving somebody on a load still going left that load
+  with a driver nobody could see or pick.
+- Trucks and trailers had no Archive button at all, nothing archived could be
+  brought back, and a record typed in by mistake could not be got rid of.
+- The Archive buttons ignored a refusal: a failed archive simply did nothing.
+
+### What changed
+
+- **Sign-in follows the driver.** Archiving a driver switches off the sign-in
+  linked to them, in the same transaction; restoring switches it back on
+  (trigger in migration 20261220000200). The one driver already archived on the
+  live site is switched off by the same migration.
+- **Not while a load is going.** A driver, truck or trailer on a load that is
+  not delivered or cancelled cannot be archived, nor a customer with such a
+  load; the message names the loads (`src/server/services/archive.ts`).
+- **One Archive button** (`app/(office)/_archive/archive-button.tsx`) on
+  drivers, customers, and now trucks and trailers. It asks first and, when
+  refused, says why instead of doing nothing.
+- **Archived lists with Restore** at the bottom of Drivers, Trucks and
+  trailers, and Customers, shown only once something is archived.
+- **Delete, owner only, for a record nothing points at.** This changes CLAUDE.md
+  rule 2 for master data, at the owner's request (20 December 2026): anything
+  with history (loads, pay, costs, fuel, invoices, payments, a sign-in) still
+  can only be archived. `tm_delete_unused(kind, id)` is SECURITY DEFINER because
+  the tables grant no DELETE to anybody; it takes no company id, checks that the
+  caller is the record's company's owner, refuses anything referenced, and
+  writes `<kind>.deleted` to the audit log. It asks once more in words.
+- The pickers and boards already left archived records out; the names stay on
+  old loads, which is the history being kept.
+
+### Tests
+
+- `tests/rls/archive.test.ts`: sign-in off and back on; refused on a load
+  still going, with its number; listing and restoring; delete for the owner
+  only, never with history, never another carrier's, four kinds only.
+- `tests/e2e/archiving.spec.ts`: a truck archived, found, restored, archived
+  again and deleted.
+- `function-grants.test.ts` lists `tm_delete_unused`.
+
+## Everything that can be added can be changed; stops in driving order
+
+**Status: merged (#40); migration 20261220000100 live 20 December 2026.** Fixes 2 and 4 of the
+seven from the owner's walkthrough (they share the stops panel, so they ship
+together).
+
+### What was wrong
+
+- Charges, stops, contacts, licence and card records and costs had Add and
+  Remove and nothing else; costs could not even be removed from the screen.
+  Changing a charge's amount added a second line, and the load's profit counted
+  both. The services could already update a record; the screens never asked.
+- A new stop always went on the end, so a pickup typed in after a rate con was
+  read with only its deliveries sat under all of them, and no stop could move.
+
+### What changed
+
+- Charges, stops, contacts and paperwork: each row has Edit, which puts it back
+  in the panel's own form; saving replaces it ("Save changes", with Cancel).
+- Costs: each row has Edit (`/costs?edit=<id>`), which opens the same form as
+  "Change a cost" with Save changes, Cancel and Remove. A cost already on a
+  settlement has no Edit: the correction goes on the next one (rule 3). A
+  receipt read into a cost stays attached when it is corrected by hand.
+- Paperwork keeps its scan when edited; replacing the scan is remove and add.
+- Stops: Up and Down on every stop, and a new pickup goes in front of the
+  deliveries, a new delivery last (`src/domain/stop-order.ts`). Removing a stop
+  closes the gap. Editing a stop keeps its place and its appointment window.
+- `tm_order_stops` (migration 20261220000100): renumbers a load's stops in one
+  transaction, since (load, seq) is unique. SECURITY INVOKER; it refuses a list
+  that is not exactly the load's stops, which is also what another carrier's
+  load looks like through RLS.
+- Check calls stay add and remove: each is a timestamped note, and a wrong one
+  is replaced, not rewritten.
+- The two driver browser tests that waited on one page load now reload the
+  office list until the load moves; they failed by timing on the #39 run.
+
+### Tests
+
+- `tests/domain/stop-order.test.ts`, `tests/rls/stop-order.test.ts` (own
+  carrier orders; a short or doubled list, another carrier and a driver cannot).
+- `tests/e2e/changing-records.spec.ts`: a charge changed stays one line and the
+  rate is the new sum; a later pickup lands before the delivery, a stop moves
+  and is edited; a contact, a cost (and its removal) and paperwork are changed.
+- `function-grants.test.ts` lists `tm_order_stops`.
+
+## Sign-up, email links and invitations
+
+**Status: merged (#39).** 20 December 2026, the first of seven
+fixes from the owner's walkthrough (the other six: editing, archive, stop
+order, typing a load in, the worker, AI cost).
+
+### What was wrong
+
+- Nothing turned an email link into a session. A confirmation link landed on
+  the home page with its code unused, so the person was still signed out. One
+  live sign-up on 17 December never got past this.
+- Sign-up ignored where the person came from. An invitation's "Create an
+  account" button opened /signup?next=/join/…, and sign-up sent them to carrier
+  setup instead, so invited people started carriers of their own.
+- The password reset link relied on the browser picking the code up itself,
+  which only works in the browser that asked for it.
+
+### What changed
+
+- `app/auth/confirm/route.ts`: every email link lands here. It accepts
+  Supabase's default `?code=` and the `?token_hash=&type=` form, signs the
+  person in and sends them to `next`. A code opened in another browser (sign
+  up on a laptop, open the email on a phone) goes to sign-in with "Email
+  confirmed", destination kept; a used or expired link says so; a reset link
+  that fails goes back to Forgot password for a new one.
+- Sign-up keeps `next`. It sends the confirmation email back through
+  /auth/confirm to that place, and when coming from an invitation it explains
+  the invitation instead of warning people off, then returns them to accept it.
+- Sign-in says what an email link left behind, and on an invitation offers
+  "No account yet? Create one" with the invitation kept.
+- `src/domain/next-path.ts`: one check for "a path on this site", now also
+  refusing `/\…`, which browsers treat as another site.
+- The proxy sends a signed-in person at /login or /signup to `next` (the same
+  change as #38, so the two merge cleanly).
+
+### Needs the owner, in the Supabase dashboard (Authentication → URL
+configuration)
+
+- Site URL: `https://www.truckmates-logistic.com`.
+- Redirect URLs: add `https://www.truckmates-logistic.com/auth/confirm`.
+  Without it Supabase ignores the link's destination and uses the Site URL.
+
+### Tests
+
+- `tests/domain/next-path.test.ts`.
+- `tests/e2e/email-links.spec.ts`: a real link signs in and keeps `next`; the
+  same link twice says expired; another browser's code says confirmed and keeps
+  the invitation; an expired reset link goes back for a new one; `//evil`
+  never leaves the site.
+- `tests/e2e/signup-and-team.spec.ts`: the dispatcher now opens the invitation,
+  creates the account from there and lands back on it.
+
+## Drivers on the website
+
+**Status: merged (#38).** 15–20 December 2026, after the owner
+asked that a driver signing in on the website see the website, not the phone
+app's screens.
+
+### What the owner decided
+
+- Website everywhere: anybody signing in at truckmates-logistic.com gets the
+  website's layout, on a computer or a phone browser. Only the installed
+  TruckMates Driver app keeps the phone screens (it opens /d itself).
+- A driver's menu is Today, Loads, Pay and Settings.
+
+### What changed
+
+- `src/ui/navigation.ts`: a driver menu (`MENU_BY_ROLE.driver`), with Driver
+  pay called Pay. AppShell, Sidebar and MobileNav take any role.
+- Routing: the office layout draws the frame for a driver too; `requireSection`
+  answers "not found" to a driver instead of sending them to /d, so every
+  office screen stays closed to them. The four pages in their menu check
+  `driverOnPage()` first and render a driver version. Search is closed to
+  drivers. The home page sends everyone to /today.
+- The app stays the app: its pages send a signed-out phone to
+  `/login?next=/d...`, its sign-out returns there, and the proxy honours `next`
+  for somebody already signed in.
+- Pages (`app/(office)/_driver` and a `driver-*.tsx` beside each page):
+  - Today: the load they are on with its stops and its one next step ("I've
+    arrived", then "Loaded and leaving"), the loads after it, and what is
+    waiting on them (a photo to retake, a delivered load with no POD, a card
+    running out).
+  - Loads: their own loads, ahead and delivered; a load page with stops, the
+    papers on it and a form to send more. Never a rate, a customer or the rate
+    confirmation.
+  - Pay: their settlements; a settlement page with its lines, "Question this"
+    and the statement.
+  - Settings: who they are, their licence and medical card with a way to send a
+    renewal, light or dark, sign out.
+- `src/server/services/driver-web.ts` and `src/server/actions/driver-web.ts`:
+  the website writes the same driver facts the phone does, so the worker and
+  the office cannot tell the two apart. A paper is joined into one PDF in the
+  browser by the app's own code, uploaded to the same folder, and recorded as
+  the same `document_captured` fact. A stop can only be given its next step.
+  Facts the worker has not applied yet are shown as done, as the phone does.
+- Fixed in passing: the app's sync refused a renewal photo (it has no load),
+  and refusing it refused the whole outbox — arrivals queued behind it
+  included. `loadId` may now be null for a photograph and nothing else.
+
+### Tests
+
+- `tests/rls/driver-web.test.ts` (7): an arrival shows at once, only the next
+  step is taken, a colleague's load is refused, a paper is the phone's fact,
+  the rate confirmation is never listed, a renewal with no load is taken.
+- `tests/e2e/driver-website.spec.ts`: sign in, the four-section menu, arrive,
+  open the load, send two photos as a BOL, Settings, and four office pages
+  that show "not found". The three phone tests now open /d after accepting
+  the invitation, since accepting lands on the website.
+- Ran locally against a build pointed at the local database: the new test and
+  the three phone tests pass. `driver-paperwork` failed once with the capture
+  screen opening on BOL before the worker had applied the arrival, and passed
+  on the rerun; that timing is older than this change.
+
+### Open
+
+- A blocked office page shows the not-found page with status 200, because the
+  office shell streams behind a loading screen. True for every role; not
+  changed here.
+- The driver's website pages have no visual baselines; the approved ones are
+  unchanged.
+
+## A driver invited from Settings, and the loop it caused
+
+**Status: merged (#37); the migration went on the live database on 20 December 2026, and linked Ibrohim Raxmatov at TruckDrive to a new driver record.**
+15 December 2026, after the owner tried it with a second account. Until
+20261215000100 is pushed, the stuck account still sees "Not set up yet".
+
+### What happened
+
+Somebody signed up on /signup, which starts a new carrier, so it asked for a
+company name and DOT number. The carrier then invited that account from
+Settings → Users and roles with the role Driver. That invitation names no
+driver record (only invites sent from Fleet do), so accepting it gave the
+person a driver membership with no driver behind it. Signing in then went
+round in a circle: Today sends a driver to /d, /d sent anyone without a driver
+record back to /login, and /login sends a signed-in person to Today. The page
+and the app kept reloading.
+
+### What changed
+
+- `tm_accept_invitation` (migration 20261215000100): accepting a driver
+  invitation that names no driver keeps the driver the account is already
+  linked to at that company, or makes one named after the person, links the
+  invitation to it, and writes `driver.created` to the audit log. Fleet invites
+  are unchanged.
+- The same migration repairs every account already in this state, once: on
+  production that is Ibrohim Raxmatov at TruckDrive, who appears under Fleet →
+  Drivers after the deploy. The office should fill in his pay rule there.
+- The driver app no longer sends an unlinked account to /login: it shows "Not
+  set up yet" with a sign-out button and says to ask the office for an invite
+  from Fleet.
+- Sign-up and company setup both say, at the top, that a driver or office
+  person at a carrier that already uses TruckMates should not fill them in but
+  open their invitation instead.
+- `tests/rls/driver-invite.test.ts` (3); the test fixture now invites its
+  driver from a driver record, as Fleet does.
+
+### Open
+
+- An office person who signed up by mistake still owns an empty carrier of
+  their own. Nothing stops that yet beyond the new line on the page.
 
 ## The driver app, as a real Android app
 

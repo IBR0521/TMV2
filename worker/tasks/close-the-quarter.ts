@@ -2,6 +2,7 @@ import type { Task } from 'graphile-worker';
 import { previousQuarter, quarterIsOver, quarterLabel } from '../../src/domain/ifta';
 import { todayInZone } from '../../src/server/clock';
 import { serviceDb } from '../db';
+import { everyRow } from '../every-row';
 
 /**
  * The quarter closing, and the IFTA draft that follows it.
@@ -17,10 +18,9 @@ import { serviceDb } from '../db';
 export const closeTheQuarter: Task = async (_payload, helpers) => {
   const db = serviceDb();
 
-  const { data: companies, error } = await db
-    .from('companies')
-    .select('id, timezone')
-    .is('archived_at', null);
+  const { data: companies, error } = await everyRow((from, to) =>
+    db.from('companies').select('id, timezone').is('archived_at', null).order('id', { ascending: true }).range(from, to),
+  );
 
   if (error) throw new Error(`companies: ${error.message}`);
 

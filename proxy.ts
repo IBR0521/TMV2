@@ -63,10 +63,13 @@ export default async function proxy(request: NextRequest) {
   }
 
   if (user && (pathname === '/login' || pathname === '/signup')) {
-    const today = request.nextUrl.clone();
-    today.pathname = '/today';
-    today.search = '';
-    return NextResponse.redirect(today);
+    // Where they were going, when that is one of ours: the driver app asks
+    // for /d, and must not be handed the website's Today instead.
+    const next = request.nextUrl.searchParams.get('next');
+    const onward = request.nextUrl.clone();
+    onward.pathname = next !== null && next.startsWith('/') && !next.startsWith('//') ? next : '/today';
+    onward.search = '';
+    return NextResponse.redirect(onward);
   }
 
   return response;

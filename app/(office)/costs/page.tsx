@@ -1,5 +1,6 @@
 import {
   Amount,
+  Button,
   type Column,
   DataTable,
   EmptyState,
@@ -77,10 +78,27 @@ const columns: Column<ExpenseRow>[] = [
     align: 'right',
     render: (row) => <Amount cents={row.amountCents} />,
   },
+  {
+    key: 'edit',
+    header: '',
+    align: 'right',
+    // One on a settlement is part of it now; the correction goes on the next.
+    render: (row) =>
+      row.settlementNumber !== null ? null : (
+        <Button size="sm" href={`/costs?edit=${row.id}`}>
+          Edit
+        </Button>
+      ),
+  },
 ];
 
-export default async function CostsPage() {
+export default async function CostsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ edit?: string }>;
+}) {
   const ctx = await requireSection('costs');
+  const { edit } = await searchParams;
 
   const today = new Date();
   const since = new Date(today.getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
@@ -92,6 +110,9 @@ export default async function CostsPage() {
     listDrivers(ctx),
     truckCosts(ctx, since),
   ]);
+
+  const editing =
+    expenses.find((row) => row.id === edit && row.settlementNumber === null) ?? null;
 
   const spent = expenses.reduce((total, row) => total + row.amountCents, 0);
   const fuelSpent = fuel.reduce((total, row) => total + row.amountCents, 0);
@@ -144,9 +165,11 @@ export default async function CostsPage() {
         )}
       </Panel>
 
-      <Panel label="Add a cost">
-        <PanelHeader title="Add a cost" />
+      <Panel label={editing === null ? 'Add a cost' : 'Change a cost'}>
+        <PanelHeader title={editing === null ? 'Add a cost' : 'Change a cost'} />
         <ExpenseForm
+          key={editing?.id ?? 'new'}
+          editing={editing}
           trucks={trucks.map((truck) => ({ id: truck.id, label: `Unit ${truck.unitNumber}` }))}
           drivers={drivers.map((driver) => ({ id: driver.id, label: driver.name }))}
           today={today.toISOString().slice(0, 10)}

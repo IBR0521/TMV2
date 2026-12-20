@@ -1,15 +1,15 @@
-import { LoginForm } from './login-form';
+import { safeNext } from '@/domain/next-path';
+import { LoginForm, type LinkOutcome } from './login-form';
 
 export const metadata = { title: 'Sign in' };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; link?: string }>;
 }) {
-  const { next } = await searchParams;
-  // Only our own paths, never an absolute URL someone put in the query string.
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/today';
+  const { next, link } = await searchParams;
+  const outcome: LinkOutcome = link === 'confirmed' || link === 'expired' ? link : null;
 
-  return <LoginForm next={safeNext} />;
+  return <LoginForm next={safeNext(next, '/today')} link={outcome} />;
 }

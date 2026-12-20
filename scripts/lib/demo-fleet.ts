@@ -10,7 +10,7 @@
  * screens use, so the app reads as one carrier rather than two sets of
  * made-up data.
  */
-import type { Clients } from './provision';
+import { placeDrivers, type Clients } from './provision';
 
 type DriverSeed = {
   name: string;
@@ -260,8 +260,9 @@ export async function seedFleet(
   companyId: string,
   seed: FleetSeed,
 ): Promise<{ added: boolean }> {
+  // Trucks, not drivers: the driver login's own driver is already there.
   const existing = await c.admin
-    .from('drivers')
+    .from('trucks')
     .select('id', { count: 'exact', head: true })
     .eq('company_id', companyId);
 
@@ -269,21 +270,7 @@ export async function seedFleet(
   if ((existing.count ?? 0) > 0) return { added: false };
 
   // Drivers first: trucks point at them, and so does the driver login.
-  const drivers = await c.admin
-    .from('drivers')
-    .insert(
-      seed.drivers.map((driver) => ({
-        company_id: companyId,
-        name: driver.name,
-        phone: driver.phone,
-        type: driver.type,
-        home_location: driver.home,
-      })),
-    )
-    .select('id, name');
-  if (drivers.error) throw new Error(`drivers: ${drivers.error.message}`);
-
-  const driverIdByName = new Map(drivers.data.map((row) => [row.name, row.id] as const));
+  const driverIdByName = await placeDrivers(c, companyId, seed.drivers);
   const ownerOf = new Map(
     seed.drivers.flatMap((driver) =>
       driver.unit === undefined || driver.type !== 'owner_operator'

@@ -15,7 +15,7 @@ export function AppShell({
   planLabel,
   children,
 }: {
-  role: Exclude<Role, "driver">;
+  role: Role;
   active: NavKey;
   companyName: string;
   todayCount?: number;
@@ -41,7 +41,7 @@ export function Sidebar({
   todayCount,
   planLabel,
 }: {
-  role: Exclude<Role, "driver">;
+  role: Role;
   active: NavKey;
   companyName: string;
   todayCount?: number;

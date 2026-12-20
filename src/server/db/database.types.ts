@@ -1443,6 +1443,20 @@ isOneToOne: false
       referencedColumns: ["company_id","id"]
     }
                   ]
+                },"worker_heartbeat": {
+                  Row: {
+                    "id": boolean,"seen_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: boolean,"seen_at"?: string
+                  }
+                  Update: {
+                    "id"?: boolean,"seen_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -1490,8 +1504,14 @@ isOneToOne: false
 "tm_create_company_with_owner":
 { Args: { "p_dot_number": string,"p_mc_number": string,"p_name": string,"p_timezone": string }; Returns: string
                            },
+"tm_delete_unused":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
+                           },
 "tm_next_settlement_number":
 { Args: { "p_company_id": string }; Returns: string
+                           },
+"tm_order_stops":
+{ Args: { "p_load_id": string,"p_stop_ids": (string)[] }; Returns: undefined
                            },
 "tm_rate_take":
 { Args: { "p_bucket": string }; Returns: {

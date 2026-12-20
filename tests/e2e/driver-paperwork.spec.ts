@@ -33,7 +33,10 @@ async function aDriverOnTheRoad(browser: Browser) {
 
   await phonePage.goto(new URL(link).pathname);
   await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
-  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+  // A driver lands on the website like everybody else; this test is the
+  // phone app, which opens its own screens at /d.
+  await expect(phonePage).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await phonePage.goto('/d');
 
   return { office, officePage, phone, phonePage };
 }
@@ -92,8 +95,13 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
   // can cut the request off on its way out.
   await expect(officePage.getByText(/has a signed POD on its last stop/)).toBeHidden({ timeout: 30_000 });
 
-  await officePage.goto('/loads');
-  await expect(officePage.getByText('Delivered').first()).toBeVisible({ timeout: 30_000 });
+  // Reloaded until it shows: the worker moves the load a moment after the
+  // phone's taps arrive, and a page opened in between keeps what it was
+  // given. Waiting on one page load made this pass or fail by timing.
+  await expect(async () => {
+    await officePage.goto('/loads');
+    await expect(officePage.getByText('Delivered').first()).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
 
   // Phase 5a: a delivered load drafts its own invoice from the charges that
   // came off the rate con, and one click sends it. The whole chain, from a

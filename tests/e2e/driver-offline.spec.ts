@@ -91,10 +91,10 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
 
   await phonePage.goto(new URL(link).pathname);
   await phonePage.getByRole('button', { name: 'Accept invitation' }).click();
-
-  // Accepting lands on /today, which sends a driver to their own app: the
-  // office shell is not theirs to see.
-  await expect(phonePage).toHaveURL(/\/d$/, { timeout: 30_000 });
+  // A driver lands on the website like everybody else; this test is the
+  // phone app, which opens its own screens at /d.
+  await expect(phonePage).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await phonePage.goto('/d');
   await expect(phonePage.getByText('Memphis Rail Yard')).toBeVisible({ timeout: 30_000 });
   await expect(phonePage.getByText('Stop 1 of 2 · Pickup')).toBeVisible();
 
@@ -149,8 +149,13 @@ test('a driver works a load with no signal, and the load moves on its own', asyn
   // And the office, which nobody has touched, now has the load in transit —
   // the first automatic action in TruckMates — with the driver's own times on
   // its history.
-  await officePage.goto('/loads');
-  await expect(officePage.getByText('In transit').first()).toBeVisible({ timeout: 60_000 });
+  // Reloaded until it shows: the worker moves the load a moment after the
+  // phone's taps arrive, and a page opened in between keeps what it was
+  // given. Waiting on one page load made this pass or fail by timing.
+  await expect(async () => {
+    await officePage.goto('/loads');
+    await expect(officePage.getByText('In transit').first()).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
 
   await officePage.getByRole('link', { name: /#\d+/ }).first().click();
   await officePage.getByRole('link', { name: 'Open load' }).click();

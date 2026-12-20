@@ -145,9 +145,12 @@ export async function saveExpense(ctx: Ctx, input: ExpenseInput): Promise<string
     );
   }
 
+  // A receipt read into this cost stays attached when the cost is corrected
+  // by hand: the edit form knows nothing of documents.
+  const { document_id: documentId, ...edited } = row;
   const { data, error } = await ctx.db
     .from('expenses')
-    .update(row)
+    .update(input.documentId === undefined ? edited : { ...edited, document_id: documentId })
     .eq('company_id', ctx.companyId)
     .eq('id', input.id)
     .select('id')

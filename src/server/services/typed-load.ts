@@ -1,0 +1,131 @@
+import type { Ctx } from '../context';
+import type { CustomerType } from '@/domain/customers';
+import * as audit from './audit';
+import { saveCustomer } from './customers';
+import { saveFacility } from './facilities';
+import { moveLoad, saveCharge, saveLoad, saveStop } from './loads';
+
+/**
+ * A load typed in by hand, whole, in one go (owner's walkthrough, 20 December
+ * 2026: "when AI was not working I was stuck with no way to add loads").
+ *
+ * The old form made an empty draft — customer, reference, miles — and left the
+ * stops and the money to be added one at a time on the load, each stop from a
+ * list of places that had to be saved somewhere else first. Typing a rate con
+ * in that way took four screens. This takes the same things a rate con gives
+ * the reader: who, the pickup, the delivery, the rate. A new customer or a new
+ * place is made on the way, the way confirming a reading makes them.
+ *
+ * Nothing here involves the reader or the worker, so it works with both of
+ * them down. More stops, and any extra charges, go on the load afterwards.
+ */
+export type TypedPlace =
+  | { kind: 'saved'; facilityId: string }
+  | { kind: 'new'; name: string; address: string; timezone: string }
+  | { kind: 'none' };
+
+export type TypedStop = {
+  place: TypedPlace;
+  /** Wall clock at the dock, "2026-12-21T08:00". */
+  apptStart: string | null;
+  reference: string | null;
+};
+
+export type TypedLoad = {
+  customer:
+    | { kind: 'saved'; customerId: string }
+    | { kind: 'new'; name: string; type: CustomerType }
+    | { kind: 'none' };
+  brokerRef: string | null;
+  rateCents: number | null;
+  totalMiles: number | null;
+  notes: string | null;
+  pickup: TypedStop;
+  delivery: TypedStop;
+  /** Book it now (everything is there), or keep it as a draft to finish later. */
+  book: boolean;
+  /** The document a refused reading came from; it goes on the load. */
+  fromDocumentId?: string;
+};
+
+async function placeFor(ctx: Ctx, place: TypedPlace): Promise<string | null> {
+  if (place.kind === 'saved') return place.facilityId;
+  if (place.kind === 'none') return null;
+  return saveFacility(ctx, {
+    name: place.name,
+    address: place.address,
+    timezone: place.timezone,
+    detentionFreeMinutes: 120,
+    notes: null,
+  });
+}
+
+export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<string> {
+  const customerId =
+    input.customer.kind === 'saved'
+      ? input.customer.customerId
+      : input.customer.kind === 'new'
+        ? await saveCustomer(ctx, {
+            name: input.customer.name,
+            type: input.customer.type,
+            mcNumber: null,
+            billingEmail: null,
+            paymentTermsDays: null,
+            sendMode: 'email',
+          })
+        : null;
+
+  const loadId = await saveLoad(ctx, {
+    customerId,
+    brokerRef: input.brokerRef,
+    totalMiles: input.totalMiles,
+    emptyMiles: null,
+    notes: input.notes,
+    fromDocumentId: input.fromDocumentId,
+  });
+
+  let seq = 0;
+  for (const [type, stop] of [
+    ['pickup', input.pickup],
+    ['delivery', input.delivery],
+  ] as const) {
+    const facilityId = await placeFor(ctx, stop.place);
+    // A stop with nothing on it at all is not a stop yet.
+    if (facilityId === null && stop.apptStart === null && stop.reference === null) continue;
+    seq += 1;
+    await saveStop(ctx, {
+      loadId,
+      seq,
+      type,
+      facilityId,
+      apptStart: stop.apptStart,
+      apptEnd: null,
+      reference: stop.reference,
+      notes: null,
+    });
+  }
+
+  if (input.rateCents !== null && input.rateCents > 0) {
+    await saveCharge(ctx, {
+      loadId,
+      kind: 'linehaul',
+      description: null,
+      amountCents: input.rateCents,
+      billCustomer: true,
+      payDriver: false,
+    });
+  }
+
+  // The same rule as anywhere else decides whether it can be booked: the
+  // action checked the fields first, so a refusal here is a real one.
+  if (input.book) await moveLoad(ctx, loadId, 'booked');
+
+  await audit.record(ctx, {
+    action: 'load.typed_in',
+    subjectType: 'load',
+    subjectId: loadId,
+    after: { booked: input.book, newCustomer: input.customer.kind === 'new' },
+  });
+
+  return loadId;
+}

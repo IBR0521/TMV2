@@ -2,6 +2,7 @@ import type { CustomerType, SendMode } from '@/domain/customers';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { ActionError } from '../errors';
+import { refuseIfOnOpenLoads } from './archive';
 import * as audit from './audit';
 
 /**
@@ -139,6 +140,8 @@ export async function saveCustomer(ctx: Ctx, input: CustomerInput): Promise<stri
 }
 
 export async function archiveCustomer(ctx: Ctx, customerId: string): Promise<void> {
+  await refuseIfOnOpenLoads(ctx, 'customer', customerId);
+
   const { data, error } = await ctx.db
     .from('customers')
     .update({ archived_at: new Date().toISOString() })

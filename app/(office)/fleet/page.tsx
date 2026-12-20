@@ -14,6 +14,7 @@ import {
 import { driverStatusLabel, driverTypeLabel, formatPhone } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
 import { listDrivers, type DriverRow } from '@/server/services/fleet';
+import { ArchivedPanel } from '../_archive/archived-panel';
 
 export const metadata = { title: 'Drivers' };
 
@@ -113,6 +114,8 @@ export default async function DriversPage() {
           <DataTable columns={COLUMNS} rows={drivers} rowKey={(driver) => driver.id} />
         )}
       </Panel>
+
+      <ArchivedPanel ctx={ctx} kind="driver" />
     </>
   );
 }

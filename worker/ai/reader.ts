@@ -78,6 +78,8 @@ export type Reader = {
 /**
  * The ladder, from CLAUDE.md rule 5: haiku first, one retry on sonnet when the
  * first reading fails the checks in src/domain/rate-con, then manual entry.
+ * A document with no rate or no stops on it is not retried: that is not a
+ * misreading (worthReadingAgain).
  * There is deliberately no third model and no server-side fallback — a
  * document nobody can read reliably should land on a form, not on a more
  * expensive guess.

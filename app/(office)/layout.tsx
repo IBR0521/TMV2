@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { Notice, TextLink } from '@/ui';
 import { isOfficeRole } from '@/domain/roles';
 import { trialLabel } from '@/domain/trial';
+import { pausedWords } from '@/domain/worker-status';
 import { OfficeShell } from '@/client/office-shell';
 import { wherever } from '@/server/guard';
 import { getContext } from '@/server/context';
@@ -9,6 +10,7 @@ import { accessFor } from '@/server/services/access';
 import { getCompany } from '@/server/services/companies';
 import { getEntitlements } from '@/server/services/entitlements';
 import { countOpen } from '@/server/services/suggestions';
+import { getWorkerStatus } from '@/server/services/worker-status';
 
 /**
  * The office shell. Everything inside reads the session cookie, so none of it
@@ -18,13 +20,24 @@ import { countOpen } from '@/server/services/suggestions';
 export default async function OfficeLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getContext();
   if (!ctx) redirect(await wherever());
-  if (!isOfficeRole(ctx.role)) redirect('/d');
 
-  const [company, entitlements, openCount, access] = await Promise.all([
+  // A driver gets the same frame with their own four sections. None of the
+  // office's plan and inbox figures: those are the carrier's business.
+  if (!isOfficeRole(ctx.role)) {
+    const company = await getCompany(ctx);
+    return (
+      <OfficeShell role="driver" companyName={company.name} todayCount={0}>
+        {children}
+      </OfficeShell>
+    );
+  }
+
+  const [company, entitlements, openCount, access, worker] = await Promise.all([
     getCompany(ctx),
     getEntitlements(ctx),
     countOpen(ctx),
     accessFor(ctx),
+    getWorkerStatus(ctx),
   ]);
 
   const planLabel =
@@ -36,7 +49,7 @@ export default async function OfficeLayout({ children }: { children: React.React
 
   return (
     <OfficeShell
-      role={ctx.role === 'driver' ? 'dispatcher' : ctx.role}
+      role={ctx.role}
       companyName={company.name}
       todayCount={openCount}
       planLabel={planLabel}
@@ -48,6 +61,13 @@ export default async function OfficeLayout({ children }: { children: React.React
           {access.banner.words} <TextLink href="/settings/plan">Settings → Plan</TextLink>
         </Notice>
       )}
+      {/* The worker is down: nothing automatic is happening, on any screen.
+          Said once, here, rather than discovered a document at a time. */}
+      {worker.paused ? (
+        <Notice tone="warning" label="Automatic steps are paused">
+          {pausedWords(worker)}
+        </Notice>
+      ) : null}
       {children}
     </OfficeShell>
   );

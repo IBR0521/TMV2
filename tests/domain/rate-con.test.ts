@@ -6,6 +6,7 @@ import {
   matchCustomer,
   matchFacility,
   normalizeName,
+  worthReadingAgain,
   type RateConDraft,
 } from '@/domain/rate-con';
 
@@ -271,5 +272,47 @@ describe('normalizing a business name', () => {
 
   it('leaves a name that is only a suffix alone', () => {
     expect(normalizeName('Company')).toBe('company');
+  });
+});
+
+describe('reading it again on the dearer model', () => {
+  const stopsOf = (types: Array<'pickup' | 'delivery'>) =>
+    types.map((type) => ({ ...draft().stops[0]!, type }));
+
+  it('does not, when the reading was good', () => {
+    expect(worthReadingAgain(checkDraft(draft()))).toBe(false);
+  });
+
+  it('does, when the lines do not add up', () => {
+    const wrong = draft({ totalRateCents: 300_000 });
+    expect(worthReadingAgain(checkDraft(wrong))).toBe(true);
+  });
+
+  it('does not, when there is no pickup and no rate: that is not a rate con', () => {
+    const bol = draft({ totalRateCents: null, charges: [], stops: stopsOf(['delivery']) });
+    expect(worthReadingAgain(checkDraft(bol))).toBe(false);
+  });
+
+  it('does not, when there are stops but no money', () => {
+    const bol = draft({ totalRateCents: null, charges: [] });
+    expect(worthReadingAgain(checkDraft(bol))).toBe(false);
+  });
+
+  it('does not, when there are no stops at all', () => {
+    expect(worthReadingAgain(checkDraft(draft({ stops: [] })))).toBe(false);
+  });
+
+  it('does, when only the pickup is missing: a stop read as the wrong kind', () => {
+    const misread = draft({ stops: stopsOf(['delivery', 'delivery']) });
+    expect(worthReadingAgain(checkDraft(misread))).toBe(true);
+  });
+
+  it('does, when something is missing and something else is wrong', () => {
+    const both = draft({
+      totalRateCents: null,
+      charges: [],
+      stops: [{ ...draft().stops[0]!, state: 'TEXAS' }, draft().stops[1]!],
+    });
+    expect(worthReadingAgain(checkDraft(both))).toBe(true);
   });
 });

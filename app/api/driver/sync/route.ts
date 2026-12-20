@@ -35,7 +35,10 @@ const Body = z.object({
         // Made on the phone when the tap happened.
         id: z.uuid(),
         kind: z.enum(FACT_KINDS),
-        loadId: z.uuid(),
+        // Null for a photograph of the driver's own paperwork (a renewed
+        // licence), which belongs to no load. Refusing it here refused the
+        // whole outbox, arrivals behind it included.
+        loadId: z.union([z.uuid(), z.null()]),
         stopId: z
           .union([z.uuid(), z.null()])
           .optional()
@@ -48,6 +51,9 @@ const Body = z.object({
             'That time is in the future.',
           ),
         payload: z.record(z.string(), z.unknown()).optional(),
+      })
+      .refine((item) => item.loadId !== null || item.kind === 'document_captured', {
+        message: 'An arrival or a departure needs its load.',
       }),
     )
     // A day of taps, not a day of taps times a retry loop.

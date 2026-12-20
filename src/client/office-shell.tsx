@@ -20,7 +20,7 @@ export function OfficeShell({
   planLabel,
   children,
 }: {
-  role: Exclude<Role, 'driver'>;
+  role: Role;
   companyName: string;
   todayCount: number;
   planLabel?: string;

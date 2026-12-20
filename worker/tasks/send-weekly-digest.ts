@@ -7,6 +7,7 @@ import { emailSender } from '../../src/server/email';
 import { reports } from '../../src/server/services/reports';
 import { booksFor } from '../books';
 import { serviceDb } from '../db';
+import { everyRow } from '../every-row';
 
 /**
  * The Monday digest (docs/build-plan.md, phase 8 item 7: "Weekly owner digest
@@ -158,11 +159,15 @@ export const sendWeeklyDigest: Task = async (_payload, helpers) => {
   const db = serviceDb();
   const sender = emailSender();
 
-  const { data: companies, error } = await db
-    .from('companies')
-    .select('id, name, timezone, week_ends_on, weekly_digest, weekly_digest_sent_for')
-    .is('archived_at', null)
-    .eq('weekly_digest', true);
+  const { data: companies, error } = await everyRow((from, to) =>
+    db
+      .from('companies')
+      .select('id, name, timezone, week_ends_on, weekly_digest, weekly_digest_sent_for')
+      .is('archived_at', null)
+      .eq('weekly_digest', true)
+      .order('id', { ascending: true })
+      .range(from, to),
+  );
 
   if (error) throw new Error(`companies: ${error.message}`);
   if (!companies || companies.length === 0) return;

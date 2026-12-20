@@ -1,7 +1,8 @@
 import { Button, EmptyState, PageHeader, Panel, PanelHeader, SearchField, Tabs } from '@/ui';
 import { daysBetween, journeyInShort, type Journey } from '@/domain/journey';
 import { wallClockOf } from '@/domain/time';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { DriverLoads } from './driver-loads';
 import { getCompany } from '@/server/services/companies';
 import { journeys } from '@/server/services/journey';
 import { listLoads, type LoadRow } from '@/server/services/loads';
@@ -82,6 +83,9 @@ export default async function LoadsPage({
 }: {
   searchParams: Promise<{ view?: string; driver?: string; customer?: string; when?: string; load?: string }>;
 }) {
+  const driverHere = await driverOnPage();
+  if (driverHere !== null) return <DriverLoads ctx={driverHere} now={new Date()} />;
+
   const ctx = await requireSection('loads');
   const [loads, company] = await Promise.all([listLoads(ctx), getCompany(ctx)]);
   const progress = await journeys(ctx, loads);

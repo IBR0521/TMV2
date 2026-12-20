@@ -49,7 +49,7 @@ export type Carrier = {
   fleet: { driverId: string; colleagueDriverId: string };
 };
 
-async function createAccount(admin: Db, email: string, name: string): Promise<void> {
+export async function createAccount(admin: Db, email: string, name: string): Promise<void> {
   const { error } = await admin.auth.admin.createUser({
     email,
     password: PASSWORD,
@@ -59,14 +59,14 @@ async function createAccount(admin: Db, email: string, name: string): Promise<vo
   if (error) throw new Error(`create ${email}: ${error.message}`);
 }
 
-async function signIn(email: string): Promise<Db> {
+export async function signIn(email: string): Promise<Db> {
   const db = anonDb();
   const { error } = await db.auth.signInWithPassword({ email, password: PASSWORD });
   if (error) throw new Error(`sign in ${email}: ${error.message}`);
   return db;
 }
 
-async function profileId(db: Db): Promise<string> {
+export async function profileId(db: Db): Promise<string> {
   const { data, error } = await db.from('users').select('id').limit(1).single();
   if (error) throw new Error(`profile: ${error.message}`);
   return data.id;
@@ -102,6 +102,16 @@ export async function createCarrier(admin: Db, label: string): Promise<Carrier> 
   const people = {} as Record<Role, Person>;
   people.owner = { email: emails.owner, role: 'owner', db: ownerDb, userId: await profileId(ownerDb) };
 
+  // The driver row the driver login is invited as, the way Fleet invites one.
+  // An invitation without it now makes a driver row of its own on accept
+  // (20261215000100), which would leave the fixture with a stray driver.
+  const fixtureDriver = await admin
+    .from('drivers')
+    .insert({ company_id: companyId as string, name: 'Fixture Driver' })
+    .select('id')
+    .single();
+  if (fixtureDriver.error) throw new Error(`driver: ${fixtureDriver.error.message}`);
+
   for (const role of roles.filter((r) => r !== 'owner')) {
     const token = randomBytes(32).toString('base64url');
     const invite = await ownerDb.from('invitations').insert({
@@ -110,6 +120,7 @@ export async function createCarrier(admin: Db, label: string): Promise<Carrier> 
       role,
       token,
       expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      driver_id: role === 'driver' ? fixtureDriver.data.id : null,
     });
     if (invite.error) throw new Error(`invite ${role}: ${invite.error.message}`);
 
@@ -120,7 +131,7 @@ export async function createCarrier(admin: Db, label: string): Promise<Carrier> 
     people[role] = { email: emails[role], role, db, userId: await profileId(db) };
   }
 
-  const fleet = await fillEveryTenantTable(admin, ownerDb, companyId as string);
+  const fleet = await fillEveryTenantTable(admin, ownerDb, companyId as string, fixtureDriver.data.id);
 
   // From phase 2 a driver login points at a driver row, and the narrow driver
   // policies key off that link. Without it those policies match nothing and a
@@ -145,6 +156,8 @@ async function fillEveryTenantTable(
   admin: Db,
   ownerDb: Db,
   companyId: string,
+  /** The driver row the driver login was invited as. */
+  driverId: string,
 ): Promise<{ driverId: string; colleagueDriverId: string }> {
   const ping = await ownerDb
     .from('automation_test_pings')
@@ -157,12 +170,7 @@ async function fillEveryTenantTable(
   // and the contact hang off them with composite keys, so they need real ids.
   // Two drivers, not one, because "a driver reads its own paperwork" is only
   // proved by a colleague's row it must not reach.
-  const driver = await admin
-    .from('drivers')
-    .insert({ company_id: companyId, name: 'Fixture Driver' })
-    .select('id')
-    .single();
-  if (driver.error) throw new Error(`driver: ${driver.error.message}`);
+  const driver = { data: { id: driverId } };
 
   const colleague = await admin
     .from('drivers')

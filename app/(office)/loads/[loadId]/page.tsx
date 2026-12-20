@@ -19,7 +19,8 @@ import {
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
 import { shortDay, wallClockOf } from '@/domain/time';
-import { requireSection } from '@/server/guard';
+import { driverOnPage, requireSection } from '@/server/guard';
+import { DriverLoad } from './driver-load';
 import { getCompany } from '@/server/services/companies';
 import { listFacilities } from '@/server/services/facilities';
 import { getLoad, listCheckCalls, timeline, type StopRow } from '@/server/services/loads';
@@ -85,6 +86,11 @@ export default async function LoadPage({
   params: Promise<{ loadId: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
+  const driver = await driverOnPage();
+  if (driver !== null) {
+    return <DriverLoad ctx={driver} loadId={(await params).loadId} now={new Date()} />;
+  }
+
   const ctx = await requireSection('loads');
   const { loadId } = await params;
   const { tab } = await searchParams;
@@ -165,6 +171,8 @@ export default async function LoadPage({
     arrivedWall: stop.arrivedAt === null ? '' : wallClockOf(stop.arrivedAt, stop.timezone) ?? '',
     departedWall:
       stop.departedAt === null ? '' : wallClockOf(stop.departedAt, stop.timezone) ?? '',
+    apptStartWall: stop.apptStart === null ? '' : wallClockOf(stop.apptStart, stop.timezone) ?? '',
+    apptEndWall: stop.apptEnd === null ? '' : wallClockOf(stop.apptEnd, stop.timezone) ?? '',
     // "Now" at the dock, not wherever the dispatcher is sitting.
     nowWall: wallClockOf(new Date().toISOString(), stop.timezone) ?? '',
     reference: stop.reference,

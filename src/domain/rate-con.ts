@@ -78,6 +78,37 @@ export type Checked = {
   uncertain: string[];
 };
 
+const ABSENT = new Set([
+  'no pickup on the document',
+  'no delivery on the document',
+  'no rate on the document',
+]);
+
+/**
+ * Whether a failed reading is worth paying for a second, dearer reading.
+ *
+ * The retry exists for readings that got the document wrong: lines that do not
+ * add up, a state that is not a state, a time that is not a time. A better
+ * model can fix those. It cannot put a rate on a bill of lading. When the only
+ * complaints are things the document does not have, and those include the rate
+ * or every stop, the document is not a rate con, and reading it again on
+ * claude-sonnet-5-5 costs twenty times as much to be told the same. In
+ * December 2026 every refused document on the live site was that case, and
+ * every one was read twice.
+ *
+ * A pickup missing on a document that has a delivery and a rate is still read
+ * again: that looks like a stop read as the wrong kind, which is a mistake.
+ */
+export function worthReadingAgain(checked: Checked): boolean {
+  if (checked.usable) return false;
+  const whats = checked.problems.map((problem) => problem.what);
+  if (!whats.every((what) => ABSENT.has(what))) return true;
+  const noRate = whats.includes('no rate on the document');
+  const noStops =
+    whats.includes('no pickup on the document') && whats.includes('no delivery on the document');
+  return !(noRate || noStops);
+}
+
 function isWallClock(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value);
 }

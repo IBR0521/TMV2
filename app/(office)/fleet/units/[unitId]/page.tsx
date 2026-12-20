@@ -21,6 +21,8 @@ import { Button, EmptyState, ListRow, TextLink } from '@/ui';
 import { CompliancePanel, type PaperworkRow } from '../../compliance-panel';
 import { TrailerForm, TruckForm } from '../unit-form';
 
+import { ArchiveButton } from '../../../_archive/archive-button';
+
 export const metadata = { title: 'Unit' };
 
 /**
@@ -96,7 +98,9 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
             </StatusChip>
           )
         }
-      />
+      >
+        <ArchiveButton kind={subject} id={unitId} name={`${isTruck ? 'truck' : 'trailer'} ${unitNumber}`} back="/fleet/units" />
+      </PageHeader>
 
       <Columns>
         <MainColumn>

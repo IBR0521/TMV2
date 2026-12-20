@@ -1443,6 +1443,20 @@ isOneToOne: false
       referencedColumns: ["company_id","id"]
     }
                   ]
+                },"worker_heartbeat": {
+                  Row: {
+                    "id": boolean,"seen_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: boolean,"seen_at"?: string
+                  }
+                  Update: {
+                    "id"?: boolean,"seen_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {

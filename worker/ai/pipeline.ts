@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { checkDraft, refusalSentence, type RateConDraft } from '../../src/domain/rate-con';
+import {
+  checkDraft,
+  refusalSentence,
+  worthReadingAgain,
+  type RateConDraft,
+} from '../../src/domain/rate-con';
 import type { Json } from '../../src/server/db/database.types';
 import { serviceDb } from '../db';
 import { documentReader } from './index';
@@ -13,7 +18,9 @@ import { MODELS, whyUnreadable, type Reading, type Source } from './reader';
  * stored and hashed, the same file twice costs nothing; the month's quota is
  * checked; the document goes to claude-haiku-5-5; the answer is validated in
  * code; one failure buys one retry on claude-sonnet-5-5, and a second failure
- * means the load is typed in.
+ * means the load is typed in. A document that has no rate, or no stops, is not
+ * read again: that is not a misreading, and a better model will not find what
+ * is not printed (worthReadingAgain).
  *
  * Nothing here decides what a load is. It produces a draft and says how much
  * of it to believe; a person confirms it on the review screen, which is the
@@ -275,7 +282,7 @@ export async function readDocument(
     return nothing(documentId, reservation.because);
   }
 
-  // 4. Read, check, and on a failure read once more with the better model.
+  // 4. Read, check, and on a misreading read once more with the better model.
   const reader = documentReader();
   const attempts: Reading[] = [];
   const models: string[] = [];
@@ -286,7 +293,9 @@ export async function readDocument(
     models.push(model);
     await recordCost(companyId, now, reading.costMicros);
 
-    if (reading.ok && checkDraft(reading.draft).usable) break;
+    // A good reading, or one of a document that simply is not a rate con:
+    // either way the dearer model has nothing to add.
+    if (reading.ok && !worthReadingAgain(checkDraft(reading.draft))) break;
   }
 
   const last = attempts[attempts.length - 1]!;

@@ -1,8 +1,38 @@
 # Progress
 
+## A document that is not a rate con is read once
+
+**Status: built, waiting to merge.** 20 December 2026, fix 7 of the seven from
+the owner's walkthrough (AI cost).
+
+### What was wrong
+
+Every refused document was read twice: once on claude-haiku-5-5, then again on
+claude-sonnet-5-5, which costs twenty times as much per token. On the live site
+all seven refused documents failed for the same reason, "no pickup and no
+rate": they were not rate cons. The second reading never found a rate that was
+not printed, and it was most of the $0.26 spent.
+
+### What changed
+
+- `worthReadingAgain` in `src/domain/rate-con.ts`: a failed reading is retried
+  only when something it read is wrong (lines that do not add up, a bad state
+  or time, an odd mileage). When the only complaints are things the document
+  lacks, and those include the rate or every stop, it is not retried.
+- A missing pickup on a document that has a delivery and a rate is still
+  retried: that looks like a stop read as the wrong kind.
+- The pipeline (`worker/ai/pipeline.ts`) stops after the first reading in that
+  case; the office sees the same sentence as before ("No pickup and no rate on
+  it."), and the load can be typed in.
+- The architecture spec and the reader's comment say so.
+
+### Next
+
+- Fix 6: the worker on an always-on server, and a notice when it is paused.
+
 ## A load typed in whole, never waiting on the reader
 
-**Status: built, waiting to merge.** 20 December 2026, fix 5 of the seven from
+**Status: merged (#42).** 20 December 2026, fix 5 of the seven from
 the owner's walkthrough ("when AI was not working I was stuck with no way to
 add loads manually").
 

@@ -10,21 +10,32 @@ import type { Rule } from './types';
  * Both say where and when in the body, because a notification a driver has to
  * open the app to understand is a notification that interrupted them twice.
  */
-function whereAndWhen(stop: { name: string | null; apptStart: string | null } | null): string {
-  if (stop === null) return 'No stops on it yet.';
-
-  const where = stop.name ?? 'the first stop';
-  if (stop.apptStart === null) return `${where}, no appointment given.`;
-
-  // "2026-12-01T08:00" -> "08:00 on 1 Dec", in the time at that dock.
-  const [date, clock] = stop.apptStart.split('T');
+/** "2026-12-01T08:00" -> "08:00 on Dec 1", in the time at that dock. */
+function clockOn(wall: string): string {
+  const [date, clock] = wall.split('T');
   const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
+  return `${clock} on ${day}`;
+}
 
-  return `${where}, ${clock} on ${day}.`;
+function whereAndWhen(
+  stop: { name: string | null; apptStart: string | null; apptEnd?: string | null } | null,
+): string {
+  if (stop === null) return 'No stops on it yet.';
+
+  const where = stop.name ?? 'the first stop';
+  const end = stop.apptEnd ?? null;
+  if (stop.apptStart === null && end === null) return `${where}, no appointment given.`;
+  // The deadline is the time a driver must not miss, so it is said outright.
+  if (stop.apptStart === null && end !== null) return `${where}, by ${clockOn(end)}.`;
+  if (end === null || stop.apptStart === null) return `${where}, ${clockOn(stop.apptStart!)}.`;
+  if (end.slice(11, 16) === '23:59' && stop.apptStart.slice(11, 16) === '00:00') {
+    return `${where}, any time on ${clockOn(stop.apptStart).replace(/^00:00 on /, '')}.`;
+  }
+  return `${where}, ${clockOn(stop.apptStart)}, deadline ${clockOn(end)}.`;
 }
 
 export const loadDispatchedAlertRule: Rule = {

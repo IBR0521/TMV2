@@ -1,3 +1,4 @@
+import { dueAt, isLate, LATE_GRACE_MINUTES } from '@/domain/deadline';
 import { weekContaining } from '@/domain/pay';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
@@ -79,11 +80,10 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
       ? Promise.resolve({ data: [], error: null })
       : ctx.db
           .from('load_stops')
-          .select('load_id')
+          .select('load_id, appt_start, appt_end, arrived_at')
           .eq('company_id', ctx.companyId)
           .in('load_id', movingIds)
-          .is('arrived_at', null)
-          .lt('appt_start', new Date().toISOString()),
+          .is('arrived_at', null),
     deliveredIds.length === 0
       ? Promise.resolve({ data: [], error: null })
       : ctx.db
@@ -139,7 +139,14 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
 
   return {
     inTransit: movingIds.length,
-    runningLate: new Set((lateStops.data ?? []).map((stop) => stop.load_id)).size,
+    // Late by the deadline where there is one (src/domain/deadline.ts).
+    runningLate: new Set(
+      (lateStops.data ?? [])
+        .filter((stop) =>
+          isLate({ apptStart: stop.appt_start, apptEnd: stop.appt_end, arrivedAt: stop.arrived_at }, new Date()),
+        )
+        .map((stop) => stop.load_id),
+    ).size,
     deliveredThisWeek: deliveredIds.length,
     deliveredRevenueCents: (revenue.data ?? []).reduce(
       (total, charge) => total + charge.amount_cents,
@@ -211,7 +218,7 @@ export async function trucksNow(ctx: Ctx): Promise<TruckNow[]> {
       ? Promise.resolve({ data: [], error: null })
       : ctx.db
           .from('load_stops')
-          .select('load_id, seq, facility_id, appt_start, arrived_at, departed_at')
+          .select('load_id, seq, facility_id, appt_start, appt_end, arrived_at, departed_at')
           .eq('company_id', ctx.companyId)
           .in('load_id', loadIds)
           .order('seq', { ascending: true }),
@@ -275,11 +282,10 @@ export async function trucksNow(ctx: Ctx): Promise<TruckNow[]> {
     // Half an hour of grace. A dock running ten minutes behind is a Tuesday,
     // and a warning that paints the whole fleet orange is one nobody reads
     // (design/KIT.md: orange only for problems).
-    const past =
-      next?.appt_start != null && next.arrived_at === null
-        ? (now - Date.parse(next.appt_start)) / 60_000
-        : 0;
-    const lateBy = past > 30 ? past : 0;
+    // Measured from the deadline, not the start of the window.
+    const due = next === null ? null : dueAt({ apptStart: next.appt_start, apptEnd: next.appt_end });
+    const past = due !== null && next?.arrived_at === null ? (now - Date.parse(due)) / 60_000 : 0;
+    const lateBy = past > LATE_GRACE_MINUTES ? past : 0;
 
     const name = load.driver_id === null ? null : driverName.get(load.driver_id) ?? null;
 

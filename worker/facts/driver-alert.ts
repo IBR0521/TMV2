@@ -14,7 +14,7 @@ export type DriverAlert = {
   loadNumber: string | null;
   loadStatus: string | null;
   /** The stop in question, as a driver would read it. */
-  stop: { name: string | null; apptStart: string | null; seq: number } | null;
+  stop: { name: string | null; apptStart: string | null; apptEnd?: string | null; seq: number } | null;
 };
 
 const nothing: DriverAlert = {
@@ -46,7 +46,7 @@ async function loadAndStop(
   // wants to know where they are going first.
   const query = db
     .from('load_stops')
-    .select('id, seq, facility_id, appt_start, timezone')
+    .select('id, seq, facility_id, appt_start, appt_end, timezone')
     .eq('company_id', companyId)
     .eq('load_id', loadId);
 
@@ -83,6 +83,8 @@ async function loadAndStop(
             // about (src/domain/time.ts).
             apptStart:
               stop.appt_start === null ? null : wallClockOf(stop.appt_start, stop.timezone),
+            // The deadline, at the dock: a driver has to know the latest too.
+            apptEnd: stop.appt_end === null ? null : wallClockOf(stop.appt_end, stop.timezone),
             seq: stop.seq,
           },
   };

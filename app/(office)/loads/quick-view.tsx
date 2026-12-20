@@ -9,6 +9,7 @@ import {
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel } from '@/domain/load';
 import { appointmentLabel, shortDay } from '@/domain/time';
+import { stopWarning } from '@/domain/deadline';
 import { journeyInShort } from '@/domain/journey';
 import type { Ctx } from '@/server/context';
 import { getLoad, type StopRow } from '@/server/services/loads';
@@ -117,16 +118,28 @@ export async function LoadQuickView({
         {stops.length === 0 ? (
           <div className="px-5 pt-1.5 pb-4 text-text-secondary">No stops yet</div>
         ) : (
-          stops.map((stop, index) => (
-            <StopItem
-              key={stop.id}
-              number={index + 1}
-              state={stopState(stop, stops)}
-              label={`${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}`}
-              title={stop.facilityName ?? 'No facility'}
-              detail={stop.city ?? undefined}
-            />
-          ))
+          stops.map((stop, index) => {
+            const warning = stopWarning(load.outlook, stop, stop.timezone);
+            return (
+              <StopItem
+                key={stop.id}
+                number={index + 1}
+                state={stopState(stop, stops)}
+                label={`${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}`}
+                title={stop.facilityName ?? 'No facility'}
+                detail={
+                  warning === null ? (
+                    (stop.city ?? undefined)
+                  ) : (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <StatusChip tone="warning">{warning}</StatusChip>
+                      {stop.city}
+                    </span>
+                  )
+                }
+              />
+            );
+          })
         )}
       </SidePanelSection>
 

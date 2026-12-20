@@ -97,6 +97,20 @@ function firstDay(asked: string | undefined, today: string): string {
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== asked ? today : asked;
 }
 
+/** "Dec 23 12:00", in the office's zone, for a block's narrow title. */
+function shortWhen(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: timezone,
+  })
+    .format(new Date(iso))
+    .replace(',', '');
+}
+
 export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Board> {
   const { data: company, error: companyError } = await ctx.db
     .from('companies')
@@ -160,8 +174,15 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
   // Where a load ends on the board: its last delivery time, or, with none on
   // it, an estimate from its pickup and miles — never "the end of the week".
-  const endOf = (load: LoadRow): string | null =>
-    load.lastDeliveryAt ?? estimatedDeliveryAt(load.firstPickupAt, load.totalMiles);
+  // The truck is busy until the later of the deadline and when it will
+  // actually get there: a load that will run past its deadline still has the
+  // truck until it arrives.
+  const endOf = (load: LoadRow): string | null => {
+    const projected = load.outlook.stops.at(-1)?.eta ?? null;
+    const known = load.lastDeliveryAt;
+    if (known !== null && projected !== null) return known > projected ? known : projected;
+    return known ?? projected ?? estimatedDeliveryAt(load.firstPickupAt, load.totalMiles);
+  };
 
   // A load is on the board if any part of it falls in the window.
   const inWindow = (load: LoadRow): boolean => {
@@ -220,17 +241,15 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
       for (let day = startDay; day < startDay + span; day += 1) covered.add(day);
 
-      // Late means the truck should have been loaded by now and was not.
-      // Whether it is actually moving is phase 4's business, when the driver
-      // app starts reporting; until then the appointment is what we know.
-      const overdue =
-        load.status === 'dispatched' &&
-        load.firstPickupAt !== null &&
-        load.firstPickupAt < new Date().toISOString();
+      // Orange when a deadline is already gone, or will be at the truck's
+      // pace (src/domain/deadline.ts) — a deadline that changes moves this.
+      const running = load.status === 'dispatched' || load.status === 'in_transit' || load.status === 'booked';
+      const overdue = running && load.outlook.late;
+      const misses = running && !overdue ? load.outlook.misses : null;
 
       blocks.push({
         loadId: load.id,
-        kind: overdue ? 'late' : 'load',
+        kind: overdue || misses !== null ? 'late' : 'load',
         startDay,
         span,
         // Two short lines, because a week's day column is narrow: the number,
@@ -238,7 +257,13 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
         // away, in the panel the block opens.
         title: [
           `#${load.loadNumber}`,
-          overdue ? 'late' : load.status === 'delivered' ? 'delivered' : null,
+          overdue
+            ? 'late'
+            : misses !== null
+              ? `misses deadline ${shortWhen(misses.due, timezone)}`
+              : load.status === 'delivered'
+                ? 'delivered'
+                : null,
           // Drawn to an estimate, and saying so: the date is still wanted.
           load.lastDeliveryAt === null && load.status !== 'delivered' ? 'no delivery date' : null,
         ]

@@ -1493,6 +1493,9 @@ isOneToOne: false
 "tm_next_settlement_number":
 { Args: { "p_company_id": string }; Returns: string
                            },
+"tm_order_stops":
+{ Args: { "p_load_id": string,"p_stop_ids": (string)[] }; Returns: undefined
+                           },
 "tm_rate_take":
 { Args: { "p_bucket": string }; Returns: {
               "allowed": boolean,"remaining": number,"retry_after": number

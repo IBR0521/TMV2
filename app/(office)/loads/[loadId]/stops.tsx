@@ -15,7 +15,7 @@ import {
   Textarea,
 } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
-import { markStopTime, removeStop, saveStop } from '@/server/actions/loads';
+import { markStopTime, moveStop, removeStop, saveStop } from '@/server/actions/loads';
 
 /**
  * The stops on a load, and the times the truck actually made.
@@ -29,6 +29,10 @@ import { markStopTime, removeStop, saveStop } from '@/server/actions/loads';
  * The time field only opens when somebody presses Record on the stop the
  * truck is at. It used to sit open under the stops permanently, which made
  * the load page read as a form half filled in.
+ *
+ * A stop is changed in place (Edit) and moved up or down the load. A new
+ * pickup goes in front of the deliveries by itself (src/domain/stop-order);
+ * before, every new stop went on the end.
  */
 export type StopView = {
   id: string;
@@ -44,6 +48,9 @@ export type StopView = {
   arrivedWall: string;
   departedWall: string;
   nowWall: string;
+  /** The appointment window as this dock's clock reads it, for editing. */
+  apptStartWall: string;
+  apptEndWall: string;
   reference: string | null;
   notes: string | null;
   state: 'done' | 'current' | 'upcoming';
@@ -67,6 +74,7 @@ export function Stops({
   const [pending, startTransition] = useTransition();
 
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<StopView | null>(null);
   const [type, setType] = useState<'pickup' | 'delivery'>(
     stops.some((stop) => stop.type === 'pickup') ? 'delivery' : 'pickup',
   );
@@ -79,16 +87,39 @@ export function Stops({
   const [time, setTime] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  function add() {
+  function close() {
+    setAdding(false);
+    setEditing(null);
+    setApptStart('');
+    setReference('');
+    setNotes('');
+  }
+
+  function edit(stop: StopView) {
+    setError(null);
+    setRecording(null);
+    setEditing(stop);
+    setType(stop.type);
+    setFacilityId(stop.facilityId ?? '');
+    setApptStart(stop.apptStartWall);
+    setReference(stop.reference ?? '');
+    setNotes(stop.notes ?? '');
+    setAdding(true);
+  }
+
+  function save() {
     setError(null);
     startTransition(async () => {
       const result = await saveStop({
+        id: editing?.id,
         loadId,
-        seq: stops.length + 1,
+        seq: editing?.seq ?? stops.length + 1,
         type,
         facilityId,
         apptStart,
-        apptEnd: '',
+        // The window's end is not on this form; editing keeps the one it had,
+        // unless the appointment itself was cleared.
+        apptEnd: editing === null || apptStart === '' ? '' : editing.apptEndWall,
         reference,
         notes,
       });
@@ -98,10 +129,19 @@ export function Stops({
         return;
       }
 
-      setAdding(false);
-      setApptStart('');
-      setReference('');
-      setNotes('');
+      close();
+      router.refresh();
+    });
+  }
+
+  function move(stopId: string, direction: 'up' | 'down') {
+    setError(null);
+    startTransition(async () => {
+      const result = await moveStop({ loadId, stopId, direction });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       router.refresh();
     });
   }
@@ -114,6 +154,7 @@ export function Stops({
         setError(result.error);
         return;
       }
+      if (editing?.id === stopId) close();
       router.refresh();
     });
   }
@@ -153,7 +194,7 @@ export function Stops({
           hint="A load needs a pickup and a delivery before it can be booked."
         />
       ) : (
-        stops.map((stop) => (
+        stops.map((stop, index) => (
           <StopItem
             key={stop.id}
             number={stop.seq}
@@ -175,6 +216,34 @@ export function Stops({
                       {stop.arrivedAt === null ? 'Record arrival' : 'Record departure'}
                     </Button>
                   ) : null}
+                  {stops.length < 2 ? null : (
+                    <>
+                      <Button
+                        size="sm"
+                        aria-label={`Move stop ${stop.seq} up`}
+                        disabled={pending || !ready || index === 0}
+                        onClick={() => move(stop.id, 'up')}
+                      >
+                        Up
+                      </Button>
+                      <Button
+                        size="sm"
+                        aria-label={`Move stop ${stop.seq} down`}
+                        disabled={pending || !ready || index === stops.length - 1}
+                        onClick={() => move(stop.id, 'down')}
+                      >
+                        Down
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    size="sm"
+                    aria-label={`Edit stop ${stop.seq}`}
+                    disabled={pending || !ready || editing?.id === stop.id}
+                    onClick={() => edit(stop)}
+                  >
+                    {editing?.id === stop.id ? 'Editing' : 'Edit'}
+                  </Button>
                   <Button size="sm" disabled={pending || !ready} onClick={() => drop(stop.id)}>
                     Remove
                   </Button>
@@ -283,11 +352,11 @@ export function Stops({
               </FormGrid>
 
               <FormActions>
-                <Button disabled={pending} onClick={() => setAdding(false)}>
+                <Button disabled={pending} onClick={close}>
                   Cancel
                 </Button>
-                <Button disabled={pending || !ready} onClick={add}>
-                  {pending ? 'Saving' : `Add ${type}`}
+                <Button disabled={pending || !ready} onClick={save}>
+                  {pending ? 'Saving' : editing === null ? `Add ${type}` : `Save stop ${editing.seq}`}
                 </Button>
               </FormActions>
             </>

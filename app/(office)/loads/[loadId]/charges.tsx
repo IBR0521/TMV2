@@ -27,6 +27,11 @@ import { removeCharge, saveCharge } from '@/server/actions/loads';
  * separate rate field, so the two can never disagree. A line can be billed to
  * the customer, paid to the driver, both (a lumper the broker reimburses) or
  * neither.
+ *
+ * A line is changed in place: Edit puts it back in the form and saving
+ * replaces it. There used to be only Add and Remove, so correcting an amount
+ * added a second line and the load's profit counted both (live site,
+ * December 2026).
  */
 export type ChargeView = {
   id: string;
@@ -50,6 +55,7 @@ export function Charges({
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
+  const [editing, setEditing] = useState<string | null>(null);
   const [kind, setKind] = useState<ChargeKind>('linehaul');
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
@@ -57,11 +63,40 @@ export function Charges({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
-  function add() {
+  function clear() {
+    setEditing(null);
+    setKind('linehaul');
+    setDescription('');
+    setAmount('');
+    setBill('customer');
+    setError(null);
+    setFieldErrors({});
+  }
+
+  function edit(charge: ChargeView) {
+    setEditing(charge.id);
+    setKind(charge.kind);
+    setDescription(charge.description ?? '');
+    setAmount((charge.amountCents / 100).toFixed(2));
+    setBill(
+      charge.billCustomer && charge.payDriver
+        ? 'both'
+        : charge.billCustomer
+          ? 'customer'
+          : charge.payDriver
+            ? 'driver'
+            : 'neither',
+    );
+    setError(null);
+    setFieldErrors({});
+  }
+
+  function save() {
     setError(null);
     setFieldErrors({});
     startTransition(async () => {
       const result = await saveCharge({
+        id: editing ?? undefined,
         loadId,
         kind,
         description,
@@ -76,8 +111,7 @@ export function Charges({
         return;
       }
 
-      setDescription('');
-      setAmount('');
+      clear();
       router.refresh();
     });
   }
@@ -90,6 +124,7 @@ export function Charges({
         setError(result.error);
         return;
       }
+      if (editing === chargeId) clear();
       router.refresh();
     });
   }
@@ -129,6 +164,13 @@ export function Charges({
                 <StatusChip tone={charge.billCustomer ? 'normal' : 'idle'}>
                   {who(charge)}
                 </StatusChip>
+                <Button
+                  size="sm"
+                  disabled={pending || !ready || editing === charge.id}
+                  onClick={() => edit(charge)}
+                >
+                  {editing === charge.id ? 'Editing' : 'Edit'}
+                </Button>
                 <Button size="sm" disabled={pending || !ready} onClick={() => remove(charge.id)}>
                   Remove
                 </Button>
@@ -193,8 +235,13 @@ export function Charges({
       </FormGrid>
 
       <FormActions>
-        <Button disabled={pending || !ready} onClick={add}>
-          {pending ? 'Saving' : 'Add charge'}
+        {editing === null ? null : (
+          <Button disabled={pending} onClick={clear}>
+            Cancel
+          </Button>
+        )}
+        <Button disabled={pending || !ready} onClick={save}>
+          {pending ? 'Saving' : editing === null ? 'Add charge' : 'Save changes'}
         </Button>
       </FormActions>
     </Panel>

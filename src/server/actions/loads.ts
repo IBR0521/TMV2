@@ -143,6 +143,9 @@ export const saveStop = action(
     apptEnd: when,
     reference: optionalText(60),
     notes: optionalText(1_000),
+  }).refine((input) => input.apptStart === null || input.apptEnd === null || input.apptEnd >= input.apptStart, {
+    path: ['apptEnd'],
+    message: 'The deadline is before the appointment.',
   }),
   DISPATCH,
   async (ctx, input) => {
@@ -306,6 +309,8 @@ const typedStopForm = z.object({
   address: optionalText(300),
   timezone: z.string().optional().default(''),
   appt: when,
+  /** The latest the truck can be at the dock. */
+  deadline: when.optional(),
   /** A date with no time, from the paper: the whole of that day. */
   allDay: z.boolean().optional().default(false),
   reference: optionalText(60),
@@ -345,6 +350,13 @@ const typedLoadForm = z
     }
 
     for (const [index, stop] of input.stops.entries()) {
+      const deadline = stop.deadline ?? null;
+      if (stop.appt !== null && deadline !== null && deadline < stop.appt) {
+        say(['stops', index, 'deadline'], 'The deadline is before the appointment.');
+      }
+    }
+
+    for (const [index, stop] of input.stops.entries()) {
       if (stop.place !== 'new') continue;
       if (stop.name === null) say(['stops', index, 'name'], 'Enter the name of the place.');
       if (stop.address === null) say(['stops', index, 'address'], 'Enter the address.');
@@ -376,7 +388,14 @@ function typedStopOf(stop: z.infer<typeof typedStopForm>): TypedStop {
       : stop.place === ''
         ? { kind: 'none' }
         : { kind: 'saved', facilityId: stop.place };
-  return { type: stop.type, place, apptStart: stop.appt ?? null, allDay: stop.allDay, reference: stop.reference };
+  return {
+    type: stop.type,
+    place,
+    apptStart: stop.appt ?? null,
+    apptEnd: stop.deadline ?? null,
+    allDay: stop.allDay,
+    reference: stop.reference,
+  };
 }
 
 export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => {

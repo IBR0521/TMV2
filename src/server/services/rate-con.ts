@@ -702,6 +702,8 @@ export type FormStop = {
   timezone: string;
   /** "2026-12-18T09:00", as a datetime-local field takes it. */
   appt: string;
+  /** The latest the truck can be there, "2026-12-22T17:00", or "". */
+  deadline: string;
   /** The paper gave a date and no time: the whole of that day. */
   allDay: boolean;
   reference: string;
@@ -740,6 +742,8 @@ export async function formFromReading(
       address: matched === null ? address : '',
       timezone: zoneForState(stop.state, company.timezone),
       appt: stop.apptStart === null ? '' : stop.apptStart.slice(0, 16),
+      // A whole day is said as "any time"; otherwise the window's end is the deadline.
+      deadline: stop.apptEnd === null || isWholeDay(stop.apptStart, stop.apptEnd) ? '' : stop.apptEnd.slice(0, 16),
       allDay: isWholeDay(stop.apptStart, stop.apptEnd),
       reference: stop.reference ?? '',
     };

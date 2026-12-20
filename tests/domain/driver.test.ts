@@ -255,7 +255,11 @@ describe('the appointment, in the dock’s own time', () => {
   });
 
   it('says so when there is no appointment', () => {
-    expect(appointmentWords(stop({ apptStart: null }), now)).toBe('No appointment given');
+    expect(appointmentWords(stop({ apptStart: null, apptEnd: null }), now)).toBe('No appointment given');
+  });
+
+  it('gives a deadline alone as the time to be there by', () => {
+    expect(appointmentWords(stop({ apptStart: null }), now)).toBe('By Today 10:00');
   });
 
   it('gives one time when the document gave one', () => {

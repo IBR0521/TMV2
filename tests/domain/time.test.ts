@@ -166,4 +166,12 @@ describe('a stop appointment in words', () => {
     expect(appointmentLabel('2026-12-18T14:00:00Z', null, 'America/New_York')).toBe('Dec 18, 09:00');
     expect(appointmentLabel(null, null, 'America/New_York')).toBe('No appointment');
   });
+
+  it('gives a window, a deadline alone, and a window over two days', () => {
+    expect(appointmentLabel('2026-12-22T13:00:00Z', '2026-12-22T22:00:00Z', 'America/New_York')).toBe('Dec 22, 08:00–17:00');
+    expect(appointmentLabel(null, '2026-12-22T22:00:00Z', 'America/New_York')).toBe('By Dec 22, 17:00');
+    expect(appointmentLabel('2026-12-21T13:00:00Z', '2026-12-22T22:00:00Z', 'America/New_York')).toBe(
+      'Dec 21, 08:00 – Dec 22, 17:00',
+    );
+  });
 });

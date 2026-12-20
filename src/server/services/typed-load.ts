@@ -31,6 +31,8 @@ export type TypedStop = {
   place: TypedPlace;
   /** Wall clock at the dock, "2026-12-21T08:00". */
   apptStart: string | null;
+  /** The deadline: the latest the truck can be at the dock. */
+  apptEnd?: string | null;
   /** The paper gave a date and no time: the whole of that day at the dock. */
   allDay?: boolean;
   reference: string | null;
@@ -110,7 +112,7 @@ export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<strin
   for (const stop of input.stops) {
     const facilityId = await placeFor(ctx, stop.place, made);
     // A stop with nothing on it at all is not a stop yet.
-    if (facilityId === null && stop.apptStart === null && stop.reference === null) continue;
+    if (facilityId === null && stop.apptStart === null && (stop.apptEnd ?? null) === null && stop.reference === null) continue;
     seq += 1;
     await saveStop(ctx, {
       loadId,
@@ -118,7 +120,10 @@ export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<strin
       type: stop.type,
       facilityId,
       apptStart: stop.allDay === true && stop.apptStart !== null ? `${stop.apptStart.slice(0, 10)}T00:00` : stop.apptStart,
-      apptEnd: stop.allDay === true && stop.apptStart !== null ? `${stop.apptStart.slice(0, 10)}T23:59` : null,
+      apptEnd:
+        stop.allDay === true && stop.apptStart !== null
+          ? `${stop.apptStart.slice(0, 10)}T23:59`
+          : (stop.apptEnd ?? null),
       reference: stop.reference,
       notes: null,
     });

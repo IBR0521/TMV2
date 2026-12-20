@@ -81,6 +81,7 @@ export function Stops({
   );
   const [facilityId, setFacilityId] = useState(facilities[0]?.id ?? '');
   const [apptStart, setApptStart] = useState('');
+  const [apptEnd, setApptEnd] = useState('');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -92,6 +93,7 @@ export function Stops({
     setAdding(false);
     setEditing(null);
     setApptStart('');
+    setApptEnd('');
     setReference('');
     setNotes('');
   }
@@ -103,6 +105,7 @@ export function Stops({
     setType(stop.type);
     setFacilityId(stop.facilityId ?? '');
     setApptStart(stop.apptStartWall);
+    setApptEnd(stop.apptEndWall);
     setReference(stop.reference ?? '');
     setNotes(stop.notes ?? '');
     setAdding(true);
@@ -118,9 +121,10 @@ export function Stops({
         type,
         facilityId,
         apptStart,
-        // The window's end is not on this form; editing keeps the one it had,
-        // unless the appointment itself was cleared.
-        apptEnd: editing === null || apptStart === '' ? '' : editing.apptEndWall,
+        // The deadline: the latest the truck can be at the dock. It may be the
+        // only time the paper gives (owner, 21 December 2026: "where do I add
+        // the deadline").
+        apptEnd,
         reference,
         notes,
       });
@@ -251,12 +255,21 @@ export function Stops({
                   </Select>
                 </Field>
 
-                <Field label="Appointment" hint="The time at the dock.">
+                <Field label="Appointment" hint="When the dock expects the truck. Empty if they only gave a deadline.">
                   <Input
                     type="datetime-local"
                     value={apptStart}
                     aria-label="Appointment"
                     onChange={(event) => setApptStart(event.target.value)}
+                  />
+                </Field>
+
+                <Field label="Deadline" hint="The latest the truck can be there.">
+                  <Input
+                    type="datetime-local"
+                    value={apptEnd}
+                    aria-label="Deadline"
+                    onChange={(event) => setApptEnd(event.target.value)}
                   />
                 </Field>
 

@@ -232,7 +232,7 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
   const loadQuery = ctx.db.from('loads').select(LOAD_COLUMNS).eq('company_id', ctx.companyId);
   const stopQuery = ctx.db
     .from('load_stops')
-    .select('load_id, seq, type, appt_start, facility_id, timezone, arrived_at, departed_at')
+    .select('load_id, seq, type, appt_start, appt_end, facility_id, timezone, arrived_at, departed_at')
     .eq('company_id', ctx.companyId);
   const chargeQuery = ctx.db
     .from('load_charges')
@@ -318,9 +318,11 @@ export async function listLoads(ctx: Ctx, only?: { loadId: string }): Promise<Lo
           : facilityName.get(lastDelivery.facility_id) ?? null,
       fromCity: firstPickup?.facility_id == null ? null : facilityCity.get(firstPickup.facility_id) ?? null,
       toCity: lastDelivery?.facility_id == null ? null : facilityCity.get(lastDelivery.facility_id) ?? null,
-      firstPickupAt: firstPickup?.appt_start ?? null,
+      // A stop given only a deadline still has a time: the deadline.
+      firstPickupAt: firstPickup?.appt_start ?? firstPickup?.appt_end ?? null,
       firstPickupZone: firstPickup?.timezone ?? null,
-      lastDeliveryAt: lastDelivery?.appt_start ?? null,
+      // The load is done by the last delivery's deadline, when it has one.
+      lastDeliveryAt: lastDelivery?.appt_end ?? lastDelivery?.appt_start ?? null,
       rateCents: rateCents(ownCharges),
       createdAt: row.created_at,
       nextStop:

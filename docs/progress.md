@@ -1,8 +1,24 @@
 # Progress
 
+## A deadline on every stop
+
+**Status: built, waiting to merge.** 21 December 2026. The owner: "where do
+I add the deadline if it doesn't read it from the document", and it should be
+there when the load is made, not only when editing.
+
+- Each stop has a Deadline beside its Appointment, on the New load form and
+  in the load page's stop editor. It is the stop's appt_end (no migration).
+  Either can be left empty; a deadline before the appointment is refused in
+  words.
+- Words: "Dec 22, 08:00–17:00", "By Dec 22, 17:00" for a deadline alone,
+  "Dec 22 · any time" for a date with no time. Driver app the same.
+- A load ends at its last delivery's deadline when it has one (lastDeliveryAt
+  = appt_end, else appt_start), so the board and lateness use it. A pickup
+  with only a deadline still has a time.
+
 ## Delivery dates kept, and the board ends a load where it ends
 
-**Status: built, waiting to merge.** 20 December 2026. The owner's two loads
+**Status: merged (#49).** 20 December 2026. The owner's two loads
 had no delivery dates, so Dispatch drew them to the end of the week "as if
 the load goes on forever".
 

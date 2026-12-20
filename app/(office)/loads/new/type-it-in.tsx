@@ -17,6 +17,7 @@ import {
   Textarea,
 } from '@/ui';
 import { CUSTOMER_TYPES, customerTypeLabel, type CustomerType } from '@/domain/customers';
+import { dollarsOf, parseMoneyToCents, perMileCents } from '@/domain/load';
 import { US_TIMEZONES } from '@/domain/facilities';
 import { useHydrated } from '@/client/use-hydrated';
 import { typeInLoad } from '@/server/actions/loads';
@@ -111,6 +112,7 @@ export function TypeItIn({
   const [newCustomerType, setNewCustomerType] = useState<CustomerType>('broker');
   const [brokerRef, setBrokerRef] = useState(prefill?.brokerRef ?? '');
   const [rate, setRate] = useState(prefill?.rate ?? '');
+  const [rateBasis, setRateBasis] = useState<'all_in' | 'per_mile'>('all_in');
   const [totalMiles, setTotalMiles] = useState(
     prefill?.totalMiles === null || prefill?.totalMiles === undefined ? '' : String(prefill.totalMiles),
   );
@@ -225,6 +227,7 @@ export function TypeItIn({
         newCustomerType,
         brokerRef,
         rate,
+        rateBasis,
         totalMiles,
         notes,
         stops: ordered.map((stop) => ({
@@ -262,6 +265,19 @@ export function TypeItIn({
       const which = stop === undefined ? `Stop ${index + 1}` : `Stop ${index + 1} (${placeName(stop)})`;
       return messages.map((message) => `${which}: ${message}`);
     });
+
+  // By the mile, the total is worked out where it is typed, so nobody books
+  // $2.80 for 2,201 miles by mistake again.
+  const rateCentsTyped = rate.trim() === '' ? null : parseMoneyToCents(rate);
+  const milesTyped = /^\d[\d,]*$/.test(totalMiles.trim()) ? Number(totalMiles.replace(/,/g, '')) : null;
+  const rateHint =
+    rateBasis === 'all_in'
+      ? 'What the customer pays for the whole load. Extras go on the load.'
+      : rateCentsTyped === null
+        ? 'Per mile, times the total miles.'
+        : milesTyped === null || milesTyped === 0
+          ? 'Enter the total miles to work out the load.'
+          : `${milesTyped.toLocaleString('en-US')} mi × ${dollarsOf(rateCentsTyped)} = ${dollarsOf(perMileCents(rateCentsTyped, milesTyped))}`;
 
   const pickups = stops.filter((stop) => stop.type === 'pickup').length;
   const deliveries = stops.length - pickups;
@@ -310,13 +326,24 @@ export function TypeItIn({
             </>
           ) : null}
 
-          <Field label="Rate" hint="What the customer pays, all in. Extras go on the load." error={first('rate')}>
+          <Field label="Rate" hint={rateHint} error={first('rate')}>
             <AmountInput
               value={rate}
               aria-label="Rate"
               placeholder="0.00"
               onChange={(event) => setRate(event.target.value)}
             />
+          </Field>
+
+          <Field label="The rate is">
+            <Select
+              value={rateBasis}
+              aria-label="The rate is"
+              onChange={(event) => setRateBasis(event.target.value as 'all_in' | 'per_mile')}
+            >
+              <option value="all_in">For the whole load</option>
+              <option value="per_mile">Per mile</option>
+            </Select>
           </Field>
 
           <Field label="Load or order number" hint="Theirs, as it goes on the invoice." error={first('brokerRef')}>

@@ -41,6 +41,8 @@ export type TypedLoad = {
     | { kind: 'none' };
   brokerRef: string | null;
   rateCents: number | null;
+  /** "2,201 mi at $2.80" when the rate was given per mile; null for all in. */
+  rateDescription: string | null;
   totalMiles: number | null;
   notes: string | null;
   /** In the order given; saveStop keeps the pickups above the deliveries. */
@@ -124,7 +126,7 @@ export async function createTypedLoad(ctx: Ctx, input: TypedLoad): Promise<strin
     await saveCharge(ctx, {
       loadId,
       kind: 'linehaul',
-      description: null,
+      description: input.rateDescription,
       amountCents: input.rateCents,
       billCustomer: true,
       payDriver: false,

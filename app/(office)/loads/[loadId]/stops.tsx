@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
@@ -187,83 +187,12 @@ export function Stops({
   const recordingStop =
     recording === null ? null : (stops.find((stop) => stop.id === recording.stopId) ?? null);
 
-  return (
-    <>
-      {stops.length === 0 ? (
-        <EmptyState
-          title="No stops yet"
-          hint="A load needs a pickup and a delivery before it can be booked."
-        />
-      ) : (
-        stops.map((stop, index) => (
-          <StopItem
-            key={stop.id}
-            number={stop.seq}
-            state={stop.state}
-            label={stop.label}
-            title={stop.facilityName ?? 'Facility not chosen'}
-            detail={stop.detail}
-            aside={
-              canEdit ? (
-                <>
-                  {current?.id === stop.id && recording === null ? (
-                    <Button
-                      size="sm"
-                      disabled={pending || !ready}
-                      onClick={() =>
-                        startRecording(stop, stop.arrivedAt === null ? 'arrived_at' : 'departed_at')
-                      }
-                    >
-                      {stop.arrivedAt === null ? 'Record arrival' : 'Record departure'}
-                    </Button>
-                  ) : null}
-                  {stops.length < 2 ? null : (
-                    <>
-                      <Button
-                        size="sm"
-                        aria-label={`Move stop ${stop.seq} up`}
-                        disabled={pending || !ready || !canMove(stops, stop.id, 'up')}
-                        onClick={() => move(stop.id, 'up')}
-                      >
-                        Up
-                      </Button>
-                      <Button
-                        size="sm"
-                        aria-label={`Move stop ${stop.seq} down`}
-                        disabled={pending || !ready || !canMove(stops, stop.id, 'down')}
-                        onClick={() => move(stop.id, 'down')}
-                      >
-                        Down
-                      </Button>
-                    </>
-                  )}
-                  <Button
-                    size="sm"
-                    aria-label={`Edit stop ${stop.seq}`}
-                    disabled={pending || !ready || editing?.id === stop.id}
-                    onClick={() => edit(stop)}
-                  >
-                    {editing?.id === stop.id ? 'Editing' : 'Edit'}
-                  </Button>
-                  <Button size="sm" disabled={pending || !ready} onClick={() => drop(stop.id)}>
-                    Remove
-                  </Button>
-                </>
-              ) : undefined
-            }
-          />
-        ))
-      )}
-
-      {error === null ? null : (
-        <Notice tone="warning" label="Not saved">
-          {error}
-        </Notice>
-      )}
-
-      {!canEdit ? null : (
-        <>
-          {recording === null || recordingStop === null ? null : (
+  // The forms open under the stop they belong to, not at the bottom of the
+  // list: on a load with fourteen stops, Edit on the first one used to open a
+  // form thirteen stops down, off the screen, and the page looked frozen
+  // (owner, 20 December 2026).
+  const recordingForm =
+    recording === null || recordingStop === null ? null : (
             <>
               <FormGrid columns={2}>
                 <Field
@@ -291,9 +220,9 @@ export function Stops({
                 </Button>
               </FormActions>
             </>
-          )}
+    );
 
-          {adding ? (
+  const editorForm = (
             <>
               <FormGrid>
                 <Field label="Pickup or delivery">
@@ -361,7 +290,90 @@ export function Stops({
                 </Button>
               </FormActions>
             </>
-          ) : (
+  );
+
+  return (
+    <>
+      {stops.length === 0 ? (
+        <EmptyState
+          title="No stops yet"
+          hint="A load needs a pickup and a delivery before it can be booked."
+        />
+      ) : (
+        stops.map((stop, index) => (
+          <Fragment key={stop.id}>
+          <StopItem
+            number={stop.seq}
+            state={stop.state}
+            label={stop.label}
+            title={stop.facilityName ?? 'Facility not chosen'}
+            detail={stop.detail}
+            aside={
+              canEdit ? (
+                <>
+                  {current?.id === stop.id && recording === null ? (
+                    <Button
+                      size="sm"
+                      disabled={pending || !ready}
+                      onClick={() =>
+                        startRecording(stop, stop.arrivedAt === null ? 'arrived_at' : 'departed_at')
+                      }
+                    >
+                      {stop.arrivedAt === null ? 'Record arrival' : 'Record departure'}
+                    </Button>
+                  ) : null}
+                  {stops.length < 2 ? null : (
+                    <>
+                      <Button
+                        size="sm"
+                        aria-label={`Move stop ${stop.seq} up`}
+                        disabled={pending || !ready || !canMove(stops, stop.id, 'up')}
+                        onClick={() => move(stop.id, 'up')}
+                      >
+                        Up
+                      </Button>
+                      <Button
+                        size="sm"
+                        aria-label={`Move stop ${stop.seq} down`}
+                        disabled={pending || !ready || !canMove(stops, stop.id, 'down')}
+                        onClick={() => move(stop.id, 'down')}
+                      >
+                        Down
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    size="sm"
+                    aria-label={`Edit stop ${stop.seq}`}
+                    disabled={pending || !ready || editing?.id === stop.id}
+                    onClick={() => edit(stop)}
+                  >
+                    {editing?.id === stop.id ? 'Editing' : 'Edit'}
+                  </Button>
+                  <Button size="sm" disabled={pending || !ready} onClick={() => drop(stop.id)}>
+                    Remove
+                  </Button>
+                </>
+              ) : undefined
+            }
+          />
+          {canEdit && recording?.stopId === stop.id ? recordingForm : null}
+          {canEdit && adding && editing?.id === stop.id ? editorForm : null}
+          </Fragment>
+        ))
+      )}
+
+      {error === null ? null : (
+        <Notice tone="warning" label="Not saved">
+          {error}
+        </Notice>
+      )}
+
+      {!canEdit ? null : (
+        <>
+          {adding && editing === null ? (
+            editorForm
+          ) : adding ? null : (
             <FormActions>
               <Button
                 disabled={!ready}

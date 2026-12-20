@@ -1,5 +1,24 @@
 # Progress
 
+## A rate by the mile, and the stop editor where the stop is
+
+**Status: built, waiting to merge** (on top of "Dispatch sees every load
+waiting for a driver"). 20 December 2026. The owner typed $2.80 a mile for a
+2,201-mile load and it was saved as $2.80 for the whole load; and Edit on the
+first of fourteen stops opened its form under the last stop, off the screen,
+so the page looked frozen.
+
+- New load: "The rate is" — for the whole load, or per mile. Per mile needs
+  the total miles; the form shows the sum as it is typed
+  ("2,201 mi × $2.80 = $6,162.80"). The linehaul is saved in whole cents with
+  the description "2,201 mi at $2.80" (perMileCents, perMileWords in
+  src/domain/load.ts).
+- The load's Money panel: the linehaul can be switched between whole load and
+  per mile × the load's miles, and opens as it was typed.
+- Stops: Edit and Record arrival open right under their stop.
+- Not done: changing a load's miles does not redo a per-mile linehaul by
+  itself; edit the linehaul in Money after changing the miles.
+
 ## Dispatch sees every load waiting for a driver
 
 **Status: built, waiting to merge.** 20 December 2026. The owner booked a

@@ -9,8 +9,7 @@ import {
   nextStep,
   nextStepLabel,
   parseMoneyToCents,
-  rateCents,
-} from '@/domain/load';
+  rateCents, perMileCents, perMileRateIn, perMileWords } from '@/domain/load';
 
 /**
  * The load state machine. docs/build-plan.md, phase 3 step 2: "the load state
@@ -303,5 +302,20 @@ describe('fuel that is known rather than estimated', () => {
     });
 
     expect(estimate.fuelCents).toBe(27_000);
+  });
+});
+
+describe('a rate by the mile', () => {
+  it('works the load out in whole cents', () => {
+    // The BHK load: $2.80 a mile over 2,201 miles.
+    expect(perMileCents(280, 2201)).toBe(616_280);
+    expect(perMileCents(290, 2201)).toBe(638_290);
+  });
+
+  it('says how it was reached, and reads it back', () => {
+    expect(perMileWords(280, 2201)).toBe('2,201 mi at $2.80');
+    expect(perMileRateIn('2,201 mi at $2.80')).toBe(280);
+    expect(perMileRateIn('Linehaul')).toBeNull();
+    expect(perMileRateIn(null)).toBeNull();
   });
 });

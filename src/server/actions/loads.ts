@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { CUSTOMER_TYPES } from '@/domain/customers';
 import { isUsTimezone } from '@/domain/facilities';
-import { CHARGE_KINDS, LOAD_STATUSES, parseMoneyToCents } from '@/domain/load';
+import { CHARGE_KINDS, LOAD_STATUSES, parseMoneyToCents, perMileCents, perMileWords } from '@/domain/load';
 import { action } from '../action';
 import * as loads from '../services/loads';
 import { createTypedLoad, type TypedPlace, type TypedStop } from '../services/typed-load';
@@ -322,6 +322,8 @@ const typedLoadForm = z
       .default('')
       .refine((raw) => raw === '' || (parseMoneyToCents(raw) ?? 0) > 0, 'Enter the rate like 2712 or 2712.50')
       .transform((raw) => (raw === '' ? null : parseMoneyToCents(raw))),
+    /** Whether the rate is the whole load or a rate per mile (times the total miles). */
+    rateBasis: z.enum(['all_in', 'per_mile']).optional().default('all_in'),
     totalMiles: miles,
     notes: optionalText(2_000),
     /** Every pickup and delivery, as many as the load has. */
@@ -334,6 +336,11 @@ const typedLoadForm = z
       issue.addIssue({ code: 'custom', path, message });
 
     if (input.customer === 'new' && input.newCustomerName === null) say(['newCustomerName'], 'Enter the customer’s name.');
+
+    // By the mile, the miles are what the money is made of.
+    if (input.rateBasis === 'per_mile' && input.rate !== null && !(input.totalMiles !== null && input.totalMiles > 0)) {
+      say(['totalMiles'], 'Enter the total miles: the rate is per mile.');
+    }
 
     for (const [index, stop] of input.stops.entries()) {
       if (stop.place !== 'new') continue;
@@ -379,7 +386,12 @@ export const typeInLoad = action(typedLoadForm, DISPATCH, async (ctx, input) => 
           ? { kind: 'none' }
           : { kind: 'saved', customerId: input.customer },
     brokerRef: input.brokerRef,
-    rateCents: input.rate,
+    ...(input.rateBasis === 'per_mile' && input.rate !== null && input.totalMiles !== null
+      ? {
+          rateCents: perMileCents(input.rate, input.totalMiles),
+          rateDescription: perMileWords(input.rate, input.totalMiles),
+        }
+      : { rateCents: input.rate, rateDescription: null }),
     totalMiles: input.totalMiles,
     notes: input.notes,
     stops: input.stops.map(typedStopOf),

@@ -296,6 +296,7 @@ export default async function LoadPage({
               loadId={load.id}
               charges={charges}
               rateCents={load.rateCents}
+              totalMiles={load.totalMiles}
               estimate={load.estimate}
               canEdit={canEdit}
             />

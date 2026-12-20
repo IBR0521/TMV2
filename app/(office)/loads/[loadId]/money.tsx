@@ -15,7 +15,16 @@ import {
   PanelHeader,
   Select,
 } from '@/ui';
-import { CHARGE_KINDS, type ChargeKind, chargeKindLabel, parseMoneyToCents } from '@/domain/load';
+import {
+  CHARGE_KINDS,
+  type ChargeKind,
+  chargeKindLabel,
+  dollarsOf,
+  parseMoneyToCents,
+  perMileCents,
+  perMileRateIn,
+  perMileWords,
+} from '@/domain/load';
 import { useHydrated } from '@/client/use-hydrated';
 import { saveCharge } from '@/server/actions/loads';
 import type { ChargeView } from './charges';
@@ -46,12 +55,15 @@ export function Money({
   loadId,
   charges,
   rateCents,
+  totalMiles,
   estimate,
   canEdit,
 }: {
   loadId: string;
   charges: ChargeView[];
   rateCents: number;
+  /** The load's miles, for a linehaul paid by the mile. */
+  totalMiles: number | null;
   estimate: Estimate;
   canEdit: boolean;
 }) {
@@ -61,6 +73,9 @@ export function Money({
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
+  /** Linehaul lines being typed as a rate per mile rather than a total. */
+  const [byMile, setByMile] = useState<Record<string, boolean>>({});
+  const canByMile = totalMiles !== null && totalMiles > 0;
   const [newKind, setNewKind] = useState<ChargeKind>('linehaul');
   const [newAmount, setNewAmount] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -69,8 +84,34 @@ export function Money({
 
   function start() {
     setError(null);
-    setDraft(Object.fromEntries(revenue.map((charge) => [charge.id, dollars(charge.amountCents)])));
+    // A line written by the mile opens as its rate per mile, the way it was typed.
+    const perMile = Object.fromEntries(
+      revenue.map((charge) => [charge.id, canByMile && perMileRateIn(charge.description) !== null]),
+    );
+    setByMile(perMile);
+    setDraft(
+      Object.fromEntries(
+        revenue.map((charge) => {
+          const rate = perMileRateIn(charge.description);
+          return [charge.id, perMile[charge.id] && rate !== null ? dollars(rate) : dollars(charge.amountCents)];
+        }),
+      ),
+    );
     setEditing(true);
+  }
+
+  /** What a line comes to and says, as it stands in the editor; null when it does not read as money. */
+  function lineOf(charge: ChargeView): { cents: number; description: string | null } | null {
+    const typed = parseMoneyToCents(draft[charge.id] ?? '');
+    if (typed === null) return null;
+    if (byMile[charge.id] && totalMiles !== null) {
+      return { cents: perMileCents(typed, totalMiles), description: perMileWords(typed, totalMiles) };
+    }
+    // Back to a plain total: a description that only described the old per-mile sum goes with it.
+    return {
+      cents: typed,
+      description: perMileRateIn(charge.description) === null ? charge.description : null,
+    };
   }
 
   function cancel() {
@@ -87,9 +128,10 @@ export function Money({
    */
   function save() {
     setError(null);
-    const changed = revenue.filter(
-      (charge) => (draft[charge.id] ?? '') !== dollars(charge.amountCents),
-    );
+    const changed = revenue.filter((charge) => {
+      const line = lineOf(charge);
+      return line === null || line.cents !== charge.amountCents || line.description !== charge.description;
+    });
 
     const adding = newAmount.trim() !== '';
 
@@ -100,12 +142,13 @@ export function Money({
 
     startTransition(async () => {
       for (const charge of changed) {
+        const line = lineOf(charge);
         const result = await saveCharge({
           id: charge.id,
           loadId,
           kind: charge.kind,
-          description: charge.description ?? '',
-          amount: draft[charge.id] ?? '',
+          description: line?.description ?? '',
+          amount: line === null ? (draft[charge.id] ?? '') : dollarsOf(line.cents),
           billCustomer: charge.billCustomer,
           payDriver: charge.payDriver,
         });
@@ -154,7 +197,7 @@ export function Money({
   }
 
   /** Every figure in the draft reads as money, so a total can be trusted. */
-  const parsed = revenue.map((charge) => parseMoneyToCents(draft[charge.id] ?? ''));
+  const parsed = revenue.map((charge) => lineOf(charge)?.cents ?? null);
   const addedCents = newAmount.trim() === '' ? 0 : parseMoneyToCents(newAmount);
   const allRead = parsed.every((cents) => cents !== null) && addedCents !== null;
   const liveTotal =
@@ -201,7 +244,25 @@ export function Money({
             editing ? (
               <AmountRow
                 key={charge.id}
-                label={charge.description ?? chargeKindLabel(charge.kind)}
+                label={
+                  charge.kind === 'linehaul' && canByMile ? (
+                    <Select
+                      value={byMile[charge.id] ? 'per_mile' : 'all_in'}
+                      aria-label={`${chargeKindLabel(charge.kind)}, how it is paid`}
+                      disabled={pending}
+                      onChange={(event) =>
+                        setByMile((was) => ({ ...was, [charge.id]: event.target.value === 'per_mile' }))
+                      }
+                    >
+                      <option value="all_in">Linehaul, whole load</option>
+                      <option value="per_mile">
+                        Linehaul, per mile × {(totalMiles ?? 0).toLocaleString('en-US')} mi
+                      </option>
+                    </Select>
+                  ) : (
+                    charge.description ?? chargeKindLabel(charge.kind)
+                  )
+                }
                 amount={
                   <AmountInput
                     value={draft[charge.id] ?? ''}

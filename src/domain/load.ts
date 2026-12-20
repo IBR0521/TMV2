@@ -278,3 +278,33 @@ export function parseMoneyToCents(raw: string): number | null {
 
   return negative ? -cents : cents;
 }
+
+// ---------------------------------------------------------------------------
+// A rate by the mile
+// ---------------------------------------------------------------------------
+/**
+ * The owner, 20 December 2026, on a load paid $2.80 a mile over 2,201 miles:
+ * the form only took an all-in figure, so 2.80 was saved as the whole load.
+ * A rate per mile is now its own choice, worked out here in whole cents
+ * (280 × 2,201 = 616,280 cents, $6,162.80) and kept on the charge as
+ * "2,201 mi at $2.80", so anybody reading the load sees how it was reached.
+ */
+export function perMileCents(ratePerMileCents: number, miles: number): number {
+  return Math.round(ratePerMileCents * miles);
+}
+
+/** "$2.80", from 280. */
+export function dollarsOf(cents: number): string {
+  return `$${Math.floor(cents / 100).toLocaleString('en-US')}.${String(cents % 100).padStart(2, '0')}`;
+}
+
+/** The charge's description for a rate by the mile: "2,201 mi at $2.80". */
+export function perMileWords(ratePerMileCents: number, miles: number): string {
+  return `${miles.toLocaleString('en-US')} mi at ${dollarsOf(ratePerMileCents)}`;
+}
+
+/** The rate per mile back out of a description written by perMileWords, or null. */
+export function perMileRateIn(description: string | null): number | null {
+  const match = description?.match(/^[\d,]+ mi at \$([\d,]+\.\d{2})$/);
+  return match?.[1] === undefined ? null : parseMoneyToCents(match[1]);
+}

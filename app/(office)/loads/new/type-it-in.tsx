@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  AmountInput,
+  AddressInput,  AmountInput,
   Button,
   Field,
   FormActions,
@@ -18,7 +18,9 @@ import {
 } from '@/ui';
 import { CUSTOMER_TYPES, customerTypeLabel, type CustomerType } from '@/domain/customers';
 import { dollarsOf, parseMoneyToCents, perMileCents } from '@/domain/load';
-import { US_TIMEZONES } from '@/domain/facilities';
+import { US_TIMEZONES, zoneForState } from '@/domain/facilities';
+import { suggestAddresses } from '@/client/address-search';
+import type { AddressChoice } from '@/domain/address';
 import { useHydrated } from '@/client/use-hydrated';
 import { typeInLoad } from '@/server/actions/loads';
 
@@ -53,6 +55,8 @@ export type TypedStopDraft = {
   appt: string;
   /** The latest the truck can be at the dock, as typed, or "". */
   deadline?: string;
+  /** Where a picked address suggestion is; typing over the address forgets it. */
+  pin?: { lat: number; lng: number } | null;
   /** A date with no time, from the paper: the whole of that day. */
   allDay?: boolean;
   reference: string;
@@ -254,6 +258,7 @@ export function TypeItIn({
           appt: stop.appt,
           deadline: stop.deadline ?? '',
           allDay: stop.allDay === true,
+          pin: stop.pin ?? null,
           reference: stop.reference,
         })),
         book,
@@ -471,12 +476,32 @@ export function TypeItIn({
                 />
               </Field>
 
-              <Field label="Address">
-                <Input
+              <Field
+                label="Address"
+                hint={
+                  draft.pin == null
+                    ? 'Type a name or street and pick it from the list to put it on the map.'
+                    : 'Picked from the list: it goes on the map where the list found it.'
+                }
+              >
+                <AddressInput<AddressChoice>
                   value={draft.address}
                   aria-label="Stop address"
-                  placeholder="10710 Greens Crossing Blvd, Houston, TX 77038"
-                  onChange={(event) => setD({ address: event.target.value })}
+                  placeholder="Costco Woodstock, or 10710 Greens Crossing Blvd, Houston, TX"
+                  onChange={(text) => setD({ address: text, pin: null })}
+                  // A pick fills what it knows: the name if none is typed yet,
+                  // the dock's own time zone, and where it is on the map.
+                  onChoose={(choice) =>
+                    setD({
+                      address: choice.address,
+                      pin: { lat: choice.lat, lng: choice.lng },
+                      timezone: zoneForState(choice.state, draft.timezone),
+                      ...(draft.name.trim() === '' && choice.label !== choice.address.split(',')[0]
+                        ? { name: choice.label }
+                        : {}),
+                    })
+                  }
+                  suggest={suggestAddresses}
                 />
               </Field>
 

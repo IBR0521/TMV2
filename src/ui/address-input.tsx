@@ -45,6 +45,7 @@ export function AddressInput<T extends AddressSuggestion>({
   const [active, setActive] = useState(-1);
   /** Only search for what the person typed, not for a pick being written back. */
   const typed = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!typed.current) return;
@@ -54,7 +55,9 @@ export function AddressInput<T extends AddressSuggestion>({
         if (controller.signal.aborted) return;
         setOptions(found);
         setActive(-1);
-        setOpen(found.length > 0);
+        // Only while the field still has the cursor: an answer that comes back
+        // after somebody has moved on must not open over the next field.
+        setOpen(found.length > 0 && document.activeElement === field.current);
       });
     }, 300);
     return () => {
@@ -90,6 +93,7 @@ export function AddressInput<T extends AddressSuggestion>({
   return (
     <span className="relative block">
       <input
+        ref={field}
         value={value}
         onChange={(event) => {
           typed.current = true;

@@ -313,6 +313,11 @@ const typedStopForm = z.object({
   deadline: when.optional(),
   /** A date with no time, from the paper: the whole of that day. */
   allDay: z.boolean().optional().default(false),
+  /** Coordinates of a picked address suggestion; absent when it was typed. */
+  pin: z
+    .object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+    .nullable()
+    .optional(),
   reference: optionalText(60),
 });
 
@@ -384,7 +389,13 @@ const typedLoadForm = z
 function typedStopOf(stop: z.infer<typeof typedStopForm>): TypedStop {
   const place: TypedPlace =
     stop.place === 'new'
-      ? { kind: 'new', name: stop.name ?? '', address: stop.address ?? '', timezone: stop.timezone }
+      ? {
+          kind: 'new',
+          name: stop.name ?? '',
+          address: stop.address ?? '',
+          timezone: stop.timezone,
+          pin: stop.pin ?? null,
+        }
       : stop.place === ''
         ? { kind: 'none' }
         : { kind: 'saved', facilityId: stop.place };

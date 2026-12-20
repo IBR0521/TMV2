@@ -1,9 +1,22 @@
 # Progress
 
+## Address suggestions on New load
+
+**Status: built, waiting to merge.** 21 December 2026. The owner asked where
+the maps were; the New load form's stop address was the one address field
+without suggestions.
+
+- A new stop's address uses AddressInput with the same Photon suggestions
+  as the facility form. A pick fills the address, the stop's time zone, the
+  name when none is typed, and saves the dock's coordinates with the new
+  facility, so it is on the map at once without waiting for the geocoder.
+- AddressInput opens its list only while the field still has focus: an
+  answer that arrived after somebody moved on used to open over the next
+  field.
+
 ## The deadline drives everything
 
-**Status: built, waiting to merge; one migration
-(20261221000100_deadline_reschedules) to push.** 21 December 2026. The owner
+**Status: merged (#51); migration live.** 21 December 2026. The owner
 added a deadline and nothing changed: "if deadline is changed or added, then
 whole thing should do its thing based on what changed".
 

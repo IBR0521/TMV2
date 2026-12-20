@@ -75,3 +75,44 @@ test('Dispatch switches between the week board and the map of trucks', async ({ 
   await page.getByRole('link', { name: 'Week board' }).click();
   await expect(page).toHaveURL(/\/dispatch$/);
 });
+
+/**
+ * The same suggestions on New load (owner, 21 December 2026): a stop's
+ * address is picked from the list, which fills its name and time zone and
+ * puts the new dock on the map straight away.
+ */
+test('a stop on New load is picked from the suggestions and its dock is on the map', async ({ page }) => {
+  await offline(page);
+  await createCarrier(page, 'Picked Freight');
+  await page.goto('/loads/new');
+
+  await page.getByLabel('Customer', { exact: true }).selectOption('new');
+  await page.getByLabel('Customer name').fill('Woodstock Run');
+  await page.getByLabel('Rate', { exact: true }).fill('900.00');
+
+  await page.getByLabel('Stop place').selectOption('new');
+  await page.getByRole('combobox', { name: 'Stop address' }).fill('Costco Woodstock');
+  await page.getByRole('option', { name: /Costco/ }).click();
+
+  await expect(page.getByLabel('Stop name')).toHaveValue('Costco');
+  await expect(page.getByRole('combobox', { name: 'Stop address' })).toHaveValue(
+    '113 Lincoln Street, Woodstock, GA 30188',
+  );
+  await expect(page.getByLabel('Stop time zone')).toHaveValue('America/New_York');
+  await expect(page.getByText('Picked from the list: it goes on the map where the list found it.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add pickup' }).click();
+
+  await page.getByLabel('Stop place').selectOption('new');
+  await page.getByLabel('Stop name').fill('Store 1615');
+  await page.getByRole('combobox', { name: 'Stop address' }).fill('215 World Commerce Pkwy, St. Augustine, FL 32092');
+  await page.getByLabel('Stop name').click();
+  await page.getByRole('button', { name: 'Add delivery' }).click();
+
+  await page.getByRole('button', { name: 'Save as booked' }).click();
+  await expect(page).toHaveURL(/\/loads\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+
+  // The picked dock is on the map already, where the list found it.
+  await page.goto('/customers/facilities');
+  await page.getByRole('link', { name: 'Costco' }).first().click();
+  await expect(page.getByText('34.1199, -84.5152')).toBeVisible();
+});

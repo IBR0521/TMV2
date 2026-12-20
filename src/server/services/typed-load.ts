@@ -23,7 +23,14 @@ import { moveLoad, saveCharge, saveLoad, saveStop } from './loads';
  */
 export type TypedPlace =
   | { kind: 'saved'; facilityId: string }
-  | { kind: 'new'; name: string; address: string; timezone: string }
+  | {
+      kind: 'new';
+      name: string;
+      address: string;
+      timezone: string;
+      /** Where a picked suggestion is, so the dock is on the map at once. */
+      pin?: { lat: number; lng: number } | null;
+    }
   | { kind: 'none' };
 
 export type TypedStop = {
@@ -78,6 +85,7 @@ async function placeFor(
     timezone: place.timezone,
     detentionFreeMinutes: 120,
     notes: null,
+    place: place.pin ?? null,
   });
   made.set(key, id);
   return id;

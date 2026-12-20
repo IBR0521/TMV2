@@ -2,12 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, FormActions, FormGrid, Input, Panel, PanelHeader, TextLink } from '@/ui';
+import type { Route } from 'next';
+import { Button, Field, FormActions, FormGrid, Input, Notice, Panel, PanelHeader, TextLink } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { authFailure, authWords } from '@/domain/auth-failure';
+import { isInvitePath } from '@/domain/next-path';
 import { browserDb } from '@/server/db/browser';
 
-export function LoginForm({ next }: { next: string }) {
+/** What an email link that could not sign somebody in left behind. */
+export type LinkOutcome = 'confirmed' | 'expired' | null;
+
+export function LoginForm({ next, link }: { next: string; link: LinkOutcome }) {
+  const joining = isInvitePath(next);
   const router = useRouter();
   const ready = useHydrated();
   const [email, setEmail] = useState('');
@@ -30,12 +36,22 @@ export function LoginForm({ next }: { next: string }) {
       return;
     }
 
-    router.replace(next);
+    router.replace(next as Route);
     router.refresh();
   }
 
   return (
-    <form method="post" onSubmit={signIn}>
+    <form method="post" onSubmit={signIn} className="flex flex-col gap-4">
+      {link === 'confirmed' ? (
+        <Notice label="Email confirmed">
+          Your account is ready. Sign in to carry on{joining ? ' to the invitation' : ''}.
+        </Notice>
+      ) : link === 'expired' ? (
+        <Notice tone="warning" label="That link has expired">
+          Email links work once and only for a while. Sign in if your account is already
+          confirmed; if not, create it again and use the newest email.
+        </Notice>
+      ) : null}
       <Panel>
         <PanelHeader title="Sign in" />
         <FormGrid columns={1}>
@@ -59,7 +75,13 @@ export function LoginForm({ next }: { next: string }) {
           </Field>
         </FormGrid>
         <FormActions>
-          <TextLink href="/forgot-password">Forgot your password?</TextLink>
+          {joining ? (
+            <TextLink href={`/signup?next=${encodeURIComponent(next)}` as Route}>
+              No account yet? Create one
+            </TextLink>
+          ) : (
+            <TextLink href="/forgot-password">Forgot your password?</TextLink>
+          )}
           <Button type="submit" variant="primary" disabled={busy || !ready}>
             {busy ? 'Signing in' : 'Sign in'}
           </Button>

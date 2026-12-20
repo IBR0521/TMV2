@@ -34,10 +34,19 @@ test('an owner signs up, invites a dispatcher, and the dispatcher sees five sect
   const dispatcherContext = await browser.newContext();
   const dispatcherPage = await dispatcherContext.newPage();
 
-  await signUp(dispatcherPage, dispatcher.email, dispatcher.name);
-  await expect(dispatcherPage).toHaveURL(/\/onboarding$/);
+  // The way a person really does it: open the link, have no account yet,
+  // create one from there. Sign-up used to forget the invitation at this
+  // point and walk them into setting up a carrier of their own.
+  const invitePath = new URL(inviteUrl).pathname;
+  await dispatcherPage.goto(invitePath);
+  await dispatcherPage.getByRole('link', { name: 'Create an account' }).click();
+  await expect(dispatcherPage.getByText('Once your account exists you go')).toBeVisible();
+  await dispatcherPage.getByLabel('Your name').fill(dispatcher.name);
+  await dispatcherPage.getByLabel('Email').fill(dispatcher.email);
+  await dispatcherPage.getByLabel('Password').fill(PASSWORD);
+  await dispatcherPage.getByRole('button', { name: 'Create account' }).click();
 
-  await dispatcherPage.goto(new URL(inviteUrl).pathname);
+  await expect(dispatcherPage).toHaveURL(new RegExp(`${invitePath}$`));
   await dispatcherPage.getByRole('button', { name: 'Accept invitation' }).click();
 
   await expect(dispatcherPage).toHaveURL(/\/today$/);

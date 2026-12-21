@@ -34,6 +34,29 @@ the site and the design previews already use, so the video and the site tell the
 - Voice: Kokoro `af_heart` (American English, the best-rated Kokoro voice). Other voices can be
   tried by name: `voice.py am_michael`.
 
+## The look (redone 21 December 2026)
+
+The owner turned down the first look (warm paper, small capital labels, tilted cards, dark
+panels) as generic. The second look is taken from competitors' own product videos; the notes
+are in docs/video/market-study.md.
+
+- A flat TruckMates-blue field, the app in its real light theme inside a plain browser window,
+  one bold white headline per scene, and the screen dimmed with one card brought forward for a
+  detail.
+- Real footage where the story is about the world, not the screen: the opening ("your job lives
+  in four places") and the delivery. The cuts land on the words of the voice line.
+
+| Where | Clip (Pexels) | By |
+|---|---|---|
+| Opening, first | Aerial View of Largest Truckstop in Iowa (31885444) | EJ Merl |
+| Opening, on "lives" | Person Looking at Documents (8298004) | Mikhail Nilov |
+| Opening, on "driver's" | Man Holding a Clipboard While Sitting Inside a Truck (6685044) | Gustavo Fring |
+| Delivery | Man Pointing His Finger on the Paper (6685045) | Gustavo Fring |
+
+Pexels license: free for commercial use, credit not required (credited here anyway). The clips
+are listed in scripts/video/footage.json and downloaded into out/video/footage/raw/ when missing;
+they are not in git.
+
 ## How it is made, and how to make it again
 
 Everything is code, so a change to the words or the app's screens is a re-run, not a re-edit.
@@ -44,7 +67,8 @@ Everything is code, so a change to the words or the app's screens is a re-run, n
 | The voice: one WAV per line plus when each word is said | scripts/video/voice.py → out/video/voice/ |
 | The music bed | scripts/video/music.py → out/video/music.wav |
 | The pictures: seven scenes built from the app's kit and the site's frames, as a function of time | src/ui/video/Explainer.tsx, video.css |
-| Filming and mixing | scripts/video/render.mjs → out/video/truckmates-45s.mp4 |
+| The footage and where it is cut in | scripts/video/footage.json |
+| Filming and mixing: footage underneath, the page laid over it, then the sound | scripts/video/render.mjs → out/video/truckmates-45s.mp4 |
 
 The scenes are placed by the voice: each scene gets the time its line needs, and the moments
 inside it (a card appearing, a click) land on the word that names them.

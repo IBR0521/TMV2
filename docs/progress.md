@@ -21,6 +21,13 @@ TruckMates, not a tour of every function.
   nothing to license. Sound normalised to −16 LUFS, stereo.
 - **Output:** out/video/truckmates-45s.mp4, 1920×1080, 30 fps, 45.0 s. Not
   in git (out/ is ignored); remake it with the three commands in the doc.
+- **The look was redone the same day.** The owner called the first look
+  (warm paper, small capitals, tilted cards) generic AI design. The new one
+  comes from Alvys, Rose Rocket, Motive and Samsara's own videos
+  (docs/video/market-study.md): a flat blue field, the app's light theme in a
+  browser window, one white headline, dim-and-bring-forward for details, and
+  real footage (four free Pexels clips, credited in the doc) in the opening
+  and the delivery.
 
 ### Worth knowing
 
@@ -32,7 +39,7 @@ TruckMates, not a tour of every function.
 
 ### Next
 
-- Owner listens and says what to change (voice, words, pace).
+- Owner watches the new look and listens; says what to change.
 - A 9:16 cut for social, from the same scenes, if wanted.
 
 ## A freight invoice that looks like one

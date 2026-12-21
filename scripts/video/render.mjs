@@ -11,6 +11,11 @@
  * ffmpeg. Then each recorded line (scripts/video/voice.py) is placed at the
  * time the page's plan gives it, over a quiet music bed if out/video/music.wav
  * exists.
+ *
+ * Real footage (scripts/video/footage.json) goes underneath: the page is
+ * photographed with a clear background, the clips are laid on a blue field in
+ * out/video/background.mp4, cut on the words of each scene's line, and the
+ * page is laid over them.
  */
 import { chromium } from "@playwright/test";
 import { spawn } from "node:child_process";
@@ -38,6 +43,57 @@ function run(cmd, args, input) {
   });
 }
 
+const norm = (w) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Fetches any clip not yet on disk (into its own folder; ffmpeg only ever reads them as video). */
+async function fetchClips(footage) {
+  const dir = join(OUT, "footage", "raw");
+  mkdirSync(dir, { recursive: true });
+  for (const [id, clip] of Object.entries(footage.clips)) {
+    const file = join(dir, `${id}.mp4`);
+    if (existsSync(file)) continue;
+    console.log(`Downloading clip ${id} from Pexels…`);
+    await run("curl", ["-sSL", "-o", file, clip.url]);
+  }
+  return dir;
+}
+
+/** Blue everywhere, with each scene's clips cut in on the words of its line. */
+async function buildBackground(plan, footage, total) {
+  const dir = await fetchClips(footage);
+  const inputs = [];
+  const chains = [`color=c=0x1767d2:s=1920x1080:r=${FPS}:d=${total}[bg0]`];
+  let last = "bg0";
+  let n = 0;
+  for (const p of plan) {
+    const cuts = footage.scenes[p.id] ?? [];
+    const at = cuts.map((c) => {
+      if (!c.word) return p.start;
+      const hit = p.words.find((w) => norm(w.w).startsWith(norm(c.word)));
+      return p.voice + (hit ? hit.t : 0) - 0.15;
+    });
+    cuts.forEach((c, i) => {
+      const a = at[i];
+      // The last cut runs past the scene's end, under the next scene's fade-in.
+      const b = i + 1 < cuts.length ? at[i + 1] : p.end + 0.6;
+      inputs.push("-i", join(dir, `${c.clip}.mp4`));
+      const k = inputs.length / 2 - 1;
+      chains.push(
+        `[${k}:v]trim=start=${c.from}:duration=${(b - a).toFixed(3)},setpts=PTS-STARTPTS+${a.toFixed(3)}/TB,fps=${FPS},scale=1920:1080,setsar=1[c${n}]`,
+        `[${last}][c${n}]overlay=enable='between(t,${a.toFixed(3)},${b.toFixed(3)})':eof_action=pass[bg${n + 1}]`,
+      );
+      last = `bg${n + 1}`;
+      n++;
+    });
+  }
+  const file = join(OUT, "background.mp4");
+  await run("ffmpeg", [
+    "-y", "-loglevel", "error", ...inputs, "-filter_complex", chains.join(";"), "-map", `[${last}]`,
+    "-t", String(total), "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p", file,
+  ]);
+  return file;
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const timingFile = join(VOICE, "timing.json");
@@ -52,13 +108,16 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   await page.goto(url.toString(), { waitUntil: "networkidle", timeout: 180_000 });
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 120_000 });
-  // The dev server's own badge is not part of the film.
-  await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
+  // The dev server's own badge is not part of the film, and the page is clear
+  // wherever a scene draws nothing, so the footage shows through.
+  await page.addStyleTag({ content: "nextjs-portal { display: none !important; } html, body, body > div { background: transparent !important; }" });
   // Let the framed screens measure themselves once before the first frame.
   await page.evaluate(() => window.__seek(0));
   await page.waitForTimeout(500);
   const plan = await page.evaluate(() => window.__plan);
   const total = plan[plan.length - 1].end;
+  const footage = JSON.parse(readFileSync(join(ROOT, "scripts", "video", "footage.json"), "utf8"));
+  const background = await buildBackground(plan, footage, total);
 
   const stills = arg("stills");
   if (stills !== undefined) {
@@ -66,7 +125,12 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     for (const s of stills.split(",").map(Number)) {
       await page.evaluate((t) => window.__seek(t), s);
-      await page.screenshot({ path: join(dir, `t${s.toFixed(2).padStart(5, "0")}.png`) });
+      const ui = join(dir, "ui.png");
+      await page.screenshot({ path: ui, omitBackground: true });
+      await run("ffmpeg", [
+        "-y", "-loglevel", "error", "-ss", String(s), "-i", background, "-i", ui,
+        "-filter_complex", "[0:v][1:v]overlay", "-frames:v", "1", join(dir, `t${s.toFixed(2).padStart(5, "0")}.png`),
+      ]);
     }
     console.log(plan.map((p) => `${p.id.padEnd(9)} ${p.start.toFixed(2)}–${p.end.toFixed(2)}  voice ${p.voice.toFixed(2)}`).join("\n"));
     await browser.close();
@@ -79,11 +143,15 @@ async function main() {
   if (!mixOnly) console.log(`Filming ${frames} frames (${total.toFixed(2)}s)…`);
   if (!mixOnly) await run(
     "ffmpeg",
-    ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", picture],
+    [
+      "-y", "-loglevel", "error", "-i", background, "-f", "image2pipe", "-framerate", String(FPS), "-i", "-",
+      "-filter_complex", "[0:v][1:v]overlay=shortest=1,format=yuv420p[v]", "-map", "[v]",
+      "-c:v", "libx264", "-preset", "slow", "-crf", "16", picture,
+    ],
     async (stdin) => {
       for (let f = 0; f < frames; f++) {
         await page.evaluate((t) => window.__seek(t), f / FPS);
-        const png = await page.screenshot({ type: "png" });
+        const png = await page.screenshot({ type: "png", omitBackground: true });
         if (!stdin.write(png)) await new Promise((r) => stdin.once("drain", r));
         if (f % 150 === 0) console.log(`  ${(f / FPS).toFixed(0)}s`);
       }

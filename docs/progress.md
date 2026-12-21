@@ -1,5 +1,53 @@
 # Progress
 
+## The 45-second explainer video
+
+**Status: on the home page (#55), the owner's go-ahead.** 21 December 2026.
+The owner asked for a 45-second video on what a 5–50 truck carrier gets from
+TruckMates, not a tour of every function.
+
+- **The story** (docs/video/explainer-45s.md): the job lives in four places
+  (email, whiteboard, spreadsheet, the driver's phone); then book, dispatch,
+  deliver, invoice, pay, each as a benefit over a real screen; then "The whole
+  job, in one place." True claims only: no numbers, testimonials or price.
+- **All code, nothing edited by hand.** Words in scripts/video/script.json;
+  the seven scenes in src/ui/video/Explainer.tsx, built from the kit and the
+  site's frames and drawn as a function of time; filmed frame by frame with
+  Playwright and ffmpeg (scripts/video/render.mjs). Shown only on the
+  dev-only /design-preview/video.
+- **Voice: Kokoro af_heart**, run on the Mac (the owner's choice of 15
+  December). Each scene is timed by its line, and clicks land on the words
+  that name them. Music is generated from sine waves (scripts/video/music.py):
+  nothing to license. Sound normalised to −16 LUFS, stereo.
+- **Output:** out/video/truckmates-45s.mp4, 1920×1080, 30 fps, 45.0 s. Not
+  in git (out/ is ignored); remake it with the three commands in the doc.
+- **The look was redone the same day.** The owner called the first look
+  (warm paper, small capitals, tilted cards) generic AI design. The new one
+  comes from Alvys, Rose Rocket, Motive and Samsara's own videos
+  (docs/video/market-study.md): a flat blue field, the app's light theme in a
+  browser window, one white headline, dim-and-bring-forward for details, and
+  real footage (four free Pexels clips, credited in the doc) in the opening
+  and the delivery.
+
+### Worth knowing
+
+- Kokoro needs Python 3.12 (its text tools do not build on 3.14). Its
+  environment lives in ~/.cache/truckmates/video-venv, outside the repo, so
+  lint does not walk into it. One spaCy plugin is uninstalled there because it
+  breaks on current PyTorch; the doc has the setup.
+- Frames were checked by eye, sound by measurement; nobody has listened yet.
+
+- **On the home page** (21 December 2026): the hero's second button, "Watch it
+  in 45 seconds", opens the film over the page with captions. The web copy
+  (5 MB), still and captions in public/video are written by render.mjs at the
+  end of every full render; `--site` remakes them from the last film.
+
+### Next
+
+- The owner asked for it on the website; the fifteen how-to videos go to a
+  TruckMates YouTube channel instead, once the owner opens it.
+- A 9:16 cut for social, from the same scenes, if wanted.
+
 ## A sent invoice can be built again
 
 **Status: built, waiting to merge.** 21 December 2026. #1000 was sent this

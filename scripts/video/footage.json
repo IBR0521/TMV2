@@ -1,0 +1,17 @@
+{
+  "about": "Real footage under the explainer's scenes. Free stock from Pexels (pexels.com/license: free for commercial use, credit not required). Downloaded to out/video/footage/raw/<clip>.mp4 by render.mjs when missing. Each cut starts at a word of that scene's line ('word') or at the scene's start, and plays the clip from 'from' seconds.",
+  "clips": {
+    "31885444": { "title": "Aerial View of Largest Truckstop in Iowa", "by": "EJ Merl", "url": "https://videos.pexels.com/video-files/31885444/13582116_1920_1080_60fps.mp4" },
+    "8298004": { "title": "Person Looking at Documents", "by": "Mikhail Nilov", "url": "https://videos.pexels.com/video-files/8298004/8298004-hd_1920_1080_25fps.mp4" },
+    "6685044": { "title": "Man Holding a Clipboard While Sitting Inside a Truck", "by": "Gustavo Fring", "url": "https://videos.pexels.com/video-files/6685044/6685044-hd_1920_1080_30fps.mp4" },
+    "6685045": { "title": "Man Pointing His Finger on the Paper", "by": "Gustavo Fring", "url": "https://videos.pexels.com/video-files/6685045/6685045-hd_1920_1080_30fps.mp4" }
+  },
+  "scenes": {
+    "problem": [
+      { "clip": "31885444", "from": 0.5 },
+      { "clip": "8298004", "from": 9.0, "word": "lives" },
+      { "clip": "6685044", "from": 4.0, "word": "driver's" }
+    ],
+    "deliver": [{ "clip": "6685045", "from": 0.5 }]
+  }
+}

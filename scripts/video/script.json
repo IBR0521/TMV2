@@ -1,0 +1,48 @@
+{
+  "voice": "af_heart",
+  "speed": 1.0,
+  "scenes": [
+    {
+      "id": "problem",
+      "head": "Your job lives in four places.",
+      "text": "Running five trucks or fifty, the job lives everywhere: email, whiteboards, spreadsheets, the driver's phone.",
+      "say": "Running five trucks or fifty, the job lives everywhere. Email, whiteboards, spreadsheets, the driver's phone."
+    },
+    {
+      "id": "book",
+      "head": "Book a load in seconds.",
+      "text": "TruckMates puts it in one place. Drop in a rate con, and the load fills itself in, ready for you to check.",
+      "say": "Truck Mates puts it in one place. Drop in a rate con, and the load fills itself in, ready for you to check."
+    },
+    {
+      "id": "dispatch",
+      "head": "See every truck's week.",
+      "text": "See every truck's week and assign a driver in one click.",
+      "say": "See every truck's week, and assign a driver in one click."
+    },
+    {
+      "id": "deliver",
+      "head": "Stop chasing paperwork.",
+      "text": "Drivers send photos and signed PODs from their phone, even without signal.",
+      "say": "Drivers send photos and signed P.O.D.s from their phone, even without signal."
+    },
+    {
+      "id": "invoice",
+      "head": "Invoice the day it delivers.",
+      "text": "So you invoice the day it delivers, and get paid sooner.",
+      "say": "So you invoice the day it delivers, and get paid sooner."
+    },
+    {
+      "id": "pay",
+      "head": "Pay drivers right, every week.",
+      "text": "Every week, pay statements your drivers can check.",
+      "say": "Every week, pay statements your drivers can check."
+    },
+    {
+      "id": "close",
+      "head": "The whole job, in one place.",
+      "text": "TruckMates. Less paperwork, faster cash. Built for carriers with five to fifty trucks.",
+      "say": "Truck Mates. Less paperwork, faster cash. Built for carriers with five to fifty trucks."
+    }
+  ]
+}

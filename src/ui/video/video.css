@@ -1,0 +1,422 @@
+/*
+  The 45-second explainer (docs/video/explainer-45s.md). Drawn at exactly
+  1920x1080 and filmed frame by frame by scripts/video/render.mjs.
+
+  It wears the public site's language (src/ui/site/site.css, design/SITE.md):
+  warm paper, dark app screens, one blue, Archivo and IBM Plex Mono. Every
+  colour is one of the site's own variables.
+*/
+
+.v-root {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.v-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- the words on the left ---------- */
+
+.v-text {
+  position: absolute;
+  left: 120px;
+  top: 0;
+  bottom: 0;
+  width: 600px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.v-text .eyebrow {
+  font-size: 20px;
+}
+
+.v-head {
+  margin-top: 22px;
+  font-size: 76px;
+  line-height: 1.02;
+  font-weight: 650;
+  font-stretch: 108%;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.v-lede {
+  margin-top: 30px;
+  font-size: 29px;
+  line-height: 1.42;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.v-rail {
+  position: absolute;
+  left: 120px;
+  bottom: 84px;
+  display: flex;
+  gap: 26px;
+  font-family: var(--mono);
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.v-rail b {
+  font-weight: 500;
+  margin-right: 8px;
+}
+
+.v-rail .on {
+  color: var(--blue);
+}
+
+.v-rail .done {
+  color: var(--ink);
+}
+
+/* ---------- the picture on the right ---------- */
+
+.v-stage {
+  position: absolute;
+  left: 790px;
+  right: 100px;
+  top: 80px;
+  bottom: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-stage .screen {
+  width: 100%;
+}
+
+.v-cam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  transform-origin: 0 0;
+}
+
+.v-zoom {
+  transform-origin: 50% 50%;
+}
+
+/* ---------- the pointer and the tap ---------- */
+
+.v-pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.v-pointer svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+  color: var(--ink);
+}
+
+.v-pointer .v-arrow-edge {
+  color: var(--card);
+}
+
+.v-ring {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid var(--blue-light);
+}
+
+.v-touch {
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--blue-light);
+  opacity: 0.45;
+}
+
+/* ---------- scene 1: the four places ---------- */
+
+.v-mess {
+  position: relative;
+  width: 1030px;
+  height: 900px;
+}
+
+.v-card {
+  position: absolute;
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 22px 24px;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.v-card-k {
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.v-mail {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.v-mail:last-child {
+  border-bottom: 0;
+}
+
+.v-mail i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.v-mail b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.v-mail span {
+  grid-column: 2 / 4;
+  font-size: 17px;
+}
+
+.v-mail time {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--ink-3);
+}
+
+.v-board {
+  border: 10px solid var(--line-2);
+  border-radius: 6px;
+  padding: 20px 24px;
+  font-family: var(--mono);
+  font-size: 20px;
+  line-height: 1.9;
+  color: var(--blue);
+}
+
+.v-board .x {
+  color: var(--ink);
+  text-decoration: line-through;
+}
+
+.v-sheet {
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 16px;
+}
+
+.v-sheet .v-card-k {
+  padding: 16px 20px 12px;
+  margin: 0;
+}
+
+.v-sheet table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.v-sheet td,
+.v-sheet th {
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.v-sheet th {
+  background: var(--paper);
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.v-sheet .bad {
+  color: var(--ink);
+  background: var(--blue-soft);
+  font-weight: 600;
+}
+
+.v-texts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.v-bubble {
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.v-bubble.me {
+  align-self: flex-end;
+  background: var(--blue);
+  color: var(--card);
+}
+
+.v-photo {
+  width: 200px;
+  height: 120px;
+  border-radius: 12px;
+  background: var(--line-2);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* ---------- scene 2: the rate con ---------- */
+
+.v-ratecon {
+  width: 700px;
+}
+
+.v-ratecon .doc {
+  position: relative;
+  overflow: hidden;
+}
+
+.v-ratecon .doc dd {
+  transition: none;
+}
+
+.v-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--blue);
+}
+
+.v-ratecon .read-row {
+  min-height: 62px;
+}
+
+.v-ratecon .read-btn.pressed {
+  background: var(--blue-hover);
+}
+
+/* ---------- scenes 4 to 6: app panels on a dark card ---------- */
+
+.v-dark {
+  background: var(--night);
+  border-radius: 16px;
+  padding: 26px;
+}
+
+.v-pair {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+
+.v-pair .phone {
+  width: 380px;
+  flex: none;
+}
+
+.v-big {
+  zoom: 1.2;
+}
+
+.v-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--card);
+  pointer-events: none;
+}
+
+.v-new {
+  background: var(--blue-soft);
+}
+
+/* ---------- the close ---------- */
+
+.v-end {
+  position: absolute;
+  inset: 0;
+  background: var(--night);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--night-text-2);
+}
+
+.v-end .mark {
+  font-size: 84px;
+  gap: 26px;
+  color: var(--night-text);
+}
+
+.v-end .mark-glyph {
+  width: 104px;
+  height: 104px;
+  border-radius: 22px;
+  font-size: 62px;
+}
+
+.v-end-line {
+  margin-top: 40px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--night-text);
+}
+
+.v-end-sub {
+  margin-top: 16px;
+  font-size: 30px;
+}
+
+.v-end-url {
+  margin-top: 54px;
+  font-family: var(--mono);
+  font-size: 30px;
+  color: var(--blue-light);
+}

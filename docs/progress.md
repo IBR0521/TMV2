@@ -1,5 +1,40 @@
 # Progress
 
+## The 45-second explainer video
+
+**Status: built on branch explainer-video; not merged.** 21 December 2026.
+The owner asked for a 45-second video on what a 5–50 truck carrier gets from
+TruckMates, not a tour of every function.
+
+- **The story** (docs/video/explainer-45s.md): the job lives in four places
+  (email, whiteboard, spreadsheet, the driver's phone); then book, dispatch,
+  deliver, invoice, pay, each as a benefit over a real screen; then "The whole
+  job, in one place." True claims only: no numbers, testimonials or price.
+- **All code, nothing edited by hand.** Words in scripts/video/script.json;
+  the seven scenes in src/ui/video/Explainer.tsx, built from the kit and the
+  site's frames and drawn as a function of time; filmed frame by frame with
+  Playwright and ffmpeg (scripts/video/render.mjs). Shown only on the
+  dev-only /design-preview/video.
+- **Voice: Kokoro af_heart**, run on the Mac (the owner's choice of 15
+  December). Each scene is timed by its line, and clicks land on the words
+  that name them. Music is generated from sine waves (scripts/video/music.py):
+  nothing to license. Sound normalised to −16 LUFS, stereo.
+- **Output:** out/video/truckmates-45s.mp4, 1920×1080, 30 fps, 45.0 s. Not
+  in git (out/ is ignored); remake it with the three commands in the doc.
+
+### Worth knowing
+
+- Kokoro needs Python 3.12 (its text tools do not build on 3.14). Its
+  environment lives in ~/.cache/truckmates/video-venv, outside the repo, so
+  lint does not walk into it. One spaCy plugin is uninstalled there because it
+  breaks on current PyTorch; the doc has the setup.
+- Frames were checked by eye, sound by measurement; nobody has listened yet.
+
+### Next
+
+- Owner listens and says what to change (voice, words, pace).
+- A 9:16 cut for social, from the same scenes, if wanted.
+
 ## A freight invoice that looks like one
 
 **Status: built, waiting to merge; one migration

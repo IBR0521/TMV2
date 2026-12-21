@@ -267,6 +267,27 @@ describe('reading money a person typed', () => {
     expect(parseMoneyToCents('2 712')).toBe(271_200);
   });
 
+  // A rate con prints its currency; refusing it refused the whole rate con.
+  it('reads US dollars marked as such', () => {
+    expect(parseMoneyToCents('$1,650.00 USD')).toBe(165_000);
+    expect(parseMoneyToCents('1650 usd')).toBe(165_000);
+    expect(parseMoneyToCents('USD 1,650.00')).toBe(165_000);
+    expect(parseMoneyToCents('USD$1,650.00')).toBe(165_000);
+    expect(parseMoneyToCents('US$1,650')).toBe(165_000);
+    expect(parseMoneyToCents('$1,650.00 USD.')).toBe(165_000);
+    expect(parseMoneyToCents('-$50.00 USD')).toBe(-5_000);
+  });
+
+  // Any other currency is not dollars, and is not read as dollars.
+  it('leaves another currency unread', () => {
+    expect(parseMoneyToCents('CAD 1,650.00')).toBeNull();
+    expect(parseMoneyToCents('$1,650.00 CAD')).toBeNull();
+    expect(parseMoneyToCents('C$1,650')).toBeNull();
+    expect(parseMoneyToCents('1,650.00 EUR')).toBeNull();
+    expect(parseMoneyToCents('USD')).toBeNull();
+    expect(parseMoneyToCents('1,650 USD USD')).toBeNull();
+  });
+
   // The one shape that could be misread is refused rather than guessed at.
   it('refuses a continental number instead of misreading it', () => {
     expect(parseMoneyToCents('2.712,50')).toBeNull();

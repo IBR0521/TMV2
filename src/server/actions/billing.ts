@@ -63,7 +63,11 @@ export const sendInvoice = action(
   { limit: 'email' },
 );
 
-/** Build it again, for when a missing document has turned up since. */
+/**
+ * Build it again: a document has turned up since, or the carrier's details
+ * have been filled in. Any invoice that is not void, sent ones included —
+ * the charges do not change, only the pages around them.
+ */
 export const rebuildPacket = action(
   z.object({ invoiceId: z.uuid() }),
   BOOKS,

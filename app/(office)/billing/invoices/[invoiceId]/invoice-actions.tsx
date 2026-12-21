@@ -180,7 +180,10 @@ export function InvoiceActions({
             </Button>
           )}
 
-          {status !== 'draft' ? null : (
+          {/* After sending too: the charges are fixed by then, but a POD can
+              turn up late, the carrier's details can be filled in, and the
+              broker may ask for the packet again. */}
+          {!hasPacket && status !== 'draft' ? null : (
             <Button variant="ghost" disabled={pending || !ready} onClick={rebuild}>
               Build it again
             </Button>

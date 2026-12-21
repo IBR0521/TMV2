@@ -1,3 +1,4 @@
+import { legacyMaintenanceCardKey, maintenanceCardKey } from '../../src/domain/maintenance';
 import type { Rule } from './types';
 
 /**
@@ -23,6 +24,8 @@ type Payload = {
   band?: unknown;
   words?: unknown;
   unitName?: unknown;
+  /** The round the card is for (src/domain/maintenance.ts). Absent on events raised before it existed. */
+  cycle?: unknown;
 };
 
 const BANDS: readonly string[] = ['overdue', 'due', 'soon'];
@@ -50,7 +53,10 @@ export const maintenanceDueRule: Rule = {
         type: event.type,
         title: `${unit} · ${task}`,
         detail: band === 'overdue' ? `${words}. Book it in.` : `${words}. Open a work order to book it.`,
-        dedupeKey: `maintenance.due:${scheduleId}:${band}`,
+        dedupeKey:
+          typeof payload.cycle === 'string' && payload.cycle !== ''
+            ? maintenanceCardKey(scheduleId, payload.cycle, band)
+            : legacyMaintenanceCardKey(scheduleId, band),
         subjectType: event.subjectType,
         subjectId: event.subjectId,
         actionName: 'open_work_order',

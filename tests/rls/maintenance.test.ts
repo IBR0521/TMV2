@@ -11,7 +11,7 @@ import {
   saveWorkOrder,
   voidWorkOrder,
 } from '@/server/services/maintenance';
-import { candidatesFor } from '../../worker/tasks/check-maintenance-due';
+import { candidatesFor, notYetRaised } from '../../worker/tasks/check-maintenance-due';
 import { adminDb, createCarrier, type Carrier, type Db } from '../support/supabase';
 
 /**
@@ -135,6 +135,28 @@ describe('a work order, start to finish', () => {
   it('rolls the schedule forward, moves the odometer, and posts the cost once', async () => {
     const order = (await listWorkOrders(ctx, 'open'))[0]!;
 
+    // "Service due" on Today for this schedule, in today's key and the old
+    // one, and a card about another schedule that has nothing to do with it.
+    const inspection = (await listSchedules(ctx)).find((row) => row.task === 'DOT annual inspection')!;
+    const cards = await admin
+      .from('suggestions')
+      .insert(
+        [
+          `maintenance.due:${order.scheduleId}:2026-08-01@500000:due`,
+          `maintenance.due:${order.scheduleId}:overdue`,
+          `maintenance.due:${inspection.id}:2025-06-01@-:overdue`,
+        ].map((key) => ({
+          company_id: carrier.companyId,
+          type: 'maintenance.due',
+          title: 'Unit 451 · a service',
+          dedupe_key: key,
+          action_name: 'open_work_order',
+          action_params: {},
+        })),
+      )
+      .select('id, dedupe_key');
+    expect(cards.error).toBeNull();
+
     await saveWorkOrder(ctx, {
       id: order.id,
       unitType: 'truck',
@@ -157,6 +179,16 @@ describe('a work order, start to finish', () => {
     expect(oil.odometer).toBe(525_400);
     expect(oil.due.milesLeft).toBe(25_000);
     expect(oil.openWorkOrderId).toBeNull();
+
+    // 1b. Its cards on Today are down; the other schedule's card is not.
+    const { data: cardsAfter } = await admin
+      .from('suggestions')
+      .select('dedupe_key, status')
+      .in('id', cards.data!.map((card) => card.id));
+    const status = new Map(cardsAfter!.map((row) => [row.dedupe_key, row.status] as const));
+    expect(status.get(`maintenance.due:${order.scheduleId}:2026-08-01@500000:due`)).toBe('accepted');
+    expect(status.get(`maintenance.due:${order.scheduleId}:overdue`)).toBe('accepted');
+    expect(status.get(`maintenance.due:${inspection.id}:2025-06-01@-:overdue`)).toBe('open');
 
     // 2. The truck's own reading caught up.
     const { data: truck } = await admin
@@ -287,14 +319,70 @@ describe('the daily check', () => {
 
     const soon = candidatesFor(rows, new Map([[truckId, 523_400]]), new Set(), '2026-11-30');
     expect(soon[0]!.band).toBe('soon');
-    expect(soon[0]!.dedupeKey).toBe(`maintenance.due:${rows[0]!.id}:soon`);
+    expect(soon[0]!.dedupeKey).toBe(`maintenance.due:${rows[0]!.id}:2026-08-01@500000:soon`);
 
     const due = candidatesFor(rows, new Map([[truckId, 524_900]]), new Set(), '2026-11-30');
     expect(due[0]!.band).toBe('due');
-    expect(due[0]!.dedupeKey).toBe(`maintenance.due:${rows[0]!.id}:due`);
+    expect(due[0]!.dedupeKey).toBe(`maintenance.due:${rows[0]!.id}:2026-08-01@500000:due`);
 
     const quiet = candidatesFor(rows, new Map([[truckId, 505_000]]), new Set(), '2026-11-30');
     expect(quiet).toHaveLength(0);
+  });
+
+  // Found while filming: the key had no round in it, so after the first
+  // service a schedule was never reminded about again.
+  it('reminds again in the next round, but never twice in one', () => {
+    const rows = [
+      {
+        id: '33333333-3333-3333-3333-333333333333',
+        unit_type: 'truck' as const,
+        truck_id: truckId,
+        trailer_id: null,
+        task: 'Oil change',
+        interval_miles: 25_000,
+        interval_days: null,
+        last_done_on: '2026-08-01',
+        last_done_odometer: 500_000,
+      },
+    ];
+    const first = candidatesFor(rows, new Map([[truckId, 524_900]]), new Set(), '2026-11-30');
+
+    // Done in November: the next round's "due" is a new key.
+    const nextRound = candidatesFor(
+      [{ ...rows[0]!, last_done_on: '2026-11-28', last_done_odometer: 525_400 }],
+      new Map([[truckId, 550_300]]),
+      new Set(),
+      '2027-03-01',
+    );
+    expect(nextRound[0]!.band).toBe('due');
+    expect(nextRound[0]!.dedupeKey).not.toBe(first[0]!.dedupeKey);
+
+    // A card already raised (or dismissed) this round is not raised again.
+    expect(notYetRaised(first, [{ dedupe_key: first[0]!.dedupeKey, created_at: '2026-11-30T12:00:00Z' }])).toEqual([]);
+    expect(notYetRaised(nextRound, [{ dedupe_key: first[0]!.dedupeKey, created_at: '2026-11-30T12:00:00Z' }])).toHaveLength(1);
+  });
+
+  it('counts a card with the old key only in the round it was raised in', () => {
+    const rows = [
+      {
+        id: '44444444-4444-4444-4444-444444444444',
+        unit_type: 'truck' as const,
+        truck_id: truckId,
+        trailer_id: null,
+        task: 'Oil change',
+        interval_miles: 25_000,
+        interval_days: null,
+        last_done_on: '2026-08-01',
+        last_done_odometer: 500_000,
+      },
+    ];
+    const due = candidatesFor(rows, new Map([[truckId, 524_900]]), new Set(), '2026-11-30');
+    const legacy = `maintenance.due:${rows[0]!.id}:due`;
+
+    // Raised after the service it counts from: this round's, still counts.
+    expect(notYetRaised(due, [{ dedupe_key: legacy, created_at: '2026-11-20T08:00:00Z' }])).toEqual([]);
+    // Raised before it: about the last round, so this one gets its own card.
+    expect(notYetRaised(due, [{ dedupe_key: legacy, created_at: '2026-07-20T08:00:00Z' }])).toHaveLength(1);
   });
 
   it('says nothing about a schedule with nothing to count from', () => {

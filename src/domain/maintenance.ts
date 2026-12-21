@@ -238,3 +238,33 @@ export function rolledForward(
     lastDoneOdometer: forward ? done.odometerMiles : schedule.lastDoneOdometer,
   };
 }
+
+// ---------------------------------------------------------------------------
+// The card on Today
+// ---------------------------------------------------------------------------
+/**
+ * Which round of a schedule a reminder belongs to: the service it counts from.
+ *
+ * Cards are never raised twice for the same key, in any state, so a card the
+ * office dismissed stays dismissed. The key used to be the schedule and the
+ * band alone, which meant one reminder per schedule for ever: after the first
+ * service, "due" had already been said. With the round in the key, finishing
+ * the work starts a new round and the next reminder can come.
+ */
+export function maintenanceCycle(lastDoneOn: string | null, lastDoneOdometer: number | null): string {
+  return `${lastDoneOn ?? 'never'}@${lastDoneOdometer ?? '-'}`;
+}
+
+/** Every card about one schedule starts with this, whatever its round or band. */
+export function maintenanceCardPrefix(scheduleId: string): string {
+  return `maintenance.due:${scheduleId}:`;
+}
+
+export function maintenanceCardKey(scheduleId: string, cycle: string, band: string): string {
+  return `${maintenanceCardPrefix(scheduleId)}${cycle}:${band}`;
+}
+
+/** The key cards had before the round was in it (until 21 December 2026). */
+export function legacyMaintenanceCardKey(scheduleId: string, band: string): string {
+  return `${maintenanceCardPrefix(scheduleId)}${band}`;
+}

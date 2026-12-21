@@ -373,7 +373,7 @@ export function suggestionLink(
 
     return {
       href: year === null || quarter === null ? '/costs/ifta' : `/costs/ifta?q=${year}-${quarter}`,
-      label: 'Open return',
+      label: 'Build the return',
     };
   }
 

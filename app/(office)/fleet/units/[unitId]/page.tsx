@@ -127,6 +127,11 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
                 value={cost.centsPerMile === null ? '—' : <Amount cents={cost.centsPerMile} />}
                 valueSub={cost.miles === 0 ? 'No delivered miles' : `${cost.miles.toLocaleString()} miles`}
               />
+              <SplitRow
+                title="Driver pay"
+                subtitle="On the loads it delivered"
+                value={<Amount cents={cost.driverCents} />}
+              />
               <SplitRow title="Fuel" subtitle="Card and receipts" value={<Amount cents={cost.fuelCents} />} />
               <SplitRow
                 title="Everything else"

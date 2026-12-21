@@ -143,6 +143,9 @@ export default async function MaintenancePage() {
   const [schedules, open] = await Promise.all([listSchedules(ctx), listWorkOrders(ctx, 'open')]);
 
   const overdue = schedules.filter((row) => row.due.state === 'overdue');
+  // "Book these in" is about the ones nobody has booked: counting one that is
+  // already in the shop asked for a second work order.
+  const unbooked = overdue.filter((row) => row.openWorkOrderId === null);
   const due = schedules.filter((row) => row.due.state === 'due');
   const inShop = open.filter((row) => row.status === 'in_progress');
   const booked = open.reduce((total, row) => total + row.costCents, 0);
@@ -160,7 +163,15 @@ export default async function MaintenancePage() {
         <Metric
           label="Overdue"
           value={String(overdue.length)}
-          sub={overdue.length === 0 ? 'Nothing past due' : 'Book these in'}
+          sub={
+            overdue.length === 0
+              ? 'Nothing past due'
+              : unbooked.length === 0
+                ? 'All booked in'
+                : unbooked.length === overdue.length
+                  ? 'Book these in'
+                  : `${unbooked.length} still to book in`
+          }
           tone={overdue.length === 0 ? 'muted' : 'warning'}
         />
         <Metric label="Due now" value={String(due.length)} sub="Inside 500 miles or a week" />

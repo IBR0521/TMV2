@@ -138,7 +138,7 @@ export function Contacts({
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Pat Moreno"
+            placeholder="Their name"
             aria-label="Contact name"
           />
         </Field>
@@ -147,7 +147,7 @@ export function Contacts({
           <Input
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="pat@northline.com"
+            placeholder="name@broker.com"
             aria-label="Contact email"
           />
         </Field>
@@ -156,7 +156,7 @@ export function Contacts({
           <Input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            placeholder="(312) 555-0108"
+            placeholder="e.g. (312) 555-0108"
             aria-label="Contact phone"
           />
         </Field>

@@ -96,7 +96,7 @@ export function Factors({ factors }: { factors: Factor[] }) {
           <Input
             value={name}
             aria-label="Factoring company"
-            placeholder="Apex Capital"
+            placeholder="The factoring company"
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
@@ -106,7 +106,7 @@ export function Factors({ factors }: { factors: Factor[] }) {
             type="email"
             value={email}
             aria-label="Where to send invoices"
-            placeholder="funding@apexcapital.com"
+            placeholder="funding@factor.com"
             onChange={(event) => setEmail(event.target.value)}
           />
         </Field>

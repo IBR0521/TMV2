@@ -6,6 +6,7 @@ import { Button, EmptyState, ListRow, Notice } from '@/ui';
 import { useHydrated } from '@/client/use-hydrated';
 import { deleteRecord, restoreRecord } from '@/server/actions/archive';
 import type { Archivable, ArchivedRow } from '@/server/services/archive';
+import { dayWords } from '@/domain/time';
 
 /**
  * What has been archived, with the way back.
@@ -57,7 +58,7 @@ export function ArchivedList({
       {rows.map((row) => (
         <ListRow
           key={row.id}
-          label={`Archived ${row.archivedOn}`}
+          label={`Archived ${dayWords(row.archivedOn)}`}
           title={row.name}
           action={
             asking === row.id ? (

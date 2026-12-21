@@ -294,7 +294,7 @@ export function CompliancePanel({
           <Input
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder={subject === 'driver' ? 'Class A, hazmat' : 'Annual, state of Texas'}
+            placeholder={subject === 'driver' ? 'e.g. Class A' : 'e.g. Annual, state of Texas'}
             aria-label="Note"
           />
         </Field>

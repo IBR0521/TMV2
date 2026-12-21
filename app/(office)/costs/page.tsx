@@ -23,6 +23,7 @@ import {
 } from '@/server/services/costs';
 import { listDrivers, listTrucks } from '@/server/services/fleet';
 import { ExpenseForm } from './expense-form';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Costs' };
 
@@ -37,7 +38,7 @@ export const metadata = { title: 'Costs' };
  * screen files and the one a carrier thinks in.
  */
 const columns: Column<ExpenseRow>[] = [
-  { key: 'date', header: 'Day', render: (row) => row.spentOn },
+  { key: 'date', header: 'Day', render: (row) => dayWords(row.spentOn) },
   {
     key: 'what',
     header: 'What for',

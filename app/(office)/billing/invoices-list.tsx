@@ -1,6 +1,7 @@
 import { Amount, DataTable, EmptyState, StatusChip, Tabs, TextLink, type Column } from '@/ui';
 import type { AgingBucket } from '@/domain/invoice';
 import type { InvoiceRow } from '@/server/services/billing';
+import { dayWords } from '@/domain/time';
 
 /**
  * Every invoice, with AR aging as a view over the same rows.
@@ -62,7 +63,7 @@ const columns: Column<InvoiceRow>[] = [
     header: 'Loads',
     render: (row) => (row.loadNumbers.length === 0 ? '—' : row.loadNumbers.join(', ')),
   },
-  { key: 'due', header: 'Due', render: (row) => (row.overdue ? AGING_WORDS[row.aging] : row.dueOn) },
+  { key: 'due', header: 'Due', render: (row) => (row.overdue ? AGING_WORDS[row.aging] : dayWords(row.dueOn)) },
   { key: 'total', header: 'Total', align: 'right', render: (row) => <Amount cents={row.totalCents} /> },
   {
     key: 'balance',

@@ -170,7 +170,7 @@ describe('a signed POD on the last stop', () => {
 
     const [card] = cardsIn(podDeliveredRule.handle(event, standIn));
     expect(card?.title).toContain('#1041');
-    expect(card?.detail).toContain('no reading key');
+    expect(card?.detail).toContain('document reading is not switched on');
     expect(card?.actionName).toBe('move_load_delivered');
   });
 });

@@ -63,7 +63,7 @@ export const documentUploadedRule: Rule = {
         detail: [
           lane === null ? null : lane,
           reading.standIn
-            ? 'This draft was invented, not read: no reading key is set up yet.'
+            ? 'This draft was not read from the document: document reading is not switched on.'
             : 'Nothing is saved until you confirm it.',
         ]
           .filter((part): part is string => part !== null)

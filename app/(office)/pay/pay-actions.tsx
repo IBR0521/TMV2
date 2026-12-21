@@ -77,7 +77,7 @@ export function PayActions({
             <Input
               value={reference}
               aria-label="Payment reference"
-              placeholder="ACH batch 4471"
+              placeholder="e.g. ACH batch 4471"
               onChange={(event) => setReference(event.target.value)}
             />
           </Field>

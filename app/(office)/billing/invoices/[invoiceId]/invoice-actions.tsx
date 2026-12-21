@@ -128,7 +128,7 @@ export function InvoiceActions({
               <Input
                 value={reason}
                 aria-label="Why is it void"
-                placeholder="Billed on the wrong load"
+                placeholder="e.g. Billed on the wrong load"
                 onChange={(event) => setReason(event.target.value)}
               />
             </Field>

@@ -24,6 +24,7 @@ import {
 } from '@/server/services/maintenance';
 import { PlanService } from './plan-service';
 import { WorkOrderActions } from './work-order-actions';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Maintenance' };
 
@@ -69,7 +70,7 @@ const DUE_COLUMNS: Column<ScheduleRow>[] = [
     header: 'Last done',
     render: (row) =>
       [
-        row.lastDoneOn,
+        row.lastDoneOn === null ? null : dayWords(row.lastDoneOn),
         row.lastDoneOdometer === null
           ? null
           : `${row.lastDoneOdometer.toLocaleString('en-US')} mi`,
@@ -103,7 +104,7 @@ const DUE_COLUMNS: Column<ScheduleRow>[] = [
 ];
 
 const WORK_COLUMNS: Column<WorkOrderRow>[] = [
-  { key: 'opened', header: 'Opened', render: (row) => row.openedOn },
+  { key: 'opened', header: 'Opened', render: (row) => dayWords(row.openedOn) },
   {
     key: 'unit',
     header: 'Unit',

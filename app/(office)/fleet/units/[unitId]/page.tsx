@@ -22,6 +22,7 @@ import { CompliancePanel, type PaperworkRow } from '../../compliance-panel';
 import { TrailerForm, TruckForm } from '../unit-form';
 
 import { ArchiveButton } from '../../../_archive/archive-button';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Unit' };
 
@@ -194,7 +195,7 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
                       {order.description}
                     </TextLink>
                   }
-                  subtitle={`${order.completedOn ?? order.openedOn} · ${workOrderStatusLabel(order.status)}`}
+                  subtitle={`${dayWords(order.completedOn ?? order.openedOn)} · ${workOrderStatusLabel(order.status)}`}
                   value={order.costCents === 0 ? '—' : <Amount cents={order.costCents} />}
                 />
               ))

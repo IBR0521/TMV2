@@ -179,7 +179,7 @@ export function SettlementActions({
               <Input
                 value={description}
                 aria-label="What it is for"
-                placeholder="Safety bonus"
+                placeholder="e.g. Safety bonus"
                 onChange={(event) => setDescription(event.target.value)}
               />
             </Field>
@@ -189,7 +189,7 @@ export function SettlementActions({
                 value={amount}
                 inputMode="decimal"
                 aria-label="Amount"
-                placeholder="250.00"
+                placeholder="0.00"
                 onChange={(event) => setAmount(event.target.value)}
               />
             </Field>

@@ -210,7 +210,7 @@ export function Charges({
           <Input
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            placeholder="2712.50"
+            placeholder="0.00"
             aria-label="Amount"
           />
         </Field>
@@ -228,7 +228,7 @@ export function Charges({
           <Input
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="2 hours over free time at pickup"
+            placeholder="e.g. 2 hours over free time at pickup"
             aria-label="Note"
           />
         </Field>

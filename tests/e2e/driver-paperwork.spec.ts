@@ -87,7 +87,7 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
     });
   }).toPass({ timeout: 90_000 });
 
-  await expect(officePage.getByText(/no reading key is set up yet/)).toBeVisible();
+  await expect(officePage.getByText(/document reading is not switched on/)).toBeVisible();
 
   // Accepting it runs the same service the automatic move would have run.
   await officePage.getByRole('button', { name: 'Mark delivered' }).first().click();

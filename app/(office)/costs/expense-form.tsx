@@ -140,6 +140,7 @@ export function ExpenseForm({
           <Input
             value={spentOn}
             aria-label="Spent on"
+            type="date"
             placeholder={today}
             onChange={(event) => setSpentOn(event.target.value)}
           />
@@ -150,7 +151,7 @@ export function ExpenseForm({
             value={amount}
             inputMode="decimal"
             aria-label="Amount"
-            placeholder="42.80"
+            placeholder="0.00"
             onChange={(event) => setAmount(event.target.value)}
           />
         </Field>
@@ -159,7 +160,7 @@ export function ExpenseForm({
           <Input
             value={vendor}
             aria-label="Who was paid"
-            placeholder="Love's Travel Stop"
+            placeholder="Who took the money"
             onChange={(event) => setVendor(event.target.value)}
           />
         </Field>

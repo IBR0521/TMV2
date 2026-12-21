@@ -280,7 +280,7 @@ export function Stops({
                   <Input
                     value={reference}
                     aria-label="Reference at this stop"
-                    placeholder="PO 44182"
+                    placeholder="e.g. PO 44182"
                     onChange={(event) => setReference(event.target.value)}
                   />
                 </Field>
@@ -291,7 +291,7 @@ export function Stops({
                   <Textarea
                     value={notes}
                     aria-label="Stop notes"
-                    placeholder="Check in at the guard shack."
+                    placeholder="e.g. Check in at the guard shack."
                     onChange={(event) => setNotes(event.target.value)}
                   />
                 </Field>

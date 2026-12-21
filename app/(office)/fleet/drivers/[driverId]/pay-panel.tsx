@@ -143,7 +143,7 @@ export function PayPanel({
                   value={percent}
                   inputMode="decimal"
                   aria-label="Percentage"
-                  placeholder="28"
+                  placeholder="e.g. 28"
                   onChange={(event) => setPercent(event.target.value)}
                 />
               </Field>
@@ -162,7 +162,7 @@ export function PayPanel({
                   value={rate}
                   inputMode="decimal"
                   aria-label="Rate"
-                  placeholder="0.62"
+                  placeholder="e.g. 0.62"
                   onChange={(event) => setRate(event.target.value)}
                 />
               </Field>
@@ -173,7 +173,7 @@ export function PayPanel({
                 value={minimum}
                 inputMode="decimal"
                 aria-label="Minimum a week"
-                placeholder="900.00"
+                placeholder="0.00"
                 onChange={(event) => setMinimum(event.target.value)}
               />
             </Field>
@@ -182,6 +182,7 @@ export function PayPanel({
               <Input
                 value={from}
                 aria-label="From"
+                type="date"
                 placeholder={today}
                 onChange={(event) => setFrom(event.target.value)}
               />
@@ -306,7 +307,7 @@ export function DeductionsPanel({
               <Input
                 value={what}
                 aria-label="How it reads on the statement"
-                placeholder="Occupational accident"
+                placeholder="e.g. Occupational accident"
                 onChange={(event) => setWhat(event.target.value)}
               />
             </Field>
@@ -316,7 +317,7 @@ export function DeductionsPanel({
                 value={howMuch}
                 inputMode="decimal"
                 aria-label="Amount"
-                placeholder="45.00"
+                placeholder="0.00"
                 onChange={(event) => setHowMuch(event.target.value)}
               />
             </Field>
@@ -451,7 +452,7 @@ export function AdvancesPanel({
                 value={amount}
                 inputMode="decimal"
                 aria-label="Advance amount"
-                placeholder="300.00"
+                placeholder="0.00"
                 onChange={(event) => setAmount(event.target.value)}
               />
             </Field>
@@ -460,7 +461,7 @@ export function AdvancesPanel({
               <Input
                 value={note}
                 aria-label="What the advance was for"
-                placeholder="Fuel, asked for on the road"
+                placeholder="e.g. Fuel, asked for on the road"
                 onChange={(event) => setNote(event.target.value)}
               />
             </Field>

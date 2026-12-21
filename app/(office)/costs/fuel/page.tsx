@@ -17,6 +17,7 @@ import { requireSection } from '@/server/guard';
 import { listExpenses, listFuel, type FuelRow } from '@/server/services/costs';
 import { listTrucks } from '@/server/services/fleet';
 import { MatchFuel, type TruckChoice } from './match-fuel';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Fuel' };
 
@@ -31,7 +32,7 @@ export const metadata = { title: 'Fuel' };
  */
 function columnsFor(trucks: TruckChoice[], unmatched: boolean): Column<FuelRow>[] {
   return [
-    { key: 'date', header: 'Day', render: (row) => row.boughtOn },
+    { key: 'date', header: 'Day', render: (row) => dayWords(row.boughtOn) },
     { key: 'state', header: 'State', render: (row) => row.state },
     {
       key: 'where',

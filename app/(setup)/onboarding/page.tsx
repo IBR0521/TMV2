@@ -130,7 +130,7 @@ export default function OnboardingPage() {
               onChange={(event) => setDotNumber(event.target.value)}
               onBlur={() => void lookUp()}
               inputMode="numeric"
-              placeholder="1000001"
+              placeholder="e.g. 1000001"
             />
           </Field>
           <Field label="MC number" hint="Optional. FMCSA's carrier file does not carry it.">

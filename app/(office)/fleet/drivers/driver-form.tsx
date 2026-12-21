@@ -91,7 +91,7 @@ export function DriverForm({
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Luis Ortega"
+            placeholder="Full name"
             aria-label="Driver name"
           />
         </Field>
@@ -100,7 +100,7 @@ export function DriverForm({
           <Input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            placeholder="(214) 555-0142"
+            placeholder="e.g. (214) 555-0142"
             aria-label="Phone"
           />
         </Field>
@@ -141,7 +141,7 @@ export function DriverForm({
           <Input
             value={homeLocation}
             onChange={(event) => setHomeLocation(event.target.value)}
-            placeholder="Laredo, TX"
+            placeholder="City, state"
             aria-label="Home location"
           />
         </Field>

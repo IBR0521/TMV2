@@ -103,7 +103,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
           <Input
             value={address}
             aria-label="Address"
-            placeholder="1400 Poplar Avenue, Memphis, TN 38104"
+            placeholder="e.g. 1400 Poplar Avenue, Memphis, TN 38104"
             onChange={(event) => setAddress(event.target.value)}
           />
         </Field>
@@ -112,7 +112,7 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
           <Input
             value={phone}
             aria-label="Phone"
-            placeholder="(214) 555-0142"
+            placeholder="e.g. (214) 555-0142"
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>

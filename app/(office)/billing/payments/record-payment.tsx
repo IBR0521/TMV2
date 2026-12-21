@@ -165,7 +165,7 @@ export function RecordPayment({
             value={amount}
             inputMode="decimal"
             aria-label="Amount"
-            placeholder="8,400.00"
+            placeholder="0.00"
             onChange={(event) => setAmount(event.target.value)}
           />
         </Field>
@@ -197,7 +197,7 @@ export function RecordPayment({
           <Input
             value={reference}
             aria-label="Reference"
-            placeholder="104872"
+            placeholder="e.g. 104872"
             onChange={(event) => setReference(event.target.value)}
           />
         </Field>

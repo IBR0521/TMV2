@@ -143,7 +143,7 @@ export function LoadForm({
           <Input
             value={brokerRef}
             onChange={(event) => setBrokerRef(event.target.value)}
-            placeholder="NL-883102"
+            placeholder="e.g. NL-883102"
             aria-label="Broker reference"
           />
         </Field>
@@ -156,7 +156,7 @@ export function LoadForm({
           <Input
             value={totalMiles}
             onChange={(event) => setTotalMiles(event.target.value)}
-            placeholder="790"
+            placeholder="e.g. 790"
             aria-label="Total miles"
           />
         </Field>
@@ -165,7 +165,7 @@ export function LoadForm({
           <Input
             value={emptyMiles}
             onChange={(event) => setEmptyMiles(event.target.value)}
-            placeholder="42"
+            placeholder="e.g. 42"
             aria-label="Empty miles"
           />
         </Field>
@@ -176,7 +176,7 @@ export function LoadForm({
           <Textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="Reefer at 34F. Lumper paid by the broker."
+            placeholder="e.g. Reefer at 34F. Lumper paid by the broker."
             aria-label="Notes"
           />
         </Field>

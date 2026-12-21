@@ -136,7 +136,7 @@ export function CheckCalls({
               <Input
                 value={location}
                 aria-label="Where the truck is"
-                placeholder="On I-20 near Birmingham, AL"
+                placeholder="e.g. On I-20 near Birmingham, AL"
                 onChange={(event) => setLocation(event.target.value)}
               />
             </Field>
@@ -145,7 +145,7 @@ export function CheckCalls({
               <Input
                 value={note}
                 aria-label="Note"
-                placeholder="Running an hour behind"
+                placeholder="e.g. Running an hour behind"
                 onChange={(event) => setNote(event.target.value)}
               />
             </Field>

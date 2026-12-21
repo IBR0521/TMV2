@@ -1,6 +1,7 @@
 import {
   type Due,
   dueOf,
+  maintenanceCardPrefix,
   rolledForward,
   type UnitKind,
   workOrderIsOpen,
@@ -485,6 +486,18 @@ async function settleUp(ctx: Ctx, workOrderId: string): Promise<void> {
         .eq('company_id', ctx.companyId)
         .eq('id', order.schedule_id);
     }
+
+    // The service is done, so "Service due" on Today has no job left. Taken
+    // down as accepted by whoever finished it, like any card done on its own
+    // screen (suggestions.clearCardFor). The next round raises its own.
+    const { error: cardError } = await ctx.db
+      .from('suggestions')
+      .update({ status: 'accepted', resolved_at: new Date().toISOString(), resolved_by: ctx.userId })
+      .eq('company_id', ctx.companyId)
+      .eq('status', 'open')
+      .like('dedupe_key', `${maintenanceCardPrefix(order.schedule_id)}%`);
+
+    if (cardError) fail(cardError, 'The Service due card could not be taken down.');
   }
 
   // 2. The shop read the odometer, so the truck's reading is at least that.

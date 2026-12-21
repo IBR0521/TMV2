@@ -7,6 +7,7 @@ import {
   type LoadStatus,
   moveTo,
   nextStep,
+  nextMove,
   nextStepLabel,
   parseMoneyToCents,
   rateCents, perMileCents, perMileRateIn, perMileWords } from '@/domain/load';
@@ -338,5 +339,22 @@ describe('a rate by the mile', () => {
     expect(perMileRateIn('2,201 mi at $2.80')).toBe(280);
     expect(perMileRateIn('Linehaul')).toBeNull();
     expect(perMileRateIn(null)).toBeNull();
+  });
+});
+
+describe("the load page's next move", () => {
+  it('sends a booked load with nobody on it to choose a driver', () => {
+    expect(nextMove('booked', false)).toEqual({ kind: 'assign', label: 'Assign a driver' });
+  });
+
+  it('dispatches a booked load that already has a driver', () => {
+    expect(nextMove('booked', true)).toEqual({ kind: 'move', to: 'dispatched', label: 'Dispatch it' });
+  });
+
+  it('moves every other load as before', () => {
+    expect(nextMove('draft', false)).toEqual({ kind: 'move', to: 'booked', label: 'Book it' });
+    expect(nextMove('dispatched', true)).toEqual({ kind: 'move', to: 'in_transit', label: 'Mark picked up' });
+    expect(nextMove('delivered', true)).toBeNull();
+    expect(nextMove('cancelled', false)).toBeNull();
   });
 });

@@ -87,8 +87,14 @@ export function choiceFromPhoton(feature: PhotonFeature): AddressChoice | null {
   const state = stateCode(props.state);
   if (state === null) return null;
 
-  const street = [props.housenumber, props.street].filter(Boolean).join(' ').trim();
   const name = (props.name ?? '').trim();
+  // A road picked as itself ("Great Southwest Parkway") has its name in name
+  // and no street of its own: without this the address kept only the city
+  // and the road was lost.
+  const isRoad = props.osm_key === 'highway';
+  const street = (
+    [props.housenumber, props.street].filter(Boolean).join(' ').trim() || (isRoad ? name : '')
+  ).trim();
 
   // A city, a county, a state: a place on the map, but not a dock.
   const isArea = props.osm_key === 'place' || props.osm_key === 'boundary';

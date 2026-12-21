@@ -29,7 +29,8 @@ export function LoadHeader({
   title: string;
   subtitle: string;
   status: ReactNode;
-  next: { to: LoadStatus; label: string } | null;
+  /** A move this screen makes, or a place to go and make it (choosing a driver happens on Dispatch). */
+  next: { to: LoadStatus; label: string } | { href: string; label: string } | null;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -51,7 +52,11 @@ export function LoadHeader({
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} status={status}>
-        {next === null ? null : (
+        {next === null ? null : 'href' in next ? (
+          <Button variant="primary" href={next.href}>
+            {next.label}
+          </Button>
+        ) : (
           <Button variant="primary" disabled={pending || !ready} onClick={() => go(next.to)}>
             {pending ? 'Saving' : next.label}
           </Button>

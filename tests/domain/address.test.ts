@@ -53,6 +53,35 @@ describe('choiceFromPhoton', () => {
     });
   });
 
+  // What Photon answered for "Great Southwest Pkwy" on 21 December 2026: a
+  // road picked as itself has no street field, only its name.
+  it('keeps the road when a road is picked', () => {
+    const road: PhotonFeature = {
+      geometry: { coordinates: [-84.5593352, 33.7441096] },
+      properties: {
+        name: 'Great Southwest Parkway Southwest',
+        city: 'South Fulton',
+        county: 'Fulton',
+        state: 'Georgia',
+        postcode: '30336',
+        countrycode: 'US',
+        osm_key: 'highway',
+      },
+    };
+    expect(choiceFromPhoton(road)).toMatchObject({
+      label: 'Great Southwest Parkway Southwest',
+      address: 'Great Southwest Parkway Southwest, South Fulton, GA 30336',
+    });
+  });
+
+  it('does not put a business name where the street goes', () => {
+    const noStreet: PhotonFeature = {
+      geometry: { coordinates: [-84.5, 33.7] },
+      properties: { name: 'Acme Cold Storage', city: 'Atlanta', state: 'Georgia', countrycode: 'US', osm_key: 'building' },
+    };
+    expect(choiceFromPhoton(noStreet)).toMatchObject({ label: 'Acme Cold Storage', address: 'Atlanta, GA' });
+  });
+
   it('skips what no truck delivers to: cities, other countries, missing states', () => {
     const city: PhotonFeature = {
       geometry: { coordinates: [-84.5, 34.1] },

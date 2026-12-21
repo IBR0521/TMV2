@@ -434,8 +434,8 @@ export type BuiltWeek = {
 /**
  * Build a draft settlement for every driver who worked in the period.
  *
- * Idempotent: a driver who already has a settlement for this period is left
- * alone, so the job can run twice and an office can click twice (the database
+ * Idempotent: a driver who already has a settlement for this period (one
+ * that is not void) is left alone, so the job can run twice and an office can click twice (the database
  * says so too, with a unique key). Drivers who did nothing get nothing —
  * a settlement for a week somebody was off is noise on a screen that is
  * supposed to be exceptions first.
@@ -457,11 +457,14 @@ export async function buildWeek(
 
   if (error) throw new Error(`drivers: ${error.message}`);
 
+  // A void settlement does not count: voiding gives the week's loads back,
+  // and building the week again is how they get paid.
   const { data: already, error: existingError } = await db
     .from('settlements')
     .select('driver_id')
     .eq('company_id', companyId)
-    .eq('period_start', period.periodStart);
+    .eq('period_start', period.periodStart)
+    .neq('status', 'void');
 
   if (existingError) throw new Error(`settlements: ${existingError.message}`);
 

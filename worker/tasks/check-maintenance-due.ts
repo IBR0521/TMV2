@@ -1,5 +1,11 @@
 import type { Task } from 'graphile-worker';
-import { dueBand, dueOf } from '../../src/domain/maintenance';
+import {
+  dueBand,
+  dueOf,
+  legacyMaintenanceCardKey,
+  maintenanceCardKey,
+  maintenanceCycle,
+} from '../../src/domain/maintenance';
 import { todayInZone } from '../../src/server/clock';
 import { serviceDb } from '../db';
 import { everyRow } from '../every-row';
@@ -31,7 +37,12 @@ export type Candidate = {
   unitId: string;
   band: 'overdue' | 'due' | 'soon';
   words: string;
+  /** The round this reminder is for: what the schedule counts from. */
+  cycle: string;
   dedupeKey: string;
+  /** The key this card had before the round was in it, and when the round began. */
+  legacyKey: string;
+  lastDoneOn: string | null;
 };
 
 type ScheduleRow = {
@@ -84,11 +95,39 @@ export function candidatesFor(
       unitId,
       band,
       words: due.label,
-      dedupeKey: `maintenance.due:${schedule.id}:${band}`,
+      cycle: maintenanceCycle(schedule.last_done_on, schedule.last_done_odometer),
+      dedupeKey: maintenanceCardKey(
+        schedule.id,
+        maintenanceCycle(schedule.last_done_on, schedule.last_done_odometer),
+        band,
+      ),
+      legacyKey: legacyMaintenanceCardKey(schedule.id, band),
+      lastDoneOn: schedule.last_done_on,
     });
   }
 
   return out;
+}
+
+/**
+ * The candidates with no card yet. A card in any state counts, so one the
+ * office dismissed does not come back tomorrow. A card with the old key (no
+ * round in it) counts only if it was raised in this round: raised before the
+ * service it counts from, it was about the last one.
+ */
+export function notYetRaised(
+  candidates: Candidate[],
+  existing: { dedupe_key: string; created_at: string }[],
+): Candidate[] {
+  const byKey = new Map(existing.map((row) => [row.dedupe_key, row.created_at] as const));
+
+  return candidates.filter((candidate) => {
+    if (byKey.has(candidate.dedupeKey)) return false;
+    const legacy = byKey.get(candidate.legacyKey);
+    if (legacy === undefined) return true;
+    if (candidate.lastDoneOn === null) return false;
+    return legacy.slice(0, 10) < candidate.lastDoneOn;
+  });
 }
 
 export const checkMaintenanceDue: Task = async (_payload, helpers) => {
@@ -151,17 +190,16 @@ export const checkMaintenanceDue: Task = async (_payload, helpers) => {
 
     const { data: already, error: alreadyError } = await db
       .from('suggestions')
-      .select('dedupe_key')
+      .select('dedupe_key, created_at')
       .eq('company_id', company.id)
       .in(
         'dedupe_key',
-        candidates.map((candidate) => candidate.dedupeKey),
+        candidates.flatMap((candidate) => [candidate.dedupeKey, candidate.legacyKey]),
       );
 
     if (alreadyError) throw new Error(`suggestions: ${alreadyError.message}`);
 
-    const seen = new Set((already ?? []).map((row) => row.dedupe_key));
-    const fresh = candidates.filter((candidate) => !seen.has(candidate.dedupeKey));
+    const fresh = notYetRaised(candidates, already ?? []);
 
     for (const candidate of fresh) {
       const { data: event, error: eventError } = await db
@@ -178,6 +216,7 @@ export const checkMaintenanceDue: Task = async (_payload, helpers) => {
             task: candidate.task,
             band: candidate.band,
             words: candidate.words,
+            cycle: candidate.cycle,
             unitName: names.get(candidate.unitId) ?? 'A unit',
           },
         })

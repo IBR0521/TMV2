@@ -55,8 +55,9 @@ test('a warehouse picked from the suggestions is on the map at once', async ({ p
   await page.getByRole('button', { name: 'Add facility' }).click();
   await expect(page).toHaveURL(/\/customers\/facilities\/[0-9a-f-]{36}$/);
 
-  // On the map already: no waiting for the geocoder, which would miss it.
-  await expect(page.getByText('Placed by hand')).toBeVisible();
+  // On the map already: no waiting for the geocoder, which would miss it. The
+  // search found it, so it says so, not "Placed by hand".
+  await expect(page.getByText('On the map', { exact: true })).toBeVisible();
   await expect(page.getByText('34.1199, -84.5152')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Where this facility is' })).toBeVisible();
 });

@@ -102,13 +102,16 @@ export async function saveFacility(ctx: Ctx, input: FacilityInput): Promise<stri
     notes: input.notes,
   };
 
+  // A place picked from the address search was found by the search, not
+  // placed by hand: it reads "On the map". Either way the daily geocoding job
+  // only looks at pending facilities, so it keeps its spot.
   const placed =
     input.place === undefined || input.place === null
       ? null
       : {
           lat: input.place.lat,
           lng: input.place.lng,
-          geocode_status: 'manual' as const,
+          geocode_status: 'found' as const,
           geocoded_at: new Date().toISOString(),
         };
 

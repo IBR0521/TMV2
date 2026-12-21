@@ -17,7 +17,7 @@ import {
   Tabs,
   Timeline,
 } from '@/ui';
-import { chargeKindLabel, loadStatusLabel, nextStep, nextStepLabel } from '@/domain/load';
+import { chargeKindLabel, loadStatusLabel, nextMove } from '@/domain/load';
 import { appointmentLabel, shortDay, wallClockOf } from '@/domain/time';
 import { stopWarning } from '@/domain/deadline';
 import { driverOnPage, requireSection } from '@/server/guard';
@@ -198,8 +198,7 @@ export default async function LoadPage({
     warning: stopWarning(load.outlook, stop, stop.timezone),
   }));
 
-  const step = nextStep(load.status);
-  const stepLabel = nextStepLabel(load.status);
+  const move = nextMove(load.status, load.driverName !== null && load.driverName !== '');
 
   /*
    * What the invoice will be waiting on, by the same rule the invoice screen
@@ -268,7 +267,13 @@ export default async function LoadPage({
             </StatusChip>
           )
         }
-        next={step === null || stepLabel === null ? null : { to: step, label: stepLabel }}
+        next={
+          move === null
+            ? null
+            : move.kind === 'assign'
+              ? { href: `/dispatch?assign=${load.id}`, label: move.label }
+              : { to: move.to, label: move.label }
+        }
       />
 
       {track === null ? null : (

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { normaliseDotNumber, normaliseMcNumber } from '@/domain/customers';
+import { normaliseDotNumber, normaliseEmail, normaliseMcNumber } from '@/domain/customers';
+import { normalisePhone } from '@/domain/fleet';
 import { isUsTimezone } from '@/domain/facilities';
 import { action } from '../action';
 import * as companies from '../services/companies';
@@ -36,6 +37,25 @@ export const updateCompany = action(
       .optional()
       .default('')
       .transform((raw) => (raw === '' ? null : raw)),
+    phone: z
+      .string()
+      .trim()
+      .max(32)
+      .optional()
+      .default('')
+      .refine(
+        (raw) => raw === '' || normalisePhone(raw) !== null,
+        'Enter a US phone number, for example (214) 555-0142.',
+      )
+      .transform((raw) => (raw === '' ? null : normalisePhone(raw))),
+    billingEmail: z
+      .string()
+      .trim()
+      .max(160)
+      .optional()
+      .default('')
+      .refine((raw) => raw === '' || normaliseEmail(raw) !== null, 'Enter an email address.')
+      .transform((raw) => (raw === '' ? null : normaliseEmail(raw))),
     mcNumber: z
       .string()
       .trim()
@@ -62,6 +82,8 @@ export const updateCompany = action(
     await companies.updateCompany(ctx, {
       name: input.name,
       address: input.address,
+      phone: input.phone,
+      billingEmail: input.billingEmail,
       mcNumber: input.mcNumber,
       dotNumber: input.dotNumber,
       timezone: input.timezone,

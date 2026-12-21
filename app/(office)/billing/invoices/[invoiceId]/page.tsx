@@ -93,8 +93,11 @@ export default async function InvoicePage({
 
       {detail.sentBy !== 'by hand' ? null : (
         <Notice label="Send it yourself">
-          This customer takes invoices through their own portal, so nothing was emailed. The
-          packet is ready to open and upload.
+          {detail.factored
+            ? 'The factoring company has no submission email on file, so nothing was emailed. Open the packet and send it to them yourself.'
+            : detail.throughPortal
+              ? 'This customer takes invoices through their own portal, so nothing was emailed. The packet is ready to open and upload.'
+              : `${invoice.customerName ?? 'This customer'} has no billing email on file, so nothing was emailed. Open the packet and send it to them yourself, or add their billing email on the customer's page for next time.`}
         </Notice>
       )}
 

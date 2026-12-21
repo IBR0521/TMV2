@@ -8,6 +8,9 @@ export type Company = {
   name: string;
   /** Printed at the top of every invoice (phase 5b). */
   address: string | null;
+  /** Printed beside the address, so a broker's AP can reach the carrier. */
+  phone: string | null;
+  billingEmail: string | null;
   mcNumber: string | null;
   dotNumber: string | null;
   timezone: string;
@@ -48,7 +51,7 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
   const { data, error } = await ctx.db
     .from('companies')
     .select(
-      'id, name, address, mc_number, dot_number, timezone, driver_pay_cents_per_mile, fuel_cents_per_mile, weekly_digest',
+      'id, name, address, phone, billing_email, mc_number, dot_number, timezone, driver_pay_cents_per_mile, fuel_cents_per_mile, weekly_digest',
     )
     .eq('id', ctx.companyId)
     .single();
@@ -59,6 +62,8 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
     id: data.id,
     name: data.name,
     address: data.address,
+    phone: data.phone,
+    billingEmail: data.billing_email,
     mcNumber: data.mc_number,
     dotNumber: data.dot_number,
     timezone: data.timezone,
@@ -71,6 +76,8 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
 export type CompanyEdit = {
   name: string;
   address: string | null;
+  phone: string | null;
+  billingEmail: string | null;
   mcNumber: string | null;
   dotNumber: string | null;
   timezone: string;
@@ -94,6 +101,8 @@ export async function updateCompany(ctx: Ctx, input: CompanyEdit): Promise<void>
     .update({
       name: input.name,
       address: input.address,
+      phone: input.phone,
+      billing_email: input.billingEmail,
       mc_number: input.mcNumber,
       dot_number: input.dotNumber,
       timezone: input.timezone,

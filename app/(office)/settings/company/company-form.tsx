@@ -20,6 +20,8 @@ export type CompanyDraft = {
   driverPayCentsPerMile: number;
   fuelCentsPerMile: number;
   address: string | null;
+  phone: string | null;
+  billingEmail: string | null;
   weeklyDigest: boolean;
 };
 
@@ -30,6 +32,8 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
 
   const [name, setName] = useState(company.name);
   const [address, setAddress] = useState(company.address ?? '');
+  const [phone, setPhone] = useState(company.phone ?? '');
+  const [billingEmail, setBillingEmail] = useState(company.billingEmail ?? '');
   const [mcNumber, setMcNumber] = useState(company.mcNumber ?? '');
   const [dotNumber, setDotNumber] = useState(company.dotNumber ?? '');
   const [timezone, setTimezone] = useState(company.timezone);
@@ -50,6 +54,8 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
       const result = await updateCompany({
         name,
         address,
+        phone,
+        billingEmail,
         mcNumber,
         dotNumber,
         timezone,
@@ -99,6 +105,28 @@ export function CompanyForm({ company }: { company: CompanyDraft }) {
             aria-label="Address"
             placeholder="1400 Poplar Avenue, Memphis, TN 38104"
             onChange={(event) => setAddress(event.target.value)}
+          />
+        </Field>
+
+        <Field label="Phone" hint="Printed on every invoice." error={first('phone')}>
+          <Input
+            value={phone}
+            aria-label="Phone"
+            placeholder="(214) 555-0142"
+            onChange={(event) => setPhone(event.target.value)}
+          />
+        </Field>
+
+        <Field
+          label="Invoice email"
+          hint="Printed on every invoice, for the broker's questions about it."
+          error={first('billingEmail')}
+        >
+          <Input
+            value={billingEmail}
+            aria-label="Invoice email"
+            placeholder="billing@yourcompany.com"
+            onChange={(event) => setBillingEmail(event.target.value)}
           />
         </Field>
 

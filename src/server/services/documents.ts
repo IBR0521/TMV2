@@ -220,7 +220,8 @@ export async function loadPapers(ctx: Ctx, loadId: string): Promise<LoadPaper[]>
     problem:
       row.retake !== null
         ? `Sent back: ${row.retake}`
-        : row.extraction_status === 'failed'
+        : // A rate con the AI could not read is still the broker's document.
+          row.extraction_status === 'failed' && row.kind !== 'rate_con'
           ? 'Could not be read'
           : null,
     extractionStatus: row.extraction_status,

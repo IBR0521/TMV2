@@ -233,6 +233,8 @@ export type InvoiceDetail = {
   sentBy: string | null;
   /** True once it has gone to a factoring company. */
   factored: boolean;
+  /** True when this customer takes invoices through their own portal. */
+  throughPortal: boolean;
 };
 
 export async function getInvoice(
@@ -244,7 +246,7 @@ export async function getInvoice(
   const invoice = invoices.find((row) => row.id === invoiceId);
   if (invoice === undefined) return null;
 
-  const [raw, lines, allocations] = await Promise.all([
+  const [raw, lines, allocations, customer] = await Promise.all([
     ctx.db
       .from('invoices')
       .select('subtotal_cents, tax_cents, notes, void_reason, packet_contents, packet_file_id, sent_to, sent_by, factoring_company_id')
@@ -263,6 +265,14 @@ export async function getInvoice(
       .eq('company_id', ctx.companyId)
       .eq('invoice_id', invoiceId)
       .is('payments.voided_at', null),
+    invoice.customerId === null
+      ? Promise.resolve({ data: null, error: null })
+      : ctx.db
+          .from('customers')
+          .select('send_mode')
+          .eq('company_id', ctx.companyId)
+          .eq('id', invoice.customerId)
+          .maybeSingle(),
   ]);
 
   if (raw.error) fail(raw.error, 'That invoice could not be read.');
@@ -295,6 +305,7 @@ export async function getInvoice(
     sentTo: raw.data.sent_to,
     sentBy: raw.data.sent_by,
     factored: raw.data.factoring_company_id !== null,
+    throughPortal: customer.data?.send_mode === 'own_portal',
   };
 }
 
@@ -630,8 +641,6 @@ export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): P
     throw new ActionError('An invoice with no lines cannot be sent.');
   }
 
-  const packet = await buildPacketFor(ctx, invoiceId);
-
   const customer =
     detail.invoice.customerId === null
       ? null
@@ -643,6 +652,27 @@ export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): P
             .eq('id', detail.invoice.customerId)
             .maybeSingle()
         ).data;
+
+  // The due date is set before the packet is drawn, because the packet
+  // prints it: building first printed the date from drafting, which is wrong
+  // for any draft that waited. The customer's own terms, else the carrier's
+  // default from Settings → Invoicing — not a flat thirty days.
+  const settings = await getInvoicingSettings(ctx);
+  const terms = customer?.payment_terms_days ?? settings.defaultTermsDays;
+  const due = new Date(`${today}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + terms);
+  const dueOn = due.toISOString().slice(0, 10);
+
+  const { error: dueError } = await ctx.db
+    .from('invoices')
+    .update({ due_on: dueOn })
+    .eq('company_id', ctx.companyId)
+    .eq('id', invoiceId)
+    .eq('status', 'draft');
+
+  if (dueError) fail(dueError, 'That invoice could not be sent.');
+
+  const packet = await buildPacketFor(ctx, invoiceId);
 
   const byHand = customer?.send_mode === 'own_portal' || !customer?.billing_email;
 
@@ -662,7 +692,7 @@ export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): P
         detail.invoice.loadNumbers.length === 0
           ? null
           : `${detail.invoice.loadNumbers.length === 1 ? 'Load' : 'Loads'} ${detail.invoice.loadNumbers.join(', ')}.`,
-        `Due ${detail.invoice.dueOn}.`,
+        `Due ${dueOn}.`,
       ]
         .filter((part) => part !== null)
         .join(' '),
@@ -677,10 +707,6 @@ export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): P
     by = sent.by;
   }
 
-  const terms = customer?.payment_terms_days ?? 30;
-  const due = new Date(`${today}T00:00:00Z`);
-  due.setUTCDate(due.getUTCDate() + terms);
-
   const { error } = await ctx.db
     .from('invoices')
     .update({
@@ -688,7 +714,7 @@ export async function sendInvoice(ctx: Ctx, invoiceId: string, today: string): P
       sent_at: new Date().toISOString(),
       sent_to: sentTo,
       sent_by: by,
-      due_on: due.toISOString().slice(0, 10),
+      due_on: dueOn,
     })
     .eq('company_id', ctx.companyId)
     .eq('id', invoiceId)

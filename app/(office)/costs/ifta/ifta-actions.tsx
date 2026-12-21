@@ -20,12 +20,18 @@ export function IftaActions({
   year,
   quarter,
   filed,
+  unfinished,
 }: {
   reportId: string | null;
   label: string;
   year: number;
   quarter: number;
   filed: boolean;
+  /**
+   * What the return still leaves out, or null. While something is missing,
+   * filing is not the next step, so "Mark filed" is not the primary button.
+   */
+  unfinished: string | null;
 }) {
   const router = useRouter();
   const ready = useHydrated();
@@ -103,7 +109,7 @@ export function IftaActions({
 
         {reportId === null || filed ? null : (
           <Button
-            variant="primary"
+            variant={unfinished === null ? 'primary' : undefined}
             disabled={pending || !ready}
             onClick={() =>
               run(async () => {

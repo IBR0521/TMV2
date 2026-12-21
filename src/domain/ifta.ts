@@ -181,3 +181,22 @@ export function quarterLabel(quarter: Quarter): string {
 export function quarterIsOver(quarter: Quarter, today: string): boolean {
   return today > quarterRange(quarter).to;
 }
+
+/**
+ * What a return still leaves out, in words, or null when nothing is missing.
+ *
+ * Found in review (22 December 2026): a $34.61 credit and a bright "Mark
+ * filed" while four states had no rate loaded, which reads as finished when
+ * it is not. The total says this under it, and filing stops being the next
+ * step until it is null.
+ */
+export function returnLeftOut(missingRates: readonly string[], loadsWithoutMiles: number): string | null {
+  const parts = [
+    missingRates.length === 0 ? null : `no tax rate for ${missingRates.join(', ')}`,
+    loadsWithoutMiles === 0
+      ? null
+      : `${loadsWithoutMiles} ${loadsWithoutMiles === 1 ? 'load' : 'loads'} with no miles by state`,
+  ].filter((part): part is string => part !== null);
+
+  return parts.length === 0 ? null : `Not complete: ${parts.join(' and ')}`;
+}

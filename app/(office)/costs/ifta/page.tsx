@@ -15,7 +15,7 @@ import {
   Tabs,
   TextLink,
 } from '@/ui';
-import { previousQuarter, quarterLabel, type IftaLine } from '@/domain/ifta';
+import { previousQuarter, quarterLabel, type IftaLine, returnLeftOut } from '@/domain/ifta';
 import { requireSection } from '@/server/guard';
 import { listExpenses, listFuel } from '@/server/services/costs';
 import {
@@ -109,6 +109,14 @@ export default async function IftaPage({
   const detail = chosen === null ? null : await getIftaReport(ctx, chosen.id);
   const quarter = detail?.quarter ?? null;
 
+  // What the return leaves out. Found in review (22 December 2026): a $34.61
+  // credit and a bright "Mark filed" while four states had no rate loaded,
+  // which reads as finished when it is not.
+  const unfinished = returnLeftOut(
+    quarter?.missingRates ?? [],
+    detail?.loadsWithoutMiles.length ?? 0,
+  );
+
   return (
     <>
       <PageHeader title="IFTA" subtitle={quarterLabel(wanted)}>
@@ -142,6 +150,8 @@ export default async function IftaPage({
         <Metric
           label={quarter !== null && quarter.netTaxCents < 0 ? 'Credit' : 'Tax due'}
           value={quarter === null ? '—' : <Amount cents={Math.abs(quarter.netTaxCents)} />}
+          sub={unfinished ?? undefined}
+          tone={unfinished === null ? undefined : 'warning'}
         />
       </SummaryStrip>
 
@@ -159,6 +169,7 @@ export default async function IftaPage({
         year={wanted.year}
         quarter={wanted.quarter}
         filed={chosen?.status === 'filed'}
+        unfinished={unfinished}
       />
 
       {quarter === null || quarter.missingRates.length === 0 ? null : (
@@ -173,8 +184,7 @@ export default async function IftaPage({
         <Notice tone="warning" label="Loads with no state miles">
           {detail.loadsWithoutMiles.length}{' '}
           {detail.loadsWithoutMiles.length === 1 ? 'load has' : 'loads have'} no miles split by
-          state, so they count for nothing here. Until the routing server arrives they are typed
-          in on the load.
+          state, so they count for nothing here and the return is not complete until they do.
         </Notice>
       )}
 

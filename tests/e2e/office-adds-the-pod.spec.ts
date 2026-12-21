@@ -83,4 +83,10 @@ test('a POD the office adds lets the waiting invoice go', async ({ page }) => {
   // Northline has no billing email, so nothing was emailed — and the note
   // says that, not that they use a portal.
   await expect(page.getByText(/Northline Logistics has no billing email on file/)).toBeVisible();
+
+  // Sent, and still rebuildable: the carrier's details filled in after the
+  // fact reach the packet the broker gets next.
+  await page.getByRole('button', { name: 'Build it again' }).click();
+  await expect(page.getByRole('button', { name: 'Build it again' })).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole('region', { name: 'Packet' })).toContainText('POD');
 });

@@ -98,6 +98,28 @@ export function nextStepLabel(status: LoadStatus): string | null {
   }[step as 'booked' | 'dispatched' | 'in_transit' | 'delivered'];
 }
 
+/**
+ * The load page's one primary button.
+ *
+ * A booked load with nobody on it cannot be dispatched, and the button used to
+ * try anyway and be refused ("Assign a driver before dispatching"). With no
+ * driver it now goes to the Dispatch board, where the driver is chosen; with
+ * one already on it, it dispatches.
+ */
+export type NextMove =
+  | { kind: 'move'; to: LoadStatus; label: string }
+  | { kind: 'assign'; label: string };
+
+export function nextMove(status: LoadStatus, hasDriver: boolean): NextMove | null {
+  const to = nextStep(status);
+  const label = nextStepLabel(status);
+  if (to === null || label === null) return null;
+  if (to === 'dispatched') {
+    return hasDriver ? { kind: 'move', to, label: 'Dispatch it' } : { kind: 'assign', label };
+  }
+  return { kind: 'move', to, label };
+}
+
 // ---------------------------------------------------------------------------
 // Moving
 // ---------------------------------------------------------------------------

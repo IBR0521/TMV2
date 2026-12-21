@@ -38,16 +38,21 @@ export function AssignPanel({
   waiting,
   drivers,
   trucks,
+  open,
 }: {
   waiting: Waiting[];
   drivers: { id: string; name: string }[];
   trucks: { id: string; unit: string }[];
+  /** A load to start with its assign form open: "Assign a driver" on the load page links here. */
+  open?: string;
 }) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(
+    open !== undefined && waiting.some((load) => load.id === open) ? open : null,
+  );
   const [driverId, setDriverId] = useState(drivers[0]?.id ?? '');
   const [truckId, setTruckId] = useState(trucks[0]?.id ?? '');
   const [problem, setProblem] = useState<string | null>(null);

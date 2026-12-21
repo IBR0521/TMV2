@@ -62,7 +62,7 @@ function address(from: string | null, load: string | null): string {
 export default async function DispatchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; load?: string; view?: string }>;
+  searchParams: Promise<{ from?: string; load?: string; view?: string; assign?: string }>;
 }) {
   const ctx = await requireSection('dispatch');
   const params = await searchParams;
@@ -137,7 +137,12 @@ export default async function DispatchPage({
         <SideColumn narrow>
           <Panel label="Needs a driver">
             <PanelHeader title="Needs a driver" count={waiting.length} />
-            <AssignPanel waiting={waiting} drivers={data.drivers} trucks={data.trucksForAssigning} />
+            <AssignPanel
+              waiting={waiting}
+              drivers={data.drivers}
+              trucks={data.trucksForAssigning}
+              open={params.assign}
+            />
           </Panel>
         </SideColumn>
 

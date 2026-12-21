@@ -113,7 +113,7 @@ test('a POD photographed at the dock reaches the office and finishes the load', 
     });
   }).toPass({ timeout: 90_000 });
 
-  await officePage.getByRole('link', { name: /^\d+$/ }).first().click();
+  await officePage.getByRole('link', { name: /^INV-\d+$/ }).first().click();
   await expect(officePage.getByText('Linehaul', { exact: true })).toBeVisible();
   await expect(officePage.getByText('Fuel surcharge', { exact: true })).toBeVisible();
 

@@ -268,14 +268,14 @@ export const removeCharge = action(
 export const addCheckCall = action(
   z.object({
     loadId: z.uuid(),
-    // An instant, not a wall clock: a truck on the interstate is not at a dock
-    // with a known zone, so this one is read in the browser's.
+    // A wall clock in the carrier's own zone, as the field shows it. It used
+    // to be parsed here, on the server, so it was read in the server's zone
+    // (UTC on the live site) and saved hours off. The service reads it in the
+    // company's zone.
     at: z
       .string()
       .trim()
-      .min(1, 'Enter when the call was.')
-      .refine((raw) => !Number.isNaN(Date.parse(raw)), 'Enter when the call was.')
-      .transform((raw) => new Date(raw).toISOString()),
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/, 'Enter when the call was.'),
     location: z.string().trim().min(2, 'Where is the truck?').max(200),
     note: optionalText(500),
   }),

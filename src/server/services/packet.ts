@@ -44,13 +44,14 @@ function dayAt(iso: string, timeZone: string): string {
 export async function buildPacketFor(ctx: Ctx, invoiceId: string): Promise<BuiltPacket> {
   const { data: invoice, error } = await ctx.db
     .from('invoices')
-    .select('id, invoice_number, issued_on, due_on, customer_id, factoring_company_id, subtotal_cents, tax_cents, total_cents, notes')
+    .select('id, status, invoice_number, issued_on, due_on, customer_id, factoring_company_id, subtotal_cents, tax_cents, total_cents, notes')
     .eq('company_id', ctx.companyId)
     .eq('id', invoiceId)
     .maybeSingle();
 
   if (error) fail(error, 'That invoice could not be read.');
   if (invoice === null) throw new ActionError('That invoice is no longer there.');
+  if (invoice.status === 'void') throw new ActionError('That invoice is void.');
 
   const [lines, company, customer, factor] = await Promise.all([
     ctx.db

@@ -2,7 +2,7 @@
 
 ## The 45-second explainer video
 
-**Status: built on branch explainer-video; not merged.** 21 December 2026.
+**Status: on the home page (#55), the owner's go-ahead.** 21 December 2026.
 The owner asked for a 45-second video on what a 5–50 truck carrier gets from
 TruckMates, not a tour of every function.
 
@@ -44,13 +44,22 @@ TruckMates, not a tour of every function.
 
 ### Next
 
-- Owner watches the new look and listens; says what to change.
+- The owner asked for it on the website; the fifteen how-to videos go to a
+  TruckMates YouTube channel instead, once the owner opens it.
 - A 9:16 cut for social, from the same scenes, if wanted.
+
+## A sent invoice can be built again
+
+**Status: built, waiting to merge.** 21 December 2026. #1000 was sent this
+morning with the old one-line page, and "Build it again" only showed on
+drafts, so the new layout could not reach it. It now shows on any invoice
+that is not void (the server refuses a void one). The charges never change
+after sending; only the pages around them: a late POD, the carrier's phone
+and MC filled in, a broker asking for the packet again.
 
 ## A freight invoice that looks like one
 
-**Status: built, waiting to merge; one migration
-(20261221000200_invoice_contact_details) to push.** 21 December 2026. The
+**Status: merged (#54), migration pushed.** 21 December 2026. The
 owner opened #1000's packet: a name, one line and a total.
 
 - **The invoice page is a freight bill.** Carrier name, address, phone,

@@ -9,6 +9,7 @@ import {
   includeHeldLoad,
   listSettlements,
   markPaid,
+  voidSettlement,
   type Books,
 } from '@/server/services/settlements';
 import { adminDb, createCarrier, type Carrier, type Db } from '../support/supabase';
@@ -569,5 +570,58 @@ describe('asking for a week to be built', () => {
     const { error } = await carrier.people.driver.db.rpc('request_week_build', {});
 
     expect(error).not.toBeNull();
+  }, 120_000);
+});
+
+// Found while filming the how-to videos: voiding gave the week's loads back,
+// but the week could never be drafted again, so they were paid on nothing.
+describe('a voided week', () => {
+  const OCTOBER = { periodStart: '2026-10-05', periodEnd: '2026-10-11' };
+  let loadId: string;
+  let voided: string;
+
+  beforeAll(async () => {
+    loadId = await deliveredLoad({
+      driverId: carrier.fleet.driverId,
+      miles: 400,
+      linehaulCents: 150_000,
+      deliveredOn: '2026-10-07',
+    });
+
+    const first = await buildWeek(books, OCTOBER, nextNumber);
+    voided = first.built[0]!;
+    await voidSettlement(ctx, voided, 'Wrong miles');
+  }, 120_000);
+
+  it('can be built again, and the new draft pays its loads', async () => {
+    const again = await buildWeek(books, OCTOBER, nextNumber);
+
+    expect(again.built).toHaveLength(1);
+    expect(again.built[0]).not.toBe(voided);
+
+    const { data } = await admin
+      .from('settlement_lines')
+      .select('settlement_id')
+      .eq('company_id', carrier.companyId)
+      .eq('load_id', loadId)
+      .eq('kind', 'earning');
+
+    expect(data?.map((line) => line.settlement_id)).toContain(again.built[0]);
+  }, 120_000);
+
+  it('still allows only one live settlement per driver and week', async () => {
+    const twice = await buildWeek(books, OCTOBER, nextNumber);
+    expect(twice.built).toHaveLength(0);
+
+    const { error } = await admin.from('settlements').insert({
+      company_id: carrier.companyId,
+      settlement_number: 'DUPLICATE-1',
+      driver_id: carrier.fleet.driverId,
+      period_start: OCTOBER.periodStart,
+      period_end: OCTOBER.periodEnd,
+      status: 'draft',
+    });
+
+    expect(error?.code).toBe('23505');
   }, 120_000);
 });

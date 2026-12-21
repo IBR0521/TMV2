@@ -4,10 +4,13 @@ import {
   type DriverStatus,
   type DriverType,
   type Expiry,
+  type PaperworkChip,
   type TrailerType,
   type UnitStatus,
   complianceKindFits,
   expiryOf,
+  missingPaperwork,
+  paperworkChip,
 } from '@/domain/fleet';
 import { truckLimitProblem } from '@/domain/plan';
 import type { Ctx } from '../context';
@@ -37,6 +40,8 @@ export type DriverRow = {
   homeLocation: string | null;
   /** The soonest-expiring piece of paperwork, if any of it is worth showing. */
   worstExpiry: (Expiry & { kind: ComplianceKind }) | null;
+  /** What the lists say: expired, not on file, running out, or in order. */
+  paperwork: PaperworkChip;
   truckUnit: string | null;
 };
 
@@ -50,6 +55,7 @@ export type TruckRow = {
   ownerDriverId: string | null;
   ownerDriverName: string | null;
   worstExpiry: (Expiry & { kind: ComplianceKind }) | null;
+  paperwork: PaperworkChip;
 };
 
 export type TrailerRow = {
@@ -58,6 +64,7 @@ export type TrailerRow = {
   type: TrailerType;
   status: UnitStatus;
   worstExpiry: (Expiry & { kind: ComplianceKind }) | null;
+  paperwork: PaperworkChip;
 };
 
 export type ComplianceRow = {
@@ -73,38 +80,44 @@ export type ComplianceRow = {
 
 type DocumentLink = { driver_id: string | null; truck_id: string | null; trailer_id: string | null };
 
+type Documents = {
+  expiries: Map<string, (Expiry & { kind: ComplianceKind })[]>;
+  held: Map<string, ComplianceKind[]>;
+};
+
 /**
- * Every document of a company in one read, keyed by the row it belongs to.
+ * Every document of a company in one read, keyed by the row it belongs to:
+ * the dated ones for their expiry, and every kind held, dated or not, for
+ * what is missing.
  *
  * Two queries and a join here beats a nested select: compliance_documents
  * reaches three tables, and stitching in TypeScript is easier to follow than
  * the embed hints that would be needed to disambiguate it.
  */
-async function documentsBySubject(
-  ctx: Ctx,
-  today: string,
-): Promise<Map<string, (Expiry & { kind: ComplianceKind })[]>> {
+async function documentsBySubject(ctx: Ctx, today: string): Promise<Documents> {
   const { data, error } = await ctx.db
     .from('compliance_documents')
     .select('kind, expires_on, driver_id, truck_id, trailer_id')
-    .eq('company_id', ctx.companyId)
-    .not('expires_on', 'is', null);
+    .eq('company_id', ctx.companyId);
 
   if (error) fail(error, 'The compliance documents could not be read.');
 
-  const out = new Map<string, (Expiry & { kind: ComplianceKind })[]>();
+  const expiries = new Map<string, (Expiry & { kind: ComplianceKind })[]>();
+  const held = new Map<string, ComplianceKind[]>();
   for (const row of data) {
     const subjectId = row.driver_id ?? row.truck_id ?? row.trailer_id;
     if (subjectId === null) continue;
 
+    held.set(subjectId, [...(held.get(subjectId) ?? []), row.kind]);
+
     const expiry = expiryOf(row.expires_on, today);
     if (expiry === null) continue;
 
-    const list = out.get(subjectId) ?? [];
+    const list = expiries.get(subjectId) ?? [];
     list.push({ ...expiry, kind: row.kind });
-    out.set(subjectId, list);
+    expiries.set(subjectId, list);
   }
-  return out;
+  return { expiries, held };
 }
 
 /** The one worth a chip: soonest first, and nothing if it is all months away. */
@@ -116,6 +129,17 @@ function worstOf(
   const worst = sorted[0];
   if (worst === undefined || worst.state === 'ok') return null;
   return worst;
+}
+
+/** worstExpiry and the chip for one row. */
+function paperworkFor(
+  documents: Documents,
+  subject: ComplianceSubject,
+  id: string,
+): { worstExpiry: (Expiry & { kind: ComplianceKind }) | null; paperwork: PaperworkChip } {
+  const worstExpiry = worstOf(documents.expiries.get(id));
+  const missing = missingPaperwork(subject, documents.held.get(id) ?? []);
+  return { worstExpiry, paperwork: paperworkChip(subject, worstExpiry, missing) };
 }
 
 async function companyToday(ctx: Ctx): Promise<string> {
@@ -167,7 +191,7 @@ export async function listDrivers(ctx: Ctx): Promise<DriverRow[]> {
     type: row.type,
     status: row.status,
     homeLocation: row.home_location,
-    worstExpiry: worstOf(documents.get(row.id)),
+    ...paperworkFor(documents, 'driver', row.id),
     truckUnit: unitByDriver.get(row.id) ?? null,
   }));
 }
@@ -194,7 +218,7 @@ export async function getDriver(ctx: Ctx, driverId: string): Promise<DriverRow |
     type: data.type,
     status: data.status,
     homeLocation: data.home_location,
-    worstExpiry: worstOf(documents.get(data.id)),
+    ...paperworkFor(documents, 'driver', data.id),
     truckUnit: null,
   };
 }
@@ -289,7 +313,7 @@ export async function listTrucks(ctx: Ctx): Promise<TruckRow[]> {
     odometerMiles: row.odometer_miles,
     ownerDriverId: row.owner_driver_id,
     ownerDriverName: row.owner_driver_id === null ? null : nameById.get(row.owner_driver_id) ?? null,
-    worstExpiry: worstOf(documents.get(row.id)),
+    ...paperworkFor(documents, 'truck', row.id),
   }));
 }
 
@@ -317,7 +341,7 @@ export async function getTruck(ctx: Ctx, truckId: string): Promise<TruckRow | nu
     odometerMiles: data.odometer_miles,
     ownerDriverId: data.owner_driver_id,
     ownerDriverName: null,
-    worstExpiry: worstOf(documents.get(data.id)),
+    ...paperworkFor(documents, 'truck', data.id),
   };
 }
 
@@ -448,7 +472,7 @@ export async function listTrailers(ctx: Ctx): Promise<TrailerRow[]> {
     unitNumber: row.unit_number,
     type: row.type,
     status: row.status,
-    worstExpiry: worstOf(documents.get(row.id)),
+    ...paperworkFor(documents, 'trailer', row.id),
   }));
 }
 
@@ -472,7 +496,7 @@ export async function getTrailer(ctx: Ctx, trailerId: string): Promise<TrailerRo
     unitNumber: data.unit_number,
     type: data.type,
     status: data.status,
-    worstExpiry: worstOf(documents.get(data.id)),
+    ...paperworkFor(documents, 'trailer', data.id),
   };
 }
 

@@ -12,7 +12,7 @@ import {
   TextLink,
 } from '@/ui';
 import { trailerTypeLabel, unitStatusLabel } from '@/domain/fleet';
-import type { ComplianceKind, Expiry, TrailerType, UnitStatus } from '@/domain/fleet';
+import type { PaperworkChip, TrailerType, UnitStatus } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
 import { listTrailers, listTrucks } from '@/server/services/fleet';
 import { companyHolds } from '@/server/services/road-ready';
@@ -35,7 +35,7 @@ type UnitRow = {
   assigned: string;
   odometer: string;
   status: UnitStatus;
-  worstExpiry: (Expiry & { kind: ComplianceKind }) | null;
+  paperwork: PaperworkChip;
   /** An expired document or overdue service (src/domain/road-ready.ts). */
   hold: string | null;
 };
@@ -58,11 +58,11 @@ const COLUMNS: Column<UnitRow>[] = [
         <StatusChip tone="warning" dot>
           {unit.hold}
         </StatusChip>
-      ) : unit.worstExpiry === null ? (
-        <StatusChip tone="idle">In order</StatusChip>
+      ) : unit.paperwork.tone === 'idle' ? (
+        <StatusChip tone="idle">{unit.paperwork.label}</StatusChip>
       ) : (
         <StatusChip tone="warning" dot>
-          {unit.worstExpiry.label}
+          {unit.paperwork.label}
         </StatusChip>
       ),
   },
@@ -111,7 +111,7 @@ export default async function UnitsPage({
     assigned: truck.ownerDriverName ?? '—',
     odometer: milesLabel(truck.odometerMiles),
     status: truck.status,
-    worstExpiry: truck.worstExpiry,
+    paperwork: truck.paperwork,
     hold: holds.get(truck.id) ?? null,
   }));
 
@@ -123,7 +123,7 @@ export default async function UnitsPage({
     assigned: '—',
     odometer: '—',
     status: trailer.status,
-    worstExpiry: trailer.worstExpiry,
+    paperwork: trailer.paperwork,
     hold: holds.get(trailer.id) ?? null,
   }));
 

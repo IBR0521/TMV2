@@ -46,11 +46,11 @@ const COLUMNS: Column<DriverRow>[] = [
     key: 'paperwork',
     header: 'Paperwork',
     render: (driver) =>
-      driver.worstExpiry === null ? (
-        <StatusChip tone="idle">In order</StatusChip>
+      driver.paperwork.tone === 'idle' ? (
+        <StatusChip tone="idle">{driver.paperwork.label}</StatusChip>
       ) : (
         <StatusChip tone="warning" dot>
-          {driver.worstExpiry.label}
+          {driver.paperwork.label}
         </StatusChip>
       ),
   },
@@ -69,8 +69,8 @@ const COLUMNS: Column<DriverRow>[] = [
 
 function subtitleFor(drivers: DriverRow[]): string {
   const count = `${drivers.length} ${drivers.length === 1 ? 'driver' : 'drivers'}`;
-  const due = drivers.filter((driver) => driver.worstExpiry !== null).length;
-  return due === 0 ? count : `${count} · ${due} with paperwork due`;
+  const due = drivers.filter((driver) => driver.paperwork.tone !== 'idle').length;
+  return due === 0 ? count : `${count} · ${due} with paperwork to sort`;
 }
 
 export default async function DriversPage() {

@@ -48,7 +48,7 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
   const subject = isTruck ? 'truck' : 'trailer';
   const unitNumber = isTruck ? truck.unitNumber : (trailer?.unitNumber ?? '');
   const status = isTruck ? truck.status : (trailer?.status ?? 'active');
-  const worstExpiry = isTruck ? truck.worstExpiry : (trailer?.worstExpiry ?? null);
+  const paperwork = isTruck ? truck.paperwork : (trailer?.paperwork ?? null);
 
   // Ninety days, the same window the Costs screen uses.
   const since = new Date(new Date().getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
@@ -88,13 +88,13 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
       <PageHeader
         title={`${isTruck ? 'Truck' : 'Trailer'} ${unitNumber}`}
         status={
-          worstExpiry === null ? (
+          paperwork === null || paperwork.tone === 'idle' ? (
             <StatusChip tone={status === 'active' ? 'idle' : 'warning'}>
               {unitStatusLabel(status)}
             </StatusChip>
           ) : (
             <StatusChip tone="warning" dot>
-              {worstExpiry.label}
+              {paperwork.label}
             </StatusChip>
           )
         }

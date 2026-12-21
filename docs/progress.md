@@ -1,5 +1,23 @@
 # Progress
 
+## A rate printed with "USD" is read
+
+**Status: built, waiting to merge.** 21 December 2026. Found while filming
+the rate con how-to: a rate con whose total said "$1,650.00 USD" was refused
+as "No rate on it." Claude read the total right; parseMoneyToCents
+(src/domain/load.ts) only took digits, "$" and commas. It now takes a US
+dollar marker before or after the figure ("USD", "US$"). Any other currency
+("CAD 1,650.00", "C$1,650") is still left unread, so it is never booked as
+dollars. The same function reads every money field, so "1650 USD" typed by
+hand is read too.
+
+- Tests: tests/domain/load.test.ts (dollars marked, other currencies refused).
+  Typecheck, lint, unit and action (806) and RLS (642) pass locally; e2e left
+  to CI.
+- Open question: a rate con in Canadian dollars still says "No rate on it.",
+  which is true of US dollars but does not say why. Whether to say "This rate
+  is in CAD" is the owner's call.
+
 ## A sent invoice can be built again
 
 **Status: built, waiting to merge.** 21 December 2026. #1000 was sent this

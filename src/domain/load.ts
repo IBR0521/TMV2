@@ -267,9 +267,19 @@ export function estimateProfit(args: {
  * oldest bug in accounting software and there is no reason to invite it.
  * "$2,712.50", "2712.5" and "2712" all mean the same thing; "2712.555" does
  * not mean anything and says so.
+ *
+ * A rate con often prints its currency: "$1,650.00 USD", "USD 1,650.00",
+ * "US$1,650". The reader hands the total over as printed, and refusing the
+ * marker refused the whole rate con ("No rate on it."). US dollars are read;
+ * any other currency ("CAD 1,650.00", "C$1,650") stays unread, so it is never
+ * booked as dollars.
  */
 export function parseMoneyToCents(raw: string): number | null {
-  const cleaned = raw.trim().replace(/[$,\s]/g, '');
+  const cleaned = raw
+    .trim()
+    .replace(/^(?:US\$|USD)\s*/i, '')
+    .replace(/\s*USD\.?$/i, '')
+    .replace(/[$,\s]/g, '');
   if (!/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return null;
 
   const negative = cleaned.startsWith('-');

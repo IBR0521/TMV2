@@ -32,6 +32,8 @@ export type Waiting = {
   rateCents: number;
   route: string;
   meta: string;
+  /** Who the dispatch rule suggested: the form starts on them. */
+  suggested: { driverId: string | null; truckId: string | null } | null;
 };
 
 export function AssignPanel({
@@ -51,11 +53,21 @@ export function AssignPanel({
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [chosen, setChosen] = useState<string | null>(
-    open !== undefined && waiting.some((load) => load.id === open) ? open : null,
-  );
-  const [driverId, setDriverId] = useState(drivers[0]?.id ?? '');
-  const [truckId, setTruckId] = useState(trucks[0]?.id ?? '');
+  const opening = open !== undefined && waiting.some((load) => load.id === open) ? open : null;
+
+  // The suggestion where there is one, else whoever is first. Found in review
+  // (22 December 2026): the form opened on Ana Reyes and unit 101, the top of
+  // the lists, while the board suggested Ray Kim and unit 131.
+  function startingPoint(loadId: string | null): { driverId: string; truckId: string } {
+    const suggested = waiting.find((load) => load.id === loadId)?.suggested ?? null;
+    const driver = drivers.find((row) => row.id === suggested?.driverId) ?? drivers[0];
+    const truck = trucks.find((row) => row.id === suggested?.truckId) ?? trucks[0];
+    return { driverId: driver?.id ?? '', truckId: truck?.id ?? '' };
+  }
+
+  const [chosen, setChosen] = useState<string | null>(opening);
+  const [driverId, setDriverId] = useState(() => startingPoint(opening).driverId);
+  const [truckId, setTruckId] = useState(() => startingPoint(opening).truckId);
   const [problem, setProblem] = useState<string | null>(null);
 
   // A warning, not a block (owner, 22 December 2026): the inspection may have
@@ -109,6 +121,9 @@ export function AssignPanel({
           onAssign={() => {
             setProblem(null);
             setChosen(load.id);
+            const start = startingPoint(load.id);
+            setDriverId(start.driverId);
+            setTruckId(start.truckId);
           }}
         />
       ))}

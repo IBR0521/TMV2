@@ -64,6 +64,12 @@ export type Board = {
   trucks: BoardTruck[];
   unassigned: LoadRow[];
   /** Who can be put on a load, for the assign form. */
+  /**
+   * Who the dispatch rule suggested for each load waiting, so the assign form
+   * starts there rather than on whoever is first in the list (found in
+   * review, 22 December 2026).
+   */
+  suggestedFor: Record<string, { driverId: string | null; truckId: string | null }>;
   /** hold: why they should not go out, or null (src/domain/road-ready.ts). */
   drivers: { id: string; name: string; hold: string | null }[];
   trucksForAssigning: { id: string; unit: string; hold: string | null }[];
@@ -170,11 +176,15 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
   /** Which truck the rule suggested for each load still waiting. */
   const suggestedTruck = new Map<string, string>();
+  const suggestedFor: Board['suggestedFor'] = {};
   for (const card of suggested.data) {
-    const params = card.action_params as { loadId?: unknown; truckId?: unknown } | null;
-    if (typeof params?.truckId === 'string' && card.subject_id !== null) {
-      suggestedTruck.set(card.subject_id, params.truckId);
-    }
+    const params = card.action_params as { driverId?: unknown; truckId?: unknown } | null;
+    if (card.subject_id === null) continue;
+    if (typeof params?.truckId === 'string') suggestedTruck.set(card.subject_id, params.truckId);
+    suggestedFor[card.subject_id] = {
+      driverId: typeof params?.driverId === 'string' ? params.driverId : null,
+      truckId: typeof params?.truckId === 'string' ? params.truckId : null,
+    };
   }
   const last = days[days.length - 1];
 
@@ -353,6 +363,7 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     unassigned: loads
       .filter(needsADriver)
       .sort((a, b) => (a.firstPickupAt ?? '').localeCompare(b.firstPickupAt ?? '')),
+    suggestedFor,
     drivers: drivers.data.map((row) => ({ id: row.id, name: row.name, hold: holds.get(row.id) ?? null })),
     trucksForAssigning: trucks.data.map((row) => ({
       id: row.id,

@@ -113,6 +113,7 @@ export default async function DispatchPage({
     ]
       .filter((part): part is string => part !== null)
       .join(' · '),
+    suggested: data.suggestedFor[load.id] ?? null,
   }));
 
   return (

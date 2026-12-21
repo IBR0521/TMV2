@@ -96,13 +96,15 @@ export default async function TodayPage() {
           label="On the road"
           value={String(summary.inTransit)}
           sub={
-            summary.runningLate === 0
-              ? summary.inTransit === 0
-                ? 'Nothing out'
-                : 'All on time'
-              : `${summary.runningLate} running late`
+            summary.runningLate > 0
+              ? `${summary.runningLate} running late`
+              : summary.willMiss > 0
+                ? `${summary.willMiss} will miss a deadline`
+                : summary.inTransit === 0
+                  ? 'Nothing out'
+                  : 'All on time'
           }
-          tone={summary.runningLate === 0 ? 'muted' : 'warning'}
+          tone={summary.runningLate + summary.willMiss === 0 ? 'muted' : 'warning'}
         />
         <Metric
           label="Delivered this week"

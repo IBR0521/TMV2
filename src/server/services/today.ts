@@ -1,8 +1,9 @@
-import { dueAt, isLate, LATE_GRACE_MINUTES } from '@/domain/deadline';
+import { deadlineTrouble, dueAt, isLate, LATE_GRACE_MINUTES } from '@/domain/deadline';
 import { weekContaining } from '@/domain/pay';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
 import { aging, listInvoices } from './billing';
+import { listLoads } from './loads';
 
 /**
  * The two things on Today besides the inbox: where the week stands, and what
@@ -19,7 +20,10 @@ import { aging, listInvoices } from './billing';
  */
 export type TodaySummary = {
   inTransit: number;
+  /** Past a deadline already. */
   runningLate: number;
+  /** Will miss one at the truck's pace: what Dispatch shows in orange too. */
+  willMiss: number;
   deliveredThisWeek: number;
   deliveredRevenueCents: number;
   readyToBillCents: number;
@@ -41,7 +45,7 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
 
   const week = weekContaining(today, company.week_ends_on);
 
-  const [moving, delivered, drafts, invoices, owed, everDelivered] = await Promise.all([
+  const [moving, delivered, drafts, invoices, owed, everDelivered, loads] = await Promise.all([
     ctx.db
       .from('loads')
       .select('id')
@@ -61,7 +65,11 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
     listInvoices(ctx, today),
     aging(ctx, today),
     ctx.db.from('loads').select('id').eq('company_id', ctx.companyId).eq('status', 'delivered'),
+    listLoads(ctx),
   ]);
+
+  // The same answer as Dispatch gives (src/domain/deadline.ts deadlineTrouble).
+  const trouble = loads.map((load) => deadlineTrouble(load.status, load.outlook));
 
   if (everDelivered.error) fail(everDelivered.error, 'The loads could not be read.');
 
@@ -75,15 +83,7 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
 
   const everDeliveredIds = everDelivered.data.map((row) => row.id);
 
-  const [lateStops, revenue, draftLines, invoicedLines] = await Promise.all([
-    movingIds.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : ctx.db
-          .from('load_stops')
-          .select('load_id, appt_start, appt_end, arrived_at')
-          .eq('company_id', ctx.companyId)
-          .in('load_id', movingIds)
-          .is('arrived_at', null),
+  const [revenue, draftLines, invoicedLines] = await Promise.all([
     deliveredIds.length === 0
       ? Promise.resolve({ data: [], error: null })
       : ctx.db
@@ -131,7 +131,6 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
           .eq('bill_customer', true);
   if (unbilled.error) fail(unbilled.error, 'The charges could not be read.');
 
-  if (lateStops.error) fail(lateStops.error, 'The stops could not be read.');
   if (revenue.error) fail(revenue.error, 'The charges could not be read.');
   if (draftLines.error) fail(draftLines.error, 'The invoices could not be read.');
 
@@ -140,13 +139,8 @@ export async function todaySummary(ctx: Ctx, today: string): Promise<TodaySummar
   return {
     inTransit: movingIds.length,
     // Late by the deadline where there is one (src/domain/deadline.ts).
-    runningLate: new Set(
-      (lateStops.data ?? [])
-        .filter((stop) =>
-          isLate({ apptStart: stop.appt_start, apptEnd: stop.appt_end, arrivedAt: stop.arrived_at }, new Date()),
-        )
-        .map((stop) => stop.load_id),
-    ).size,
+    runningLate: trouble.filter((kind) => kind === 'late').length,
+    willMiss: trouble.filter((kind) => kind === 'misses').length,
     deliveredThisWeek: deliveredIds.length,
     deliveredRevenueCents: (revenue.data ?? []).reduce(
       (total, charge) => total + charge.amount_cents,

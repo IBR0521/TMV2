@@ -1,3 +1,4 @@
+import { deadlineTrouble } from '@/domain/deadline';
 import { holdsFor } from './road-ready';
 import { estimatedDeliveryAt, needsADriver, stillRunningInto } from '@/domain/dispatch';
 import { seenWords } from '@/domain/geofence';
@@ -248,9 +249,9 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
       // Orange when a deadline is already gone, or will be at the truck's
       // pace (src/domain/deadline.ts) — a deadline that changes moves this.
-      const running = load.status === 'dispatched' || load.status === 'in_transit' || load.status === 'booked';
-      const overdue = running && load.outlook.late;
-      const misses = running && !overdue ? load.outlook.misses : null;
+      const trouble = deadlineTrouble(load.status, load.outlook);
+      const overdue = trouble === 'late';
+      const misses = trouble === 'misses' ? load.outlook.misses : null;
 
       blocks.push({
         loadId: load.id,

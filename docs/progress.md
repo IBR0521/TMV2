@@ -1,8 +1,31 @@
 # Progress
 
+## The invoice follows the paperwork
+
+**Status: built, waiting to merge.** 21 December 2026. The owner asked how a
+delivered load gets invoiced; #1000's draft said "Missing POD" with no way
+out.
+
+- **The block is worked out, not stored.** "Missing POD" was written once,
+  when the worker drafted the invoice, and nothing ever cleared it: a POD that
+  came in the next morning left the invoice blocked for good. Now the invoice
+  list, the invoice page and Send all work it out from the paperwork on the
+  load as it is, by one rule in src/domain/paperwork.ts that the worker uses
+  too. A paper sent back for a retake does not count.
+- **Drafts made by hand follow the same rule.** Billing's own "invoice this
+  load" never checked paperwork at all; Settings → Invoicing now holds for
+  every draft. A carrier who wants to send without a POD turns it off there.
+- **The office can put paper on a load.** A Paperwork panel on the load page
+  lists what the driver sent and the rate con, and takes a POD, BOL or rate
+  con that came another way (PDF, JPEG or PNG). It goes in confirmed: the
+  photo check is for a driver who can still retake it, and a "send it again"
+  raised over an office upload would land on the driver's phone.
+- **The packet holds photos.** It only merged PDFs, so a JPEG POD was left
+  out as unreadable. A JPEG or PNG now goes in on a letter page of its own.
+
 ## Address suggestions on New load
 
-**Status: built, waiting to merge.** 21 December 2026. The owner asked where
+**Status: merged (#52).** 21 December 2026. The owner asked where
 the maps were; the New load form's stop address was the one address field
 without suggestions.
 

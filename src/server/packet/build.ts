@@ -168,6 +168,37 @@ async function invoicePage(invoice: PacketInvoice): Promise<PDFDocument> {
   return pdf;
 }
 
+/** What the first bytes say a file is. A name or a stored mime can be wrong. */
+function shapeOf(bytes: Uint8Array): 'pdf' | 'jpeg' | 'png' | null {
+  if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return 'pdf';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg';
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+  return null;
+}
+
+/**
+ * A photograph on a letter page of its own, as large as fits.
+ *
+ * The driver's phone sends PDFs, but a POD the broker emailed or the office
+ * photographed is as often a JPEG, and leaving it out of the packet is
+ * leaving out the one page the broker pays against.
+ */
+async function photoPage(packet: PDFDocument, bytes: Uint8Array, shape: 'jpeg' | 'png'): Promise<void> {
+  const image = shape === 'jpeg' ? await packet.embedJpg(bytes) : await packet.embedPng(bytes);
+  const room = { width: PAGE.width - MARGIN * 2, height: PAGE.height - MARGIN * 2 };
+  const scale = Math.min(room.width / image.width, room.height / image.height, 1);
+  const width = image.width * scale;
+  const height = image.height * scale;
+
+  const page = packet.addPage([PAGE.width, PAGE.height]);
+  page.drawImage(image, {
+    x: (PAGE.width - width) / 2,
+    y: (PAGE.height - height) / 2,
+    width,
+    height,
+  });
+}
+
 export type PacketResult = {
   bytes: Uint8Array;
   /** What went in, in order, for the office to see what the broker will get. */
@@ -198,9 +229,14 @@ export async function buildPacket(
 
   for (const attachment of attachments) {
     try {
-      const source = await PDFDocument.load(attachment.bytes, { ignoreEncryption: true });
-      const pages = await packet.copyPages(source, source.getPageIndices());
-      for (const copied of pages) packet.addPage(copied);
+      const shape = shapeOf(attachment.bytes);
+      if (shape === 'jpeg' || shape === 'png') {
+        await photoPage(packet, attachment.bytes, shape);
+      } else {
+        const source = await PDFDocument.load(attachment.bytes, { ignoreEncryption: true });
+        const pages = await packet.copyPages(source, source.getPageIndices());
+        for (const copied of pages) packet.addPage(copied);
+      }
       contents.push(attachment.label);
     } catch {
       unreadable.push(attachment.label);

@@ -1,3 +1,4 @@
+import { PACKET_KINDS, paperMissing, type HeldPaper } from '../../src/domain/paperwork';
 import { serviceDb } from '../db';
 
 /**
@@ -37,13 +38,6 @@ const nothing: DeliveredLoad = {
   alreadyInvoiced: false,
 };
 
-const WANTED = ['pod', 'rate_con', 'bol'] as const;
-const WORDS: Record<string, string> = {
-  pod: 'POD',
-  rate_con: 'rate con',
-  bol: 'BOL',
-};
-
 export async function deliveredLoadFor(
   companyId: string,
   loadId: string,
@@ -68,7 +62,7 @@ export async function deliveredLoadFor(
       .eq('load_id', loadId),
     db
       .from('documents')
-      .select('kind, extraction_status')
+      .select('kind, extraction_status, retake')
       .eq('company_id', companyId)
       .eq('load_id', loadId),
     db
@@ -94,19 +88,19 @@ export async function deliveredLoadFor(
   if (documents.error) throw new Error(`documents: ${documents.error.message}`);
   if (invoiced.error) throw new Error(`invoice_lines: ${invoiced.error.message}`);
 
-  // A document that could not be read is not one the broker can read either.
-  const have = new Set<string>(
-    documents.data
-      .filter((document) => document.extraction_status !== 'failed')
-      .map((document) => document.kind),
-  );
+  // One rule with the office's invoice screen, src/domain/paperwork.ts.
+  const papers: HeldPaper[] = documents.data.map((document) => ({
+    kind: document.kind,
+    extractionStatus: document.extraction_status,
+    retake: document.retake,
+  }));
 
-  const missing = WANTED.filter((kind) => !have.has(kind)).map((kind) => WORDS[kind] ?? kind);
+  const missing = paperMissing(PACKET_KINDS, papers);
 
   // What this carrier insists on, which is a POD unless they have said
   // otherwise.
   const required: string[] = settings.data?.invoice_requires ?? ['pod'];
-  const blocking = required.filter((kind) => !have.has(kind)).map((kind) => WORDS[kind] ?? kind);
+  const blocking = paperMissing(required, papers);
 
   return {
     delivered: {

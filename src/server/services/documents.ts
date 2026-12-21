@@ -166,3 +166,136 @@ export async function removeFile(ctx: Ctx, fileId: string): Promise<void> {
 
   if (rowError) fail(rowError, 'That file could not be removed.');
 }
+
+// ---------------------------------------------------------------------------
+// Paperwork on a load, added by the office
+// ---------------------------------------------------------------------------
+
+export type LoadPaperKind = 'pod' | 'bol' | 'rate_con' | 'lumper' | 'receipt';
+
+export type LoadPaper = {
+  id: string;
+  kind: LoadPaperKind;
+  fileId: string;
+  addedAt: string;
+  /** True when the office added it, false when it came from the driver's phone. */
+  fromOffice: boolean;
+  /** Why it cannot be used, in words, or null when it can. */
+  problem: string | null;
+  extractionStatus: string;
+  retake: string | null;
+};
+
+/**
+ * What paper a load has, newest first.
+ *
+ * Whoever sent it: the driver's phone, the rate con the load was made from,
+ * or somebody in the office with the broker's emailed POD.
+ */
+export async function loadPapers(ctx: Ctx, loadId: string): Promise<LoadPaper[]> {
+  const { data, error } = await ctx.db
+    .from('documents')
+    .select('id, kind, file_id, created_at, extraction_status, retake, uploaded_by')
+    .eq('company_id', ctx.companyId)
+    .eq('load_id', loadId)
+    .order('created_at', { ascending: false });
+
+  if (error) fail(error, 'The paperwork could not be read.');
+
+  const drivers = await ctx.db
+    .from('memberships')
+    .select('user_id')
+    .eq('company_id', ctx.companyId)
+    .eq('role', 'driver');
+
+  if (drivers.error) fail(drivers.error, 'The paperwork could not be read.');
+  const driverUsers = new Set(drivers.data.map((row) => row.user_id));
+
+  return data.map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    fileId: row.file_id,
+    addedAt: row.created_at,
+    fromOffice: row.uploaded_by === null || !driverUsers.has(row.uploaded_by),
+    problem:
+      row.retake !== null
+        ? `Sent back: ${row.retake}`
+        : row.extraction_status === 'failed'
+          ? 'Could not be read'
+          : null,
+    extractionStatus: row.extraction_status,
+    retake: row.retake,
+  }));
+}
+
+export type AddPaperInput = {
+  path: string;
+  mime: string;
+  sizeBytes: number;
+  loadId: string;
+  kind: LoadPaperKind;
+};
+
+/**
+ * Put a POD, BOL or receipt on a load from the office.
+ *
+ * The broker emailed the POD, the driver handed over a folder, the driver has
+ * no app yet: the paper is real and the invoice is waiting on it, and a
+ * draft invoice that was "Missing POD" stops saying so the moment it lands.
+ *
+ * It goes in already confirmed. The photograph check is for a driver at a
+ * dock who can still walk back and retake it; a person in the office has the
+ * paper in front of them, and a "send it again" notice raised over their
+ * upload would land on the driver's phone about a paper he never sent.
+ */
+export async function addLoadPaper(ctx: Ctx, input: AddPaperInput): Promise<string> {
+  assertOurs(ctx, input.path);
+  if (!ALLOWED_MIME.includes(input.mime)) throw new ActionError('Upload a PDF or a photo.');
+
+  const { data: load, error: loadError } = await ctx.db
+    .from('loads')
+    .select('id')
+    .eq('company_id', ctx.companyId)
+    .eq('id', input.loadId)
+    .maybeSingle();
+
+  if (loadError) fail(loadError, 'That load could not be read.');
+  if (load === null) throw new ActionError('That load is no longer there.');
+
+  const { data: file, error } = await ctx.db
+    .from('files')
+    .insert({
+      company_id: ctx.companyId,
+      storage_path: input.path,
+      mime: input.mime,
+      size_bytes: input.sizeBytes,
+      uploaded_by: ctx.userId,
+    })
+    .select('id')
+    .single();
+
+  if (error) fail(error, 'That file could not be recorded.');
+
+  const { data: document, error: documentError } = await ctx.db
+    .from('documents')
+    .insert({
+      company_id: ctx.companyId,
+      file_id: file.id,
+      kind: input.kind,
+      load_id: input.loadId,
+      uploaded_by: ctx.userId,
+      extraction_status: 'confirmed',
+      extracted_by: 'office',
+    })
+    .select('id')
+    .single();
+
+  if (documentError) {
+    // Nothing points at the file, so it does not stay.
+    await ctx.db.from('files').delete().eq('company_id', ctx.companyId).eq('id', file.id);
+    await ctx.db.storage.from(BUCKET).remove([input.path]);
+    fail(documentError, 'That paper could not be recorded.');
+  }
+
+  return document.id;
+}

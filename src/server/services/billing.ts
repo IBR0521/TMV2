@@ -8,6 +8,7 @@ import {
   type InvoiceStatus,
 } from '@/domain/invoice';
 import { chargeKindLabel, type ChargeKind } from '@/domain/load';
+import { paperworkBlock, type HeldPaper } from '@/domain/paperwork';
 import { payRecord, type PayRecord, type SettledInvoice } from '@/domain/pay-speed';
 import type { Ctx } from '../context';
 import { fail } from '../db/errors';
@@ -44,7 +45,7 @@ export type InvoiceRow = {
 };
 
 const INVOICE_COLUMNS =
-  'id, invoice_number, customer_id, status, issued_on, due_on, subtotal_cents, tax_cents, total_cents, blocked_reason, sent_at, voided_at, void_reason, notes';
+  'id, invoice_number, customer_id, status, issued_on, due_on, subtotal_cents, tax_cents, total_cents, sent_at, voided_at, void_reason, notes';
 
 async function paidByInvoice(ctx: Ctx, invoiceIds: string[]): Promise<Map<string, number>> {
   if (invoiceIds.length === 0) return new Map();
@@ -66,6 +67,68 @@ async function paidByInvoice(ctx: Ctx, invoiceIds: string[]): Promise<Map<string
   return paid;
 }
 
+/**
+ * Why each draft cannot be sent yet, from the paperwork on its loads as it is
+ * now.
+ *
+ * Worked out on every read rather than trusted from the column the worker
+ * fills when it drafts: a POD that arrives after the draft — from the driver's
+ * phone or the office's own upload — has to lift the block without anybody
+ * touching the invoice. Only drafts: a sent invoice is past asking.
+ */
+async function draftBlocks(
+  ctx: Ctx,
+  loadsByDraft: Map<string, { loadId: string; loadNumber: string | null }[]>,
+): Promise<Map<string, string | null>> {
+  const blocks = new Map<string, string | null>();
+  if (loadsByDraft.size === 0) return blocks;
+
+  const loadIds = [...new Set([...loadsByDraft.values()].flat().map((load) => load.loadId))];
+
+  const [company, documents] = await Promise.all([
+    ctx.db.from('companies').select('invoice_requires').eq('id', ctx.companyId).single(),
+    loadIds.length === 0
+      ? Promise.resolve({ data: [], error: null })
+      : ctx.db
+          .from('documents')
+          .select('load_id, kind, extraction_status, retake')
+          .eq('company_id', ctx.companyId)
+          .in('load_id', loadIds),
+  ]);
+
+  if (company.error) fail(company.error, 'The invoicing settings could not be read.');
+  if (documents.error) fail(documents.error, 'The paperwork could not be read.');
+
+  const required = company.data.invoice_requires ?? ['pod'];
+
+  const papersByLoad = new Map<string, HeldPaper[]>();
+  for (const document of documents.data) {
+    if (document.load_id === null) continue;
+    const held = papersByLoad.get(document.load_id) ?? [];
+    held.push({
+      kind: document.kind,
+      extractionStatus: document.extraction_status,
+      retake: document.retake,
+    });
+    papersByLoad.set(document.load_id, held);
+  }
+
+  for (const [invoiceId, loads] of loadsByDraft) {
+    blocks.set(
+      invoiceId,
+      paperworkBlock(
+        required,
+        loads.map((load) => ({
+          loadNumber: load.loadNumber,
+          papers: papersByLoad.get(load.loadId) ?? [],
+        })),
+      ),
+    );
+  }
+
+  return blocks;
+}
+
 export async function listInvoices(ctx: Ctx, today: string): Promise<InvoiceRow[]> {
   const { data, error } = await ctx.db
     .from('invoices')
@@ -84,7 +147,7 @@ export async function listInvoices(ctx: Ctx, today: string): Promise<InvoiceRow[
     paidByInvoice(ctx, ids),
     ctx.db
       .from('invoice_lines')
-      .select('invoice_id, loads(load_number)')
+      .select('invoice_id, load_id, loads(load_number)')
       .eq('company_id', ctx.companyId)
       .in('invoice_id', ids),
   ]);
@@ -103,6 +166,20 @@ export async function listInvoices(ctx: Ctx, today: string): Promise<InvoiceRow[
     loadsByInvoice.set(line.invoice_id, held);
   }
 
+  const drafts = new Set(data.filter((row) => row.status === 'draft').map((row) => row.id));
+  const loadsByDraft = new Map<string, { loadId: string; loadNumber: string | null }[]>();
+  for (const id of drafts) loadsByDraft.set(id, []);
+  for (const line of lines.data) {
+    if (line.load_id === null || !drafts.has(line.invoice_id)) continue;
+    const held = loadsByDraft.get(line.invoice_id) ?? [];
+    if (!held.some((load) => load.loadId === line.load_id)) {
+      held.push({ loadId: line.load_id, loadNumber: line.loads?.load_number ?? null });
+    }
+    loadsByDraft.set(line.invoice_id, held);
+  }
+
+  const blocks = await draftBlocks(ctx, loadsByDraft);
+
   return data.map((row) => {
     const paidCents = paid.get(row.id) ?? 0;
 
@@ -119,7 +196,7 @@ export async function listInvoices(ctx: Ctx, today: string): Promise<InvoiceRow[
       balanceCents: balanceCents(row.total_cents, paidCents),
       overdue: isOverdue(row.due_on, today, row.status),
       aging: agingBucket(row.due_on, today),
-      blockedReason: row.blocked_reason,
+      blockedReason: row.status === 'draft' ? (blocks.get(row.id) ?? null) : null,
       loadNumbers: [...(loadsByInvoice.get(row.id) ?? [])].sort(),
     };
   });

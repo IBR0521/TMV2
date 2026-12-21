@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { PDFDocument } from 'pdf-lib';
 import { describe, expect, it } from 'vitest';
 import { pdfFromJpegs, type Page } from '@/domain/pdf';
@@ -32,20 +33,76 @@ const invoice: PacketInvoice = {
   invoiceNumber: '1041',
   issuedOn: '2026-11-29',
   dueOn: '2026-12-29',
-  carrierName: 'Steve Transport LLC',
-  carrierAddress: '1400 Poplar Avenue, Memphis, TN 38104',
-  carrierMcNumber: '998877',
-  billTo: 'Northline Logistics',
+  termsDays: 30,
+  carrier: {
+    name: 'Steve Transport LLC',
+    address: '1400 Poplar Avenue, Memphis, TN 38104',
+    phone: '(901) 555-0142',
+    email: 'billing@stevetransport.test',
+    mcNumber: '998877',
+    dotNumber: '3311224',
+  },
+  billTo: {
+    name: 'Northline Logistics',
+    address: 'PO Box 1290, Dallas, TX 75201',
+    mcNumber: '883102',
+    email: 'ap@northline.test',
+  },
+  remitTo: { name: 'Steve Transport LLC', address: '1400 Poplar Avenue, Memphis, TN 38104', factored: false },
+  loads: [
+    {
+      loadNumber: '1000',
+      customerRef: 'NL-55120',
+      driver: 'Dee Baker',
+      truck: '104',
+      trailer: '53-07',
+      loadedMiles: 812,
+      stops: [
+        { type: 'pickup', name: 'Acme Plastics', address: '2100 Industrial Dr, Memphis, TN', when: 'Nov 24, 2026', reference: 'PU 4471' },
+        { type: 'delivery', name: 'Costco Wholesale #1235', address: 'Orlando, FL', when: 'Nov 26, 2026', reference: null },
+      ],
+    },
+  ],
   lines: [
-    { description: 'Linehaul', amountCents: 252_000 },
-    { description: 'Fuel surcharge', amountCents: 19_200 },
+    { description: 'Linehaul', amountCents: 252_000, loadNumber: '1000' },
+    { description: 'Fuel surcharge', amountCents: 19_200, loadNumber: '1000' },
   ],
   subtotalCents: 271_200,
   taxCents: 0,
+  taxName: null,
   totalCents: 271_200,
-  loadNumbers: ['1000'],
   notes: 'Thank you.',
 };
+
+/**
+ * Every word on every page, for asking what the invoice says.
+ *
+ * pdf-lib deflates its content streams and writes Helvetica text as hex
+ * strings in WinAnsi, which for these characters is latin1.
+ */
+async function wordsOf(bytes: Uint8Array): Promise<string> {
+  const raw = Buffer.from(bytes);
+  const words: string[] = [];
+  let at = 0;
+  for (;;) {
+    const start = raw.indexOf('stream', at);
+    if (start === -1) break;
+    const body = start + (raw[start + 6] === 0x0d ? 8 : 7);
+    const end = raw.indexOf('endstream', body);
+    if (end === -1) break;
+    at = end + 9;
+    let content: string;
+    try {
+      content = inflateSync(raw.subarray(body, end)).toString('latin1');
+    } catch {
+      continue;
+    }
+    for (const match of content.matchAll(/<([0-9A-Fa-f]*)> Tj/g)) {
+      words.push(Buffer.from(match[1] ?? '', 'hex').toString('latin1'));
+    }
+  }
+  return words.join(' ');
+}
 
 describe('the packet', () => {
   it('is the invoice, then the paperwork behind it', async () => {
@@ -76,6 +133,65 @@ describe('the packet', () => {
 
     expect(read.getPageCount()).toBe(1);
     expect(packet.contents).toEqual(['Invoice 1041']);
+  });
+
+  // What a broker's accounts payable matches before paying: whose it is,
+  // their own load number, where it went and when, and where the money goes.
+  it('reads like a freight bill', async () => {
+    const packet = await buildPacket(invoice, [{ label: 'POD', bytes: photographed(1) }]);
+    const words = await wordsOf(packet.bytes);
+
+    for (const expected of [
+      'INVOICE',
+      'MC 998877 · USDOT 3311224',
+      '(901) 555-0142 · billing@stevetransport.test',
+      'PO Box 1290, Dallas, TX 75201',
+      'NL-55120',
+      'Dee Baker',
+      '104 / 53-07',
+      'Acme Plastics',
+      'PU 4471',
+      'Costco Wholesale #1235',
+      'Net 30',
+      'Dec 29, 2026',
+      'Attached: POD.',
+      'Page 1 of 1',
+    ]) {
+      expect(words).toContain(expected);
+    }
+  });
+
+  it('names the factor to pay when the invoice was assigned to one', async () => {
+    const packet = await buildPacket(
+      { ...invoice, remitTo: { name: 'RTS Financial', address: null, factored: true } },
+      [],
+    );
+    const words = await wordsOf(packet.bytes);
+
+    expect(words).toContain('RTS Financial');
+    expect(words).toContain('This invoice is assigned to them. Pay them only.');
+  });
+
+  // A fourteen-stop store run: nothing cut off, every page numbered.
+  it('runs onto more pages rather than off the bottom of one', async () => {
+    const stops = Array.from({ length: 22 }, (_, index) => ({
+      type: 'delivery' as const,
+      name: `Store #${index + 1}`,
+      address: 'Orlando, FL',
+      when: 'Nov 26, 2026',
+      reference: null,
+    }));
+    const packet = await buildPacket(
+      { ...invoice, loads: [{ ...invoice.loads[0]!, stops }] },
+      [],
+    );
+    const read = await PDFDocument.load(packet.bytes);
+    const words = await wordsOf(packet.bytes);
+
+    expect(read.getPageCount()).toBe(2);
+    expect(words).toContain('Store #22');
+    expect(words).toContain('Page 2 of 2');
+    expect(words).toContain('Invoice 1041 · continued');
   });
 
   // The broker's emailed POD, or the office's own photo of it: a JPEG, not

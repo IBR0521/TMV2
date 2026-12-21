@@ -31,15 +31,22 @@ export function paperWords(kind: string): string {
 }
 
 /**
- * The kinds a load really has. A document nothing could read, or one the
- * office has sent back for a retake, is not one the broker can use either.
+ * Whether a paper can go in front of a broker.
+ *
+ * Not one the driver was asked to retake, and not a photograph nothing could
+ * open. A rate con is different: "failed" on a rate con means the AI could
+ * not turn it into a load, which says nothing about the PDF itself — it is
+ * still the broker's own document, and the one they match the invoice to.
  */
+export function paperUsable(paper: HeldPaper): boolean {
+  if (paper.retake !== null) return false;
+  if (paper.kind === 'rate_con') return true;
+  return paper.extractionStatus !== 'failed';
+}
+
+/** The kinds a load really has. */
 export function paperHeld(papers: readonly HeldPaper[]): Set<string> {
-  return new Set(
-    papers
-      .filter((paper) => paper.extractionStatus !== 'failed' && paper.retake === null)
-      .map((paper) => paper.kind),
-  );
+  return new Set(papers.filter(paperUsable).map((paper) => paper.kind));
 }
 
 /** Which of `kinds` a load has not got, in words. */

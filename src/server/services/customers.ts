@@ -18,6 +18,8 @@ export type CustomerRow = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
+  /** One line, printed under Bill to on invoices. */
+  address: string | null;
   /** Empty when this customer uses the carrier's own default. */
   paymentTermsDays: number | null;
   sendMode: SendMode;
@@ -36,7 +38,7 @@ export async function listCustomers(ctx: Ctx): Promise<CustomerRow[]> {
   const [customers, contacts] = await Promise.all([
     ctx.db
       .from('customers')
-      .select('id, name, type, mc_number, billing_email, payment_terms_days, send_mode')
+      .select('id, name, type, mc_number, billing_email, address, payment_terms_days, send_mode')
       .eq('company_id', ctx.companyId)
       .is('archived_at', null)
       .order('name', { ascending: true }),
@@ -57,6 +59,7 @@ export async function listCustomers(ctx: Ctx): Promise<CustomerRow[]> {
     type: row.type,
     mcNumber: row.mc_number,
     billingEmail: row.billing_email,
+    address: row.address,
     paymentTermsDays: row.payment_terms_days,
     sendMode: row.send_mode,
     contactCount: counts.get(row.id) ?? 0,
@@ -66,7 +69,7 @@ export async function listCustomers(ctx: Ctx): Promise<CustomerRow[]> {
 export async function getCustomer(ctx: Ctx, customerId: string): Promise<CustomerRow | null> {
   const { data, error } = await ctx.db
     .from('customers')
-    .select('id, name, type, mc_number, billing_email, payment_terms_days, send_mode')
+    .select('id, name, type, mc_number, billing_email, address, payment_terms_days, send_mode')
     .eq('company_id', ctx.companyId)
     .eq('id', customerId)
     .maybeSingle();
@@ -80,6 +83,7 @@ export async function getCustomer(ctx: Ctx, customerId: string): Promise<Custome
     type: data.type,
     mcNumber: data.mc_number,
     billingEmail: data.billing_email,
+    address: data.address,
     paymentTermsDays: data.payment_terms_days,
     sendMode: data.send_mode,
     contactCount: 0,
@@ -92,6 +96,8 @@ export type CustomerInput = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
+  /** Left as it is when not given: imports and the load form do not ask. */
+  address?: string | null;
   paymentTermsDays: number | null;
   sendMode: SendMode;
 };
@@ -105,6 +111,7 @@ export async function saveCustomer(ctx: Ctx, input: CustomerInput): Promise<stri
     billing_email: input.billingEmail,
     payment_terms_days: input.paymentTermsDays,
     send_mode: input.sendMode,
+    ...(input.address === undefined ? {} : { address: input.address }),
   };
 
   if (input.id === undefined) {

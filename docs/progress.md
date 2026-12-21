@@ -1,8 +1,38 @@
 # Progress
 
+## A freight invoice that looks like one
+
+**Status: built, waiting to merge; one migration
+(20261221000200_invoice_contact_details) to push.** 21 December 2026. The
+owner opened #1000's packet: a name, one line and a total.
+
+- **The invoice page is a freight bill.** Carrier name, address, phone,
+  invoice email, MC and USDOT; INVOICE with number, date, terms and due date;
+  Bill to (name, address, MC, email) beside Remit to (the carrier, or the
+  factor it was assigned to, "Pay them only"); per load the load number, the
+  customer's own load / PO number, driver, truck / trailer and loaded miles;
+  every stop with shipper or consignee, address, the day it happened (or
+  "Appt" and the appointment), and the PU or delivery number; the charges;
+  Total due; how to pay and what is attached. It runs onto more pages instead
+  of off the bottom, every page footed "Page n of m". Researched against
+  factoring and freight-billing guides (Apex Capital, Bubba): brokers match
+  the invoice to the rate con and BOL before paying.
+- **New fields** for what it prints: Settings → Company gets Phone and
+  Invoice email, a customer gets a Billing address.
+- **Due date before the packet.** Send drew the packet first and set the due
+  date after, so a draft that waited printed the date it was drafted with.
+  Terms now fall back to the carrier's default in Settings → Invoicing, not a
+  flat 30 days.
+- **A rate con the AI could not read still goes in the packet** (and counts
+  for Settings → Invoicing): "failed" on a rate con is about the reading, not
+  the PDF. #1000's was left out.
+- **"Send it yourself" says why**: no billing email on file, the customer's
+  portal, or a factor with no submission email. It said "portal" for all
+  three.
+
 ## The invoice follows the paperwork
 
-**Status: built, waiting to merge.** 21 December 2026. The owner asked how a
+**Status: merged (#53).** 21 December 2026. The owner asked how a
 delivered load gets invoiced; #1000's draft said "Missing POD" with no way
 out.
 

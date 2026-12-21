@@ -52,10 +52,35 @@ test('a POD the office adds lets the waiting invoice go', async ({ page }) => {
   await expect(paperwork).toContainText('Added by the office');
   await expect(paperwork).not.toContainText('The invoice is waiting on this');
 
+  // What the invoice prints about the carrier and the customer, put in once.
+  await page.goto('/settings/company');
+  await page.getByLabel('Phone').fill('(214) 555-0142');
+  await page.getByLabel('Invoice email').fill('billing@driverfreight.test');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(page.getByLabel('Phone')).toHaveValue('(214) 555-0142');
+  await expect(page.getByLabel('Invoice email')).toHaveValue('billing@driverfreight.test');
+
+  await page.goto('/customers');
+  await page.getByRole('link', { name: 'Northline Logistics' }).click();
+  await page.getByLabel('Billing address').fill('PO Box 1290, Dallas, TX 75201');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByLabel('Billing address')).toHaveValue('PO Box 1290, Dallas, TX 75201', {
+      timeout: 5_000,
+    });
+  }).toPass({ timeout: 30_000 });
+
   // And the invoice is free to go, with the POD in its packet.
   await page.goto(invoiceUrl);
   await expect(page.getByText(/Missing POD/)).toBeHidden();
   await page.getByRole('button', { name: 'Send it' }).click();
   await expect(page.getByText('Sent').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('region', { name: 'Packet' })).toContainText('POD');
+
+  // Northline has no billing email, so nothing was emailed — and the note
+  // says that, not that they use a portal.
+  await expect(page.getByText(/Northline Logistics has no billing email on file/)).toBeVisible();
 });

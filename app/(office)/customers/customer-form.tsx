@@ -20,6 +20,7 @@ export type CustomerDraft = {
   type: CustomerType;
   mcNumber: string | null;
   billingEmail: string | null;
+  address: string | null;
   paymentTermsDays: number | null;
   sendMode: SendMode;
 };
@@ -33,6 +34,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
   const [type, setType] = useState<CustomerType>(customer?.type ?? 'broker');
   const [mcNumber, setMcNumber] = useState(customer?.mcNumber ?? '');
   const [billingEmail, setBillingEmail] = useState(customer?.billingEmail ?? '');
+  const [address, setAddress] = useState(customer?.address ?? '');
   // Empty is the usual case: the carrier's default in Settings → Invoicing
   // answers for a customer who never negotiated their own terms.
   const [paymentTermsDays, setPaymentTermsDays] = useState(
@@ -55,6 +57,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
         type,
         mcNumber,
         billingEmail,
+        address,
         paymentTermsDays,
         sendMode,
       });
@@ -121,6 +124,19 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
             onChange={(event) => setBillingEmail(event.target.value)}
             placeholder="ap@northline.com"
             aria-label="Billing email"
+          />
+        </Field>
+
+        <Field
+          label="Billing address"
+          hint="Printed under Bill to on invoices. Use the one on their rate con."
+          error={first('address')}
+        >
+          <Input
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            placeholder="PO Box 1290, Dallas, TX 75201"
+            aria-label="Billing address"
           />
         </Field>
 

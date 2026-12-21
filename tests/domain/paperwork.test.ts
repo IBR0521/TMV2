@@ -59,3 +59,11 @@ describe('paperMissing', () => {
     expect(paperMissing(PACKET_KINDS, [paper('pod')])).toEqual(['rate con', 'BOL']);
   });
 });
+
+describe('a rate con the AI could not read', () => {
+  // #1000's rate con: refused by the reader, typed in by hand, and a perfectly
+  // good PDF. It was left out of the packet as though it were a blurred photo.
+  it('still counts as the rate con', () => {
+    expect(paperMissing(['rate_con'], [paper('rate_con', { extractionStatus: 'failed' })])).toEqual([]);
+  });
+});

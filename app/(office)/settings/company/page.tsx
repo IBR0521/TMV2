@@ -1,6 +1,7 @@
 import { PageHeader, Panel, PanelHeader } from '@/ui';
 import { requireRole } from '@/server/guard';
 import { getCompany } from '@/server/services/companies';
+import { formatPhone } from '@/domain/fleet';
 import { CompanyForm } from './company-form';
 
 export const metadata = { title: 'Company' };
@@ -18,7 +19,7 @@ export default async function CompanyPage() {
 
   return (
     <>
-      <PageHeader title="Company" subtitle="Name, numbers, time zone, and what a mile costs you." />
+      <PageHeader title="Company" subtitle="Name, numbers and contacts for your invoices, time zone, and what a mile costs you." />
 
       <Panel label="Carrier details">
         <PanelHeader title="Carrier details" />
@@ -26,6 +27,8 @@ export default async function CompanyPage() {
           company={{
             name: company.name,
             address: company.address,
+            phone: company.phone === null ? null : formatPhone(company.phone),
+            billingEmail: company.billingEmail,
             mcNumber: company.mcNumber,
             dotNumber: company.dotNumber,
             timezone: company.timezone,

@@ -61,6 +61,7 @@ const customerForm = z.object({
   type: z.enum(CUSTOMER_TYPES).optional().default('broker'),
   mcNumber,
   billingEmail: email,
+  address: optionalText(200),
   // Empty means "use my own default", which is what most customers are:
   // only a broker who negotiated their own terms carries a figure here.
   paymentTermsDays: z
@@ -88,6 +89,7 @@ export const saveCustomer = action(customerForm, OFFICE, async (ctx, input) => {
     type: input.type,
     mcNumber: input.mcNumber,
     billingEmail: input.billingEmail,
+    address: input.address,
     paymentTermsDays: input.paymentTermsDays,
     sendMode: input.sendMode,
   });

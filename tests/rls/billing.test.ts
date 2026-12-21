@@ -138,7 +138,7 @@ describe('drafting an invoice from a load', () => {
 
     expect(invoice?.totalCents).toBe(252_000);
     expect(invoice?.balanceCents).toBe(252_000);
-    expect(invoice?.invoiceNumber).toMatch(/^\d+$/);
+    expect(invoice?.invoiceNumber).toMatch(/^INV-\d+$/);
     expect(invoice?.status).toBe('sent');
   });
 

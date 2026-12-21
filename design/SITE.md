@@ -53,4 +53,10 @@ true (the price, the trial, unlimited users, data export).
 - **No scroll animation.** The previous version hid content until a script
   revealed it, and the script failed: everything under the hero was blank.
   Content is always visible. Only hover states move.
+- **The explainer video is one click away, not in the hero.** Truckbase keeps its
+  product video on a "Take a tour" page and Alvys links out to its videos; none
+  of the four plays one in the hero. So the hero's second button is "Watch it in
+  45 seconds", which opens the film (public/video, made by
+  scripts/video/render.mjs) over the page with sound, controls and captions,
+  and loads nothing until it is pressed. "How it works" stays in the nav.
 - **No price on the site** (owner, 15 December 2026) until carriers have used it. When it returns, every price is computed from `src/domain/pricing`, never typed.

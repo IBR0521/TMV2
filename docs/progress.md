@@ -37,6 +37,11 @@ TruckMates, not a tour of every function.
   breaks on current PyTorch; the doc has the setup.
 - Frames were checked by eye, sound by measurement; nobody has listened yet.
 
+- **On the home page** (21 December 2026): the hero's second button, "Watch it
+  in 45 seconds", opens the film over the page with captions. The web copy
+  (5 MB), still and captions in public/video are written by render.mjs at the
+  end of every full render; `--site` remakes them from the last film.
+
 ### Next
 
 - Owner watches the new look and listens; says what to change.

@@ -23,7 +23,14 @@ test('a visitor reads what it does and starts a trial, with no price on the way'
   await expect(page.getByText(/a month|pricing/i)).toHaveCount(0);
   await expect(page.getByRole('link', { name: /pric/i })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'See how it works' }).click();
+  // The 45-second explainer opens over the page and closes again.
+  await page.getByRole('button', { name: 'Watch it in 45 seconds' }).click();
+  const video = page.getByRole('dialog', { name: 'TruckMates in 45 seconds' });
+  await expect(video).toBeVisible();
+  await video.getByRole('button', { name: 'Close' }).click();
+  await expect(video).toBeHidden();
+
+  await page.getByRole('link', { name: 'How it works' }).first().click();
   await expect(page).toHaveURL(/\/#how$/);
 
   await page.getByRole('link', { name: 'Start free' }).first().click();

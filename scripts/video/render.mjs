@@ -19,7 +19,7 @@
  */
 import { chromium } from "@playwright/test";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -94,6 +94,39 @@ async function buildBackground(plan, footage, total) {
   return file;
 }
 
+const stamp = (t) => {
+  const ms = Math.round(t * 1000);
+  const h = (n, w = 2) => String(n).padStart(w, "0");
+  return `${h(Math.floor(ms / 3_600_000))}:${h(Math.floor(ms / 60_000) % 60)}:${h(Math.floor(ms / 1000) % 60)}.${h(ms % 1000, 3)}`;
+};
+
+/**
+ * The copy the website plays (public/video): the film at a web size, a still
+ * to show before it plays, and captions of what the voice says, so it works
+ * with the sound off.
+ */
+async function publishForSite(plan, film) {
+  const site = join(ROOT, "public", "video");
+  mkdirSync(site, { recursive: true });
+  await run("ffmpeg", [
+    "-y", "-loglevel", "error", "-i", film, "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", join(site, "truckmates-45s.mp4"),
+  ]);
+  // The poster: the book scene, the load filled in from the rate con and booked.
+  const book = plan.find((p) => p.id === "book") ?? plan[0];
+  await run("ffmpeg", [
+    "-y", "-loglevel", "error", "-ss", String(book.end - 0.4), "-i", film, "-frames:v", "1", "-vf", "scale=1280:-2",
+    "-q:v", "3", join(site, "truckmates-45s.jpg"),
+  ]);
+  const words = JSON.parse(readFileSync(join(ROOT, "scripts", "video", "script.json"), "utf8")).scenes;
+  const cues = plan.map((p) => {
+    const text = words.find((w) => w.id === p.id)?.text ?? "";
+    return `${stamp(p.voice)} --> ${stamp(Math.min(p.end, p.voice + p.seconds + 0.6))}\n${text}`;
+  });
+  writeFileSync(join(site, "truckmates-45s.vtt"), `WEBVTT\n\n${cues.join("\n\n")}\n`);
+  console.log(`For the site: ${site}`);
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const timingFile = join(VOICE, "timing.json");
@@ -116,6 +149,12 @@ async function main() {
   await page.waitForTimeout(500);
   const plan = await page.evaluate(() => window.__plan);
   const total = plan[plan.length - 1].end;
+  const film = join(OUT, "truckmates-45s.mp4");
+  if (process.argv.includes("--site") && existsSync(film)) {
+    await browser.close();
+    await publishForSite(plan, film);
+    return;
+  }
   const footage = JSON.parse(readFileSync(join(ROOT, "scripts", "video", "footage.json"), "utf8"));
   const background = await buildBackground(plan, footage, total);
 
@@ -182,12 +221,12 @@ async function main() {
     return;
   }
   chains.push(`${voices}${hasMusic ? "[m]" : ""}amix=inputs=${n}:normalize=0,loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,aformat=channel_layouts=stereo[a]`);
-  const film = join(OUT, "truckmates-45s.mp4");
   await run("ffmpeg", [
     "-y", "-loglevel", "error", ...inputs, "-filter_complex", chains.join(";"), "-map", "0:v", "-map", "[a]",
     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", String(total), "-movflags", "+faststart", film,
   ]);
   console.log(`Done: ${film}`);
+  await publishForSite(plan, film);
 }
 
 main().catch((e) => {

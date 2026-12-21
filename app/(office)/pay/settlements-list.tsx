@@ -48,7 +48,19 @@ export function exceptionsFirst(rows: SettlementRow[]): SettlementRow[] {
   });
 }
 
-const columns: Column<SettlementRow>[] = [
+/**
+ * What a week left short, carried to the next one. Gross $0, taken off $45, net
+ * $0 did not add up on its own; the column says where the $45 went. Only drawn
+ * when some row has it, so an ordinary week keeps its six columns.
+ */
+const CARRIED: Column<SettlementRow> = {
+  key: 'carried',
+  header: 'To next week',
+  align: 'right',
+  render: (row) => (row.carriedOutCents === 0 ? '—' : <Amount cents={row.carriedOutCents} />),
+};
+
+const allColumns: Column<SettlementRow>[] = [
   {
     key: 'driver',
     header: 'Driver',
@@ -69,6 +81,7 @@ const columns: Column<SettlementRow>[] = [
     render: (row) => <Amount cents={row.deductionsCents} />,
   },
   { key: 'net', header: 'Net', align: 'right', render: (row) => <Amount cents={row.netCents} /> },
+  CARRIED,
   {
     key: 'status',
     header: 'Status',
@@ -127,7 +140,15 @@ export function SettlementsList({
           }
         />
       ) : (
-        <DataTable columns={columns} rows={shown} rowKey={(row) => row.id} />
+        <DataTable
+          columns={
+            shown.some((row) => row.carriedOutCents !== 0)
+              ? allColumns
+              : allColumns.filter((column) => column !== CARRIED)
+          }
+          rows={shown}
+          rowKey={(row) => row.id}
+        />
       )}
     </>
   );

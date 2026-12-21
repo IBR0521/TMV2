@@ -1,5 +1,40 @@
 # Progress
 
+## Five things filming turned up
+
+**Status: built, waiting to merge; one migration
+(20261221000300_void_week_rebuilds) to push after merging.** 21 December
+2026. Found while recording the how-to videos; the owner said fix them.
+
+- **A picked road keeps its name.** Picking a road (not a building) in the
+  address search gave "South Fulton, GA 30336": Photon puts a road's name in
+  `name` with no `street`. src/domain/address.ts now uses it as the street.
+- **A facility picked from the search is "On the map".** It was saved as
+  `manual` and read "Placed by hand". Now `found`; the geocoding job only
+  touches pending facilities, so it keeps its spot. Facilities picked before
+  this still say "Placed by hand": they cannot be told from real hand-placed
+  pins.
+- **"Assign a driver" goes to choose one.** On a booked load with nobody on
+  it, the button tried to dispatch and was refused. It now opens Dispatch
+  with that load's assign form open (`/dispatch?assign=`); a booked load that
+  already has a driver gets "Dispatch it". src/domain/load.ts `nextMove`.
+- **A voided week can be built again, so its loads get paid.** This one was
+  money: voiding gave the week's loads back, but the build skipped any driver
+  with a settlement for that week, void included, and the unique key refused
+  a second row. Those loads were then on no settlement at all. The key is now
+  a partial unique index that ignores void settlements, and the build does
+  too. Driver pay → "Build this week" with a day in that week redoes it.
+- **Finishing a service takes "Service due" off Today, and the next round
+  reminds again.** The card stayed after the work order was done. Worse, its
+  key was the schedule and band only, never raised twice in any state, so
+  after the first service a schedule was never reminded about again. The key
+  now carries the round (what the schedule counts from); cards with the old
+  key count only in the round they were raised in.
+
+Checked: typecheck, lint, check:ui, unit and action (813), RLS (646) pass
+locally; the address, facility and assign fixes were tried in the app on the
+local copy. E2E left to CI.
+
 ## A rate printed with "USD" is read
 
 **Status: merged (#57).** 21 December 2026. Found while filming

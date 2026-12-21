@@ -78,6 +78,26 @@ describe('the packet', () => {
     expect(packet.contents).toEqual(['Invoice 1041']);
   });
 
+  // The broker's emailed POD, or the office's own photo of it: a JPEG, not
+  // the PDF a driver's phone makes. It used to be left out as unreadable.
+  it('puts a bare photograph in on a page of its own', async () => {
+    const packet = await buildPacket(invoice, [
+      { label: 'Rate con', bytes: photographed(1) },
+      { label: 'POD', bytes: jpeg(1200, 1600) },
+    ]);
+
+    const read = await PDFDocument.load(packet.bytes);
+
+    expect(read.getPageCount()).toBe(3);
+    expect(packet.contents).toEqual(['Invoice 1041', 'Rate con', 'POD']);
+    expect(packet.unreadable).toEqual([]);
+
+    // Fitted inside the letter page, not running off it.
+    const pod = read.getPage(2);
+    expect(pod.getWidth()).toBe(612);
+    expect(pod.getHeight()).toBe(792);
+  });
+
   /**
    * A broker would rather have the invoice and three of four documents than
    * nothing at all, and somebody can chase the fourth.

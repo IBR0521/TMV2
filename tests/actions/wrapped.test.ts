@@ -51,6 +51,7 @@ const LIMITED = new Map<string, string>([
   // Paths into Storage, and the rows that make an uploaded file real.
   ['requestUpload', 'upload'],
   ['attachDocument', 'upload'],
+  ['addLoadPaper', 'upload'],
   ['requestRateConUpload', 'upload'],
   // Anything that puts our Resend key to work.
   ['sendInvoice', 'email'],

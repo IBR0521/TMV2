@@ -36,6 +36,18 @@ import { Stops, type StopView } from './stops';
 import { refusedReadingFor } from '@/server/services/rate-con';
 import { WhatItRead } from '../new/what-it-read';
 import { UseTheReading } from './use-the-reading';
+import { Paperwork, type PaperView } from './paperwork';
+import { loadPapers, type LoadPaperKind } from '@/server/services/documents';
+import { getInvoicingSettings } from '@/server/services/invoicing-settings';
+import { paperworkBlock } from '@/domain/paperwork';
+
+const PAPER_LABELS: Record<LoadPaperKind, string> = {
+  pod: 'POD',
+  bol: 'BOL',
+  rate_con: 'Rate con',
+  lumper: 'Lumper receipt',
+  receipt: 'Receipt',
+};
 
 export const metadata = { title: 'Load' };
 
@@ -111,12 +123,14 @@ export default async function LoadPage({
    */
   const reading = stops.length === 0 ? await refusedReadingFor(ctx, loadId) : null;
 
-  const [history, facilities, calls, company, progress] = await Promise.all([
+  const [history, facilities, calls, company, progress, papers, invoicing] = await Promise.all([
     timeline(ctx, loadId),
     listFacilities(ctx),
     listCheckCalls(ctx, loadId),
     getCompany(ctx),
     journeys(ctx, [{ id: load.id, status: load.status, createdAt: load.createdAt }]),
+    loadPapers(ctx, loadId),
+    getInvoicingSettings(ctx),
   ]);
 
   /*
@@ -186,6 +200,24 @@ export default async function LoadPage({
 
   const step = nextStep(load.status);
   const stepLabel = nextStepLabel(load.status);
+
+  /*
+   * What the invoice will be waiting on, by the same rule the invoice screen
+   * uses. Only once the load is delivered: before that a missing POD is just
+   * a load still on the road.
+   */
+  const paperShort =
+    load.status === 'delivered'
+      ? paperworkBlock(invoicing.requires, [{ loadNumber: load.loadNumber, papers }])
+      : null;
+
+  const paperViews: PaperView[] = papers.map((paper) => ({
+    id: paper.id,
+    label: PAPER_LABELS[paper.kind],
+    title: `${paper.fromOffice ? 'Added by the office' : 'From the driver'} · ${office(paper.addedAt)}`,
+    fileId: paper.fileId,
+    problem: paper.problem,
+  }));
 
   const lane =
     load.from === null && load.to === null
@@ -293,6 +325,12 @@ export default async function LoadPage({
                 }
               />
             )}
+
+            <Paperwork
+              loadId={load.id}
+              papers={paperViews}
+              missing={paperShort === null ? null : paperShort.replace(/^Missing /, '')}
+            />
 
             <Money
               loadId={load.id}

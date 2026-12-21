@@ -99,3 +99,29 @@ export const removeDocument = action(
     return { removed: true };
   },
 );
+
+/**
+ * A POD, BOL or rate con put on a load from the office. Upload first through
+ * requestUpload, exactly like the compliance scans.
+ */
+export const addLoadPaper = action(
+  z.object({
+    path: z.string().trim().min(1).max(300),
+    // What the invoice packet can hold: a HEIC or WebP would be filed and then
+    // left out of the one PDF the broker gets.
+    mime: z.enum(['image/jpeg', 'image/png', 'application/pdf'], {
+      error: 'Upload a PDF, a JPEG or a PNG.',
+    }),
+    sizeBytes,
+    loadId: z.uuid(),
+    kind: z.enum(['pod', 'bol', 'rate_con']),
+  }),
+  OFFICE,
+  async (ctx, input) => {
+    const documentId = await documents.addLoadPaper(ctx, input);
+    revalidatePath(`/loads/${input.loadId}`);
+    revalidatePath('/billing');
+    return { documentId };
+  },
+  { limit: 'upload' },
+);

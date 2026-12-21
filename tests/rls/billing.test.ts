@@ -116,7 +116,19 @@ beforeAll(async () => {
   // The fixture carrier comes with one invoice of its own; these tests count
   // their own rows, so it goes.
   await admin.from('invoices').delete().eq('company_id', carrier.companyId);
+
+  // These tests are about the money. Paperwork is its own describe at the
+  // bottom, which asks for a POD again while it runs.
+  await requirePaper([]);
 }, 120_000);
+
+async function requirePaper(kinds: string[]): Promise<void> {
+  const { error } = await admin
+    .from('companies')
+    .update({ invoice_requires: kinds })
+    .eq('id', carrier.companyId);
+  if (error) throw new Error(`invoice_requires: ${error.message}`);
+}
 
 describe('drafting an invoice from a load', () => {
   it('takes its lines from the billable charges, and a number of its own', async () => {
@@ -797,5 +809,68 @@ describe('how fast a broker actually pays', () => {
     expect(record.verdict).toBe('no history');
     expect(record.averageDays).toBeNull();
     expect(record.words).toBe('They have not paid an invoice yet.');
+  }, 120_000);
+});
+
+describe('the paperwork an invoice waits on', () => {
+  // The block used to be written once, when the worker drafted the invoice.
+  // A POD that came in the next morning changed nothing, and the invoice said
+  // "Missing POD" for good with the POD sitting on the load.
+  it('blocks a draft with no POD, and lets it go once the POD is on the load', async () => {
+    await requirePaper(['pod']);
+    try {
+      const { data: load, error } = await admin
+        .from('loads')
+        .insert({
+          company_id: carrier.companyId,
+          load_number: `PAPER-${Math.random().toString(36).slice(2, 8)}`,
+          status: 'delivered',
+          customer_id: customerId,
+          driver_id: carrier.fleet.driverId,
+          truck_id: truckId,
+        })
+        .select('id')
+        .single();
+      if (error) throw new Error(`load: ${error.message}`);
+
+      await admin.from('load_charges').insert({
+        company_id: carrier.companyId,
+        load_id: load.id,
+        kind: 'linehaul',
+        amount_cents: 180_000,
+        bill_customer: true,
+      });
+
+      const invoiceId = await invoiceLoad(ctx, load.id);
+
+      const before = await getInvoice(ctx, invoiceId, TODAY);
+      expect(before?.invoice.blockedReason).toBe('Missing POD');
+      await expect(sendInvoice(ctx, invoiceId, TODAY)).rejects.toThrow('Missing POD');
+
+      const { data: file } = await admin
+        .from('files')
+        .insert({
+          company_id: carrier.companyId,
+          storage_path: `${carrier.companyId}/${load.id}-pod.pdf`,
+          mime: 'application/pdf',
+          size_bytes: 1024,
+        })
+        .select('id')
+        .single();
+
+      const document = await admin.from('documents').insert({
+        company_id: carrier.companyId,
+        file_id: file!.id,
+        kind: 'pod',
+        load_id: load.id,
+        extraction_status: 'confirmed',
+      });
+      if (document.error) throw new Error(`document: ${document.error.message}`);
+
+      const after = await getInvoice(ctx, invoiceId, TODAY);
+      expect(after?.invoice.blockedReason).toBeNull();
+    } finally {
+      await requirePaper([]);
+    }
   }, 120_000);
 });

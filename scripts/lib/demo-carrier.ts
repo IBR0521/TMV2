@@ -536,7 +536,9 @@ export async function seedFullCarrier(c: Clients, companyId: string): Promise<Bu
   const documents = await scanTheLoadPaperwork(c, companyId, made);
 
   const invoices = await billEverything(c, companyId, made);
-  await putCardsOnToday(c, companyId, made, driverId);
+  // Nothing is written into Today by hand. The loads and paperwork above go
+  // through the same triggers as a carrier's own, so the worker puts up the
+  // real cards; hand-made ones used to sit beside them and say otherwise.
 
   return {
     loads: made.length,
@@ -1021,102 +1023,6 @@ async function filePaperwork(
 
   const written = await c.admin.from('compliance_documents').insert(papers);
   if (written.error) throw new Error(`paperwork: ${written.error.message}`);
-}
-
-/**
- * What the worker would have put on Today by now.
- *
- * Written straight into suggestions, in the shape the rules produce, so the
- * inbox shows the kinds of thing a carrier actually finds there on a Monday
- * morning rather than an empty panel.
- */
-async function putCardsOnToday(
-  c: Clients,
-  companyId: string,
-  loads: MadeLoad[],
-  driverId: Map<string, string>,
-): Promise<void> {
-  const { data: drafts } = await c.admin
-    .from('invoices')
-    .select('id, invoice_number, total_cents, customers(name)')
-    .eq('company_id', companyId)
-    .eq('status', 'draft')
-    .limit(2);
-
-  const needsDriver = loads.find((load) => load.status === 'booked');
-  const detention = loads.find((load) => load.deliveredOn !== null);
-
-  const money = (cents: number): string =>
-    '$' + (cents / 100).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-
-  const cards = [
-    ...(drafts ?? []).map((invoice) => ({
-      company_id: companyId,
-      type: 'load.delivered',
-      title:
-        'Invoice ' + invoice.invoice_number + ' is ready for '
-        + (invoice.customers?.name ?? 'the broker'),
-      detail: money(invoice.total_cents) + '. Check it and send it.',
-      subject_type: 'invoice',
-      subject_id: invoice.id,
-      dedupe_key: 'invoice.ready:' + invoice.id,
-      action_name: 'open_invoice',
-      action_params: { invoiceId: invoice.id },
-      status: 'open' as const,
-    })),
-    ...(needsDriver === undefined
-      ? []
-      : [
-          {
-            company_id: companyId,
-            type: 'load.booked',
-            title: '#' + needsDriver.number + ' needs a driver',
-            detail:
-              needsDriver.customer + ' · ' + needsDriver.miles
-              + ' miles · suggested: Ana Reyes',
-            subject_type: 'load',
-            subject_id: needsDriver.id,
-            dedupe_key: 'load.assign:' + needsDriver.id,
-            action_name: 'acknowledge',
-            action_params: {},
-            status: 'open' as const,
-          },
-        ]),
-    ...(detention === undefined
-      ? []
-      : [
-          {
-            company_id: companyId,
-            type: 'stop.departed',
-            title: 'Detention on #' + detention.number,
-            detail: '3 h 10 min over free time. Add the charge before the invoice goes.',
-            subject_type: 'load',
-            subject_id: detention.id,
-            dedupe_key: 'detention:' + detention.id,
-            action_name: 'acknowledge',
-            action_params: {},
-            status: 'open' as const,
-          },
-        ]),
-    {
-      company_id: companyId,
-      type: 'compliance.expiring',
-      title: 'Dee Baker’s medical card expires in 6 days',
-      detail: 'Ask for the renewal before it runs out.',
-      subject_type: 'driver',
-      subject_id: driverId.get('Dee Baker') ?? null,
-      dedupe_key: 'compliance:' + (driverId.get('Dee Baker') ?? 'dee') + ':medical',
-      action_name: 'acknowledge',
-      action_params: {},
-      status: 'open' as const,
-    },
-  ];
-
-  const written = await c.admin.from('suggestions').insert(cards);
-  if (written.error) throw new Error(`suggestions: ${written.error.message}`);
 }
 
 // ---------------------------------------------------------------------------

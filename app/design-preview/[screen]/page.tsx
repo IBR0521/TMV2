@@ -19,6 +19,8 @@ import { SheetToday, SheetSite as SheetSiteStill } from "@/ui/directions/Sheet";
 import { SheetSite } from "@/ui/directions/SheetSite";
 import { BoardToday, BoardSite } from "@/ui/directions/Board";
 import { PaperToday, PaperSite } from "@/ui/directions/Paper";
+// The 45-second explainer (docs/video/explainer-45s.md), filmed by scripts/video/render.mjs.
+import { Explainer } from "@/ui/video/Explainer";
 
 const SCREENS = {
   today: TodayPreview,
@@ -35,6 +37,7 @@ const SCREENS = {
   "board-site": BoardSite,
   "paper-today": PaperToday,
   "paper-site": PaperSite,
+  video: Explainer,
 } as const;
 
 export default async function DesignPreviewPage({ params }: { params: Promise<{ screen: string }> }) {

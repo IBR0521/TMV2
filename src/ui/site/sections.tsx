@@ -6,6 +6,7 @@ import { DriverPreview } from "../previews/DriverPreview";
 import { LoadPreview } from "../previews/LoadPreview";
 import { TodayPreview } from "../previews/TodayPreview";
 import { Phone, Screen } from "./frames";
+import { WatchVideo } from "./WatchVideo";
 import "./site.css";
 
 /**
@@ -216,9 +217,7 @@ export function HomeSections() {
             <Link className="btn btn-primary" href="/signup">
               Start free <Arrow />
             </Link>
-            <Link className="btn btn-secondary" href="/#how">
-              See how it works
-            </Link>
+            <WatchVideo />
           </div>
           <p className="fine">
             {TRIAL_DAYS} days free · No card

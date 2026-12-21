@@ -43,13 +43,13 @@ beforeAll(async () => {
 });
 
 describe('a facility picked from the suggestions', () => {
-  it('is on the map the moment it is added, placed by hand', async () => {
+  it('is on the map the moment it is added, found by the search', async () => {
     const id = await saveFacility(ctx, { ...base, place: COSTCO });
     const saved = await getFacility(ctx, id);
 
     expect(saved?.lat).toBeCloseTo(COSTCO.lat, 6);
     expect(saved?.lng).toBeCloseTo(COSTCO.lng, 6);
-    expect(saved?.geocodeStatus).toBe('manual');
+    expect(saved?.geocodeStatus).toBe('found');
   });
 
   it('keeps its spot when only the notes change', async () => {
@@ -58,7 +58,7 @@ describe('a facility picked from the suggestions', () => {
     const saved = await getFacility(ctx, id);
 
     expect(saved?.lat).toBeCloseTo(COSTCO.lat, 6);
-    expect(saved?.geocodeStatus).toBe('manual');
+    expect(saved?.geocodeStatus).toBe('found');
   });
 
   it('moves to a newly picked place on an existing facility', async () => {
@@ -69,7 +69,7 @@ describe('a facility picked from the suggestions', () => {
     const saved = await getFacility(ctx, id);
 
     expect(saved?.lat).toBeCloseTo(COSTCO.lat, 6);
-    expect(saved?.geocodeStatus).toBe('manual');
+    expect(saved?.geocodeStatus).toBe('found');
   });
 
   it('goes back to being looked up when the address is retyped by hand', async () => {

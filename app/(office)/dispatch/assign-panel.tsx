@@ -41,8 +41,9 @@ export function AssignPanel({
   open,
 }: {
   waiting: Waiting[];
-  drivers: { id: string; name: string }[];
-  trucks: { id: string; unit: string }[];
+  /** hold: an expired document or overdue service, said before assigning. */
+  drivers: { id: string; name: string; hold: string | null }[];
+  trucks: { id: string; unit: string; hold: string | null }[];
   /** A load to start with its assign form open: "Assign a driver" on the load page links here. */
   open?: string;
 }) {
@@ -56,6 +57,15 @@ export function AssignPanel({
   const [driverId, setDriverId] = useState(drivers[0]?.id ?? '');
   const [truckId, setTruckId] = useState(trucks[0]?.id ?? '');
   const [problem, setProblem] = useState<string | null>(null);
+
+  // A warning, not a block (owner, 22 December 2026): the inspection may have
+  // been done and not recorded yet. The suggestion never offers these.
+  const driverChosen = drivers.find((driver) => driver.id === driverId);
+  const truckChosen = trucks.find((truck) => truck.id === truckId);
+  const holds = [
+    driverChosen?.hold ? `${driverChosen.name}: ${driverChosen.hold}.` : null,
+    truckChosen?.hold ? `Unit ${truckChosen.unit}: ${truckChosen.hold}.` : null,
+  ].filter((words): words is string => words !== null);
 
   function confirm() {
     if (chosen === null) return;
@@ -134,6 +144,13 @@ export function AssignPanel({
               </Select>
             </Field>
           </FormGrid>
+
+          {holds.length === 0 ? null : (
+            <Notice tone="warning" label="Check first">
+              {holds.join(' ')} It can still be assigned, if the work is done and not recorded
+              yet.
+            </Notice>
+          )}
 
           {problem === null ? null : (
             <Notice tone="warning" label="Not yet">

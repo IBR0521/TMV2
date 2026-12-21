@@ -1,3 +1,4 @@
+import { holdsFor } from './road-ready';
 import { estimatedDeliveryAt, needsADriver, stillRunningInto } from '@/domain/dispatch';
 import { seenWords } from '@/domain/geofence';
 import type { Ctx } from '../context';
@@ -62,8 +63,9 @@ export type Board = {
   trucks: BoardTruck[];
   unassigned: LoadRow[];
   /** Who can be put on a load, for the assign form. */
-  drivers: { id: string; name: string }[];
-  trucksForAssigning: { id: string; unit: string }[];
+  /** hold: why they should not go out, or null (src/domain/road-ready.ts). */
+  drivers: { id: string; name: string; hold: string | null }[];
+  trucksForAssigning: { id: string; unit: string; hold: string | null }[];
 };
 
 export function addDays(date: string, days: number): string {
@@ -128,7 +130,7 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     return { date, label: dayLabel(date, date === today), today: date === today };
   });
 
-  const [loads, trucks, drivers, suggested, whereabouts] = await Promise.all([
+  const [loads, trucks, drivers, suggested, whereabouts, holds] = await Promise.all([
     listLoads(ctx),
     ctx.db
       .from('trucks')
@@ -154,6 +156,9 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
       .eq('type', 'load.booked')
       .eq('status', 'open'),
     lastSeenByDriver(ctx),
+    // What would stop a driver or truck going out (src/domain/road-ready.ts),
+    // so the assign form can say so before anybody presses the button.
+    holdsFor(ctx.db, ctx.companyId, today),
   ]);
 
   if (trucks.error) fail(trucks.error, 'The trucks could not be read.');
@@ -347,7 +352,11 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     unassigned: loads
       .filter(needsADriver)
       .sort((a, b) => (a.firstPickupAt ?? '').localeCompare(b.firstPickupAt ?? '')),
-    drivers: drivers.data.map((row) => ({ id: row.id, name: row.name })),
-    trucksForAssigning: trucks.data.map((row) => ({ id: row.id, unit: row.unit_number })),
+    drivers: drivers.data.map((row) => ({ id: row.id, name: row.name, hold: holds.get(row.id) ?? null })),
+    trucksForAssigning: trucks.data.map((row) => ({
+      id: row.id,
+      unit: row.unit_number,
+      hold: holds.get(row.id) ?? null,
+    })),
   };
 }

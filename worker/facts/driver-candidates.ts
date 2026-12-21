@@ -1,4 +1,6 @@
 import type { DriverCandidate, Place } from '../../src/domain/dispatch';
+import { todayInZone } from '../../src/server/clock';
+import { holdsFor } from '../../src/server/services/road-ready';
 import { serviceDb } from '../db';
 
 /**
@@ -56,7 +58,14 @@ export async function driverCandidatesFor(
       ? null
       : dayOf(firstPickup.appt_start, firstPickup.timezone);
 
-  const [drivers, trucks, otherLoads, facilities] = await Promise.all([
+  const { data: company, error: companyError } = await db
+    .from('companies')
+    .select('timezone')
+    .eq('id', companyId)
+    .single();
+  if (companyError) throw new Error(`company: ${companyError.message}`);
+
+  const [drivers, trucks, otherLoads, facilities, holds] = await Promise.all([
     db
       .from('drivers')
       .select('id, name')
@@ -77,6 +86,9 @@ export async function driverCandidatesFor(
       .not('driver_id', 'is', null)
       .in('status', ['booked', 'dispatched', 'in_transit', 'delivered']),
     db.from('facilities').select('id, lat, lng').eq('company_id', companyId),
+    // An expired document or an overdue service: never suggested (owner,
+    // 22 December 2026).
+    holdsFor(db, companyId, todayInZone(company.timezone)),
   ]);
 
   if (drivers.error) throw new Error(`drivers: ${drivers.error.message}`);
@@ -167,7 +179,7 @@ export async function driverCandidatesFor(
       .map((load) => load.truck_id as string),
   );
   const spare = trucks.data.filter(
-    (truck) => !spokenFor.has(truck.id) && !busyTruckIds.has(truck.id),
+    (truck) => !spokenFor.has(truck.id) && !busyTruckIds.has(truck.id) && !holds.has(truck.id),
   );
 
   let nextSpare = 0;
@@ -192,6 +204,7 @@ export async function driverCandidatesFor(
       // until then the ranking rests on who is free and who is closest, and
       // the card says only what it actually knows.
       daysSinceHome: null,
+      hold: holds.get(driver.id) ?? (truck === null ? null : (holds.get(truck.id) ?? null)),
     };
   });
 

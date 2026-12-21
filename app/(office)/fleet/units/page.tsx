@@ -15,6 +15,7 @@ import { trailerTypeLabel, unitStatusLabel } from '@/domain/fleet';
 import type { ComplianceKind, Expiry, TrailerType, UnitStatus } from '@/domain/fleet';
 import { requireSection } from '@/server/guard';
 import { listTrailers, listTrucks } from '@/server/services/fleet';
+import { companyHolds } from '@/server/services/road-ready';
 import { ArchivedPanel } from '../../_archive/archived-panel';
 
 export const metadata = { title: 'Trucks and trailers' };
@@ -35,6 +36,8 @@ type UnitRow = {
   odometer: string;
   status: UnitStatus;
   worstExpiry: (Expiry & { kind: ComplianceKind }) | null;
+  /** An expired document or overdue service (src/domain/road-ready.ts). */
+  hold: string | null;
 };
 
 const COLUMNS: Column<UnitRow>[] = [
@@ -49,9 +52,13 @@ const COLUMNS: Column<UnitRow>[] = [
   { key: 'odometer', header: 'Odometer', align: 'right', render: (unit) => unit.odometer },
   {
     key: 'paperwork',
-    header: 'Paperwork',
+    header: 'Paperwork and service',
     render: (unit) =>
-      unit.worstExpiry === null ? (
+      unit.hold !== null ? (
+        <StatusChip tone="warning" dot>
+          {unit.hold}
+        </StatusChip>
+      ) : unit.worstExpiry === null ? (
         <StatusChip tone="idle">In order</StatusChip>
       ) : (
         <StatusChip tone="warning" dot>
@@ -90,7 +97,11 @@ export default async function UnitsPage({
   const ctx = await requireSection('fleet');
   const { kind } = await searchParams;
 
-  const [trucks, trailers] = await Promise.all([listTrucks(ctx), listTrailers(ctx)]);
+  const [trucks, trailers, holds] = await Promise.all([
+    listTrucks(ctx),
+    listTrailers(ctx),
+    companyHolds(ctx),
+  ]);
 
   const truckRows: UnitRow[] = trucks.map((truck) => ({
     id: truck.id,
@@ -101,6 +112,7 @@ export default async function UnitsPage({
     odometer: milesLabel(truck.odometerMiles),
     status: truck.status,
     worstExpiry: truck.worstExpiry,
+    hold: holds.get(truck.id) ?? null,
   }));
 
   const trailerRows: UnitRow[] = trailers.map((trailer) => ({
@@ -112,6 +124,7 @@ export default async function UnitsPage({
     odometer: '—',
     status: trailer.status,
     worstExpiry: trailer.worstExpiry,
+    hold: holds.get(trailer.id) ?? null,
   }));
 
   const showing = kind === 'trucks' ? 'trucks' : kind === 'trailers' ? 'trailers' : 'all';

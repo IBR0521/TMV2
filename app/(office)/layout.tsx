@@ -11,6 +11,7 @@ import { getCompany } from '@/server/services/companies';
 import { getEntitlements } from '@/server/services/entitlements';
 import { countOpen } from '@/server/services/suggestions';
 import { getWorkerStatus } from '@/server/services/worker-status';
+import { OfficeLive } from './_live/office-live';
 
 /**
  * The office shell. Everything inside reads the session cookie, so none of it
@@ -54,6 +55,7 @@ export default async function OfficeLayout({ children }: { children: React.React
       todayCount={openCount}
       planLabel={planLabel}
     >
+      <OfficeLive companyId={ctx.companyId} />
       {/* Above every screen, because it is true on every screen. One line,
           with the way out of it, and nothing else. */}
       {access.banner === null ? null : (

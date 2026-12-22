@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { browserDb } from '@/server/db/browser';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { liveDb } from '@/server/db/browser';
 
 /**
  * Keeps Today live. It follows this company's suggestions over Supabase
@@ -16,9 +17,17 @@ export function SuggestionsLive({ companyId }: { companyId: string }) {
   const router = useRouter();
 
   useEffect(() => {
-    const db = browserDb();
-    const channel = db
-      .channel(`suggestions:${companyId}`)
+    let gone = false;
+    let db: Awaited<ReturnType<typeof liveDb>> | null = null;
+    let channel: RealtimeChannel | null = null;
+
+    void liveDb().then((live) => {
+      if (gone) return;
+      db = live;
+      // A name of its own each time: React mounts this twice in development,
+      // and Realtime refuses a second join under a name it is still closing.
+      channel = live
+      .channel(`suggestions:${companyId}:${crypto.randomUUID()}`)
       .on(
         'postgres_changes',
         {
@@ -30,9 +39,11 @@ export function SuggestionsLive({ companyId }: { companyId: string }) {
         () => router.refresh(),
       )
       .subscribe();
+    });
 
     return () => {
-      void db.removeChannel(channel);
+      gone = true;
+      if (db !== null && channel !== null) void db.removeChannel(channel);
     };
   }, [companyId, router]);
 

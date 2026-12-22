@@ -149,7 +149,10 @@ test('a week of work becomes pay the driver can read', async ({ browser }) => {
   // watched is the signed link being fetched, and that it answered.
   const fetched = phonePage
     .context()
-    .waitForEvent('response', (response) => response.url().includes('/storage/v1/object/sign/'), { timeout: 30_000 });
+    .waitForEvent('response', {
+      predicate: (response) => response.url().includes('/storage/v1/object/sign/'),
+      timeout: 30_000,
+    });
   await phonePage.getByRole('button', { name: 'Open statement' }).click();
   expect((await fetched).status()).toBe(200);
   await expect(phonePage.getByText('That statement could not be opened.')).toHaveCount(0);

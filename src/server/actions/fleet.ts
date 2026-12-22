@@ -14,7 +14,9 @@ import {
   normaliseVin,
 } from '@/domain/fleet';
 import { action } from '../action';
+import { ActionError } from '../errors';
 import * as fleet from '../services/fleet';
+import * as team from '../services/team';
 
 /**
  * Thin wrappers, nothing else (CLAUDE.md, Folders). No schema here carries a
@@ -78,9 +80,23 @@ const driverForm = z.object({
   type: z.enum(DRIVER_TYPES),
   status: z.enum(DRIVER_STATUSES).optional().default('active'),
   homeLocation: optionalText(120),
+  // A new driver only: where to send the driver app. Empty means later, from
+  // their page in Fleet.
+  appEmail: z
+    .union([z.literal(''), z.email('Enter a valid email address, or leave it empty.').max(254)])
+    .optional(),
 });
 
 export const saveDriver = action(driverForm, OFFICE, async (ctx, input) => {
+  const appEmail = input.id === undefined && input.appEmail ? input.appEmail : null;
+
+  // Asked before the driver is made: a refusal afterwards would leave a driver
+  // the office believes failed to save, and a second one when they try again.
+  if (appEmail !== null) {
+    const problem = await team.inviteProblem(ctx, appEmail, 'driver');
+    if (problem !== null) throw new ActionError(problem);
+  }
+
   const driverId = await fleet.saveDriver(ctx, {
     id: input.id,
     name: input.name,
@@ -89,9 +105,16 @@ export const saveDriver = action(driverForm, OFFICE, async (ctx, input) => {
     status: input.status,
     homeLocation: input.homeLocation,
   });
+  let invited: { email: string; emailed: boolean } | null = null;
+  if (appEmail !== null) {
+    const invitation = await team.invite(ctx, { email: appEmail, role: 'driver', driverId }, new Date());
+    invited = { email: invitation.email, emailed: invitation.emailed };
+    revalidatePath('/settings/team');
+  }
+
   revalidatePath('/fleet');
   revalidatePath(`/fleet/drivers/${driverId}`);
-  return { driverId };
+  return { driverId, invited };
 });
 
 export const archiveDriver = action(

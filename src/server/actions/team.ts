@@ -9,14 +9,24 @@ const invited = z.object({
   email: z.email('Enter a valid email address.').max(254),
   // An owner is not invited: the account that signs up is the owner.
   role: z.enum(['dispatcher', 'accounting', 'driver']),
+  // For a driver: which driver already typed into Fleet this login becomes.
+  // Left out, accepting makes a new driver named after the person.
+  driverId: z.uuid().optional(),
 });
 
 export const inviteMember = action(
   invited,
   ['owner'],
   async (ctx, input) => {
-    const invitation = await team.invite(ctx, input, new Date());
+    const invitation = await team.invite(
+      ctx,
+      { email: input.email, role: input.role, driverId: input.role === 'driver' ? input.driverId : null },
+      new Date(),
+    );
     revalidatePath('/settings/team');
+    if (input.role === 'driver' && input.driverId !== undefined) {
+      revalidatePath(`/fleet/drivers/${input.driverId}`);
+    }
     return invitation;
   },
   { limit: 'invite' },

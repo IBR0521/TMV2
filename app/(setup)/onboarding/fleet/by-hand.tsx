@@ -19,7 +19,7 @@ import type { DriverOption } from '../../../(office)/fleet/units/unit-form';
  * is the one rule. The only difference is where they go afterwards: here they
  * clear and stay, because somebody setting up has five more to add.
  */
-export function ByHand({ drivers }: { drivers: DriverOption[] }) {
+export function ByHand({ drivers, canInvite }: { drivers: DriverOption[]; canInvite: boolean }) {
   const router = useRouter();
   const again = () => router.refresh();
 
@@ -27,7 +27,7 @@ export function ByHand({ drivers }: { drivers: DriverOption[] }) {
     <>
       <Panel label="Add a driver">
         <PanelHeader title="Add a driver" />
-        <DriverForm andAnother={again} />
+        <DriverForm andAnother={again} canInvite={canInvite} />
       </Panel>
 
       <Panel label="Add a truck">

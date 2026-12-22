@@ -9,7 +9,7 @@ import {
 } from '@/ui';
 import { roleLabel } from '@/domain/roles';
 import { requireRole } from '@/server/guard';
-import { listInvitations, listTeam, type TeamMember } from '@/server/services/team';
+import { driversWithoutApp, listInvitations, listTeam, type TeamMember } from '@/server/services/team';
 import { InviteForm } from './invite-form';
 import { PendingInvitations } from './pending-invitations';
 
@@ -33,13 +33,16 @@ const COLUMNS: Column<TeamMember>[] = [
 ];
 
 /**
- * Invite by email with a role, and a copyable link for everyone — drivers
- * included, since nothing here sends an SMS (CLAUDE.md, rule 5). Email
- * delivery arrives with Resend in phase 5; until then the link is the invite.
+ * Invite by email with a role. The link is emailed and also shown to copy,
+ * drivers included, since nothing here sends an SMS (CLAUDE.md, rule 5).
  */
 export default async function TeamPage() {
   const ctx = await requireRole('settings', ['owner']);
-  const [members, invitations] = await Promise.all([listTeam(ctx), listInvitations(ctx)]);
+  const [members, invitations, drivers] = await Promise.all([
+    listTeam(ctx),
+    listInvitations(ctx),
+    driversWithoutApp(ctx),
+  ]);
 
   return (
     <>
@@ -50,7 +53,7 @@ export default async function TeamPage() {
 
       <Panel label="Invite someone">
         <PanelHeader title="Invite someone" />
-        <InviteForm />
+        <InviteForm drivers={drivers} />
       </Panel>
 
       <Panel label="People">
@@ -61,7 +64,7 @@ export default async function TeamPage() {
       <Panel label="Invited">
         <PanelHeader title="Invited" count={invitations.length} />
         {invitations.length === 0 ? (
-          <EmptyState title="No open invitations" hint="Invite someone and copy their link." />
+          <EmptyState title="No open invitations" hint="Invite someone: they get the link by email, and it shows here to copy." />
         ) : (
           <PendingInvitations invitations={invitations} />
         )}

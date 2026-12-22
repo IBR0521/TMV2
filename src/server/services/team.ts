@@ -1,18 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { appUrl } from '@/env';
-import { INVITATION_DAYS, invitationExpiresAt } from '@/domain/invitations';
+import { INVITATION_DAYS, invitationExpiresAt, invitationLetter } from '@/domain/invitations';
 import { canInviteRole, type Role } from '@/domain/roles';
 import type { Ctx, Session } from '../context';
 import { fail } from '../db/errors';
+import { emailSender } from '../email';
 import { ActionError } from '../errors';
 import * as audit from './audit';
 
 /**
  * The team: who is in this company, and who has been invited.
  *
- * Invitations are links, not messages. Phase 1 shows the link to copy for
- * every role; Resend sends it by email from phase 5, and nothing here will
- * ever send an SMS (CLAUDE.md, rule 5).
+ * An invitation is a link. It is emailed to the person through Resend and
+ * also shown to the office to copy, because a dispatcher reaches a driver by
+ * text as often as by email. Nothing here will ever send an SMS (CLAUDE.md,
+ * rule 5).
  */
 export type TeamMember = {
   membershipId: string;
@@ -75,26 +77,87 @@ export async function listInvitations(ctx: Ctx): Promise<Invitation[]> {
   }));
 }
 
+/** An invitation just made, and whether its email actually left. */
+export type Invited = Invitation & { emailed: boolean };
+
+/**
+ * Why this email cannot be invited, before anything is written.
+ *
+ * Asked first by the driver form, which makes a driver and then invites them:
+ * a refusal after the driver exists would leave the office with a driver they
+ * think failed to save, and a second one when they press Add again.
+ */
+export async function inviteProblem(ctx: Ctx, rawEmail: string, role: Role): Promise<string | null> {
+  if (!canInviteRole(ctx.role, role)) return 'Only the owner can invite people.';
+
+  const email = rawEmail.trim().toLowerCase();
+
+  const [alreadyHere, alreadyAsked] = await Promise.all([
+    ctx.db
+      .from('memberships')
+      .select('id, users!inner(email)')
+      .eq('company_id', ctx.companyId)
+      .eq('users.email', email)
+      .limit(1)
+      .maybeSingle(),
+    ctx.db
+      .from('invitations')
+      .select('id')
+      .eq('company_id', ctx.companyId)
+      .eq('email', email)
+      .eq('status', 'pending')
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (alreadyHere.data) return `${email} is already on the team.`;
+  if (alreadyAsked.data) return `${email} has already been invited.`;
+  return null;
+}
+
+/**
+ * Why this driver cannot be sent a link: they have the app already, or one is
+ * already out. One driver row, one login (20261129000300).
+ */
+async function driverProblem(ctx: Ctx, driverId: string): Promise<string | null> {
+  const [signedIn, linkOut] = await Promise.all([
+    ctx.db
+      .from('memberships')
+      .select('id')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .eq('status', 'active')
+      .limit(1)
+      .maybeSingle(),
+    ctx.db
+      .from('invitations')
+      .select('id')
+      .eq('company_id', ctx.companyId)
+      .eq('driver_id', driverId)
+      .eq('status', 'pending')
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (signedIn.data) return 'That driver already has the app.';
+  if (linkOut.data) return 'That driver already has a link waiting. Copy it from their page in Fleet.';
+  return null;
+}
+
 export async function invite(
   ctx: Ctx,
   input: { email: string; role: Role; driverId?: string | null },
   now: Date,
-): Promise<Invitation> {
-  if (!canInviteRole(ctx.role, input.role)) {
-    throw new ActionError('Only the owner can invite people.');
-  }
-
+): Promise<Invited> {
   const email = input.email.trim().toLowerCase();
 
-  const alreadyHere = await ctx.db
-    .from('memberships')
-    .select('id, users!inner(email)')
-    .eq('company_id', ctx.companyId)
-    .eq('users.email', email)
-    .maybeSingle();
+  const problem = await inviteProblem(ctx, email, input.role);
+  if (problem !== null) throw new ActionError(problem);
 
-  if (alreadyHere.data) {
-    throw new ActionError(`${email} is already on the team.`);
+  const driverId = input.role === 'driver' ? (input.driverId ?? null) : null;
+  if (driverId !== null) {
+    const taken = await driverProblem(ctx, driverId);
+    if (taken !== null) throw new ActionError(taken);
   }
 
   // 43 url-safe characters: the whole link is the secret.
@@ -109,7 +172,7 @@ export async function invite(
       role: input.role,
       // Which driver row this login becomes, for an invitation sent from the
       // Fleet screen. Accepting it is what links the two (phase 4a).
-      driver_id: input.role === 'driver' ? (input.driverId ?? null) : null,
+      driver_id: driverId,
       token,
       expires_at: expiresAt.toISOString(),
       invited_by: ctx.userId,
@@ -123,7 +186,15 @@ export async function invite(
     action: 'invitation.created',
     subjectType: 'invitation',
     subjectId: data.id,
-    after: { email, role: input.role },
+    after: { email, role: input.role, driver_id: driverId },
+  });
+
+  const link = inviteLink(data.token);
+  const emailed = await emailInvitation(ctx, {
+    email,
+    role: data.role,
+    link,
+    expiresAt: new Date(data.expires_at),
   });
 
   return {
@@ -131,8 +202,82 @@ export async function invite(
     email: data.email,
     role: data.role,
     expiresAt: data.expires_at,
-    link: inviteLink(data.token),
+    link,
+    emailed,
   };
+}
+
+/**
+ * Send the link by email. A failure here does not undo the invitation: the
+ * link is on screen to copy either way, and the office is told which it was.
+ */
+async function emailInvitation(
+  ctx: Ctx,
+  input: { email: string; role: Role; link: string; expiresAt: Date },
+): Promise<boolean> {
+  if (input.role === 'owner') return false;
+
+  const { data: company } = await ctx.db
+    .from('companies')
+    .select('name')
+    .eq('id', ctx.companyId)
+    .maybeSingle();
+
+  const letter = invitationLetter({
+    company: company?.name ?? 'Your carrier',
+    role: input.role,
+    email: input.email,
+    link: input.link,
+    expiresAt: input.expiresAt,
+  });
+
+  const sent = await emailSender().send({ to: input.email, ...letter, attachments: [] });
+  // The stand-in answers "ok" without sending, so it does not count as emailed.
+  return sent.ok && sent.by !== 'stand-in';
+}
+
+/**
+ * Drivers who could still be sent a link: not archived, no login, no link
+ * already out. Settings offers these when someone is invited as a driver, so
+ * the login joins the driver the office already typed in instead of making a
+ * second one with the same name.
+ */
+export type DriverChoice = { id: string; name: string };
+
+export async function driversWithoutApp(ctx: Ctx): Promise<DriverChoice[]> {
+  const [drivers, logins, links] = await Promise.all([
+    ctx.db
+      .from('drivers')
+      .select('id, name')
+      .eq('company_id', ctx.companyId)
+      .is('archived_at', null)
+      .order('name', { ascending: true }),
+    ctx.db
+      .from('memberships')
+      .select('driver_id')
+      .eq('company_id', ctx.companyId)
+      .eq('status', 'active')
+      .not('driver_id', 'is', null),
+    ctx.db
+      .from('invitations')
+      .select('driver_id')
+      .eq('company_id', ctx.companyId)
+      .eq('status', 'pending')
+      .not('driver_id', 'is', null),
+  ]);
+
+  if (drivers.error) fail(drivers.error, 'The drivers could not be read.');
+  if (logins.error) fail(logins.error, 'The drivers could not be read.');
+  if (links.error) fail(links.error, 'The drivers could not be read.');
+
+  const taken = new Set<string>([
+    ...logins.data.map((row) => row.driver_id as string),
+    ...links.data.map((row) => row.driver_id as string),
+  ]);
+
+  return drivers.data
+    .filter((driver) => !taken.has(driver.id))
+    .map((driver) => ({ id: driver.id, name: driver.name }));
 }
 
 export async function revokeInvitation(ctx: Ctx, invitationId: string): Promise<void> {

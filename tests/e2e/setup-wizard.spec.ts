@@ -142,3 +142,47 @@ test('the borrowed forms do not walk an owner out of setup', async ({ page }) =>
   // for; somebody with no trucks to type in should still see the way on.
   await expect(page.getByRole('link', { name: 'Next: customers' })).toBeVisible();
 });
+
+/**
+ * Found by the owner on the live site, 22 December 2026: a driver typed in
+ * during setup could not be given the app. The form had no email, and the
+ * team step's invite made a second driver instead of linking the first.
+ */
+test('drivers typed in during setup get the app, and the team step invites the same driver', async ({
+  page,
+}) => {
+  const owner = uniqueAccount('appinvite');
+  await signUp(page, owner.email, owner.name);
+  await page.getByLabel('Carrier name').fill(`App Invite Freight ${owner.tag}`);
+  await page.getByRole('button', { name: 'Next: your fleet' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/fleet$/);
+
+  // One driver with an email: the invite goes with them.
+  const luisEmail = `luis-${owner.tag}@invite.test`;
+  await page.getByLabel('Driver name').fill('Luis Ortega');
+  await page.getByLabel('Email for the driver app').fill(luisEmail);
+  await page.getByRole('button', { name: 'Add driver' }).click();
+  // No Resend key where the tests run, so the link is ready to copy, not sent.
+  await expect(page.getByText(`Copy the driver app link for ${luisEmail}`)).toBeVisible();
+  await expect(page.getByLabel('Email for the driver app')).toHaveValue('');
+
+  // One without: invited later, from the team step.
+  await page.getByLabel('Driver name').fill('Dana Whitfield');
+  await page.getByRole('button', { name: 'Add driver' }).click();
+  await expect(page.getByRole('region', { name: 'Your fleet so far' })).toContainText('Dana Whitfield');
+
+  await page.getByRole('link', { name: 'Next: customers' }).click();
+  await page.getByRole('link', { name: 'Next: your team' }).click();
+  await expect(page).toHaveURL(/\/onboarding\/team$/);
+
+  await page.getByLabel('Role').selectOption('driver');
+  const which = page.getByLabel('Which driver');
+  // Luis already has a link out; Dana is the one still waiting.
+  await expect(which.locator('option')).toHaveText(['Dana Whitfield', 'Someone new (adds a driver to Fleet)']);
+
+  const danaEmail = `dana-${owner.tag}@invite.test`;
+  await page.getByLabel('Email to invite').fill(danaEmail);
+  await page.getByRole('button', { name: 'Invite' }).click();
+  await expect(page.getByText(`Copy the link for ${danaEmail} below`)).toBeVisible();
+  await expect(page.getByText(danaEmail).last()).toBeVisible();
+});

@@ -30,3 +30,64 @@ export function invitationProblem(invitation: InvitationState, now: Date): strin
   if (!isInvitationUsable(invitation, now)) return 'This invitation has expired.';
   return null;
 }
+
+/**
+ * The email that carries an invitation.
+ *
+ * Until December 2026 an invitation was only a link on a screen, for the
+ * office to copy into a text message. A carrier setting up did not know that,
+ * typed their drivers in, and waited for them to turn up in the app. Now the
+ * link also arrives by email; the copy button stays, because a dispatcher
+ * still reaches a driver by text more often than not.
+ *
+ * Plain text, like the invoice email: it is read on a phone in a truck cab.
+ */
+export type InvitationLetterInput = {
+  company: string;
+  role: 'dispatcher' | 'accounting' | 'driver';
+  email: string;
+  link: string;
+  expiresAt: Date;
+};
+
+const ROLE_WORDS: Record<InvitationLetterInput['role'], string> = {
+  dispatcher: 'a dispatcher',
+  accounting: 'accounting',
+  driver: 'a driver',
+};
+
+export function invitationLetter(input: InvitationLetterInput): { subject: string; body: string } {
+  const until = input.expiresAt.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  if (input.role === 'driver') {
+    return {
+      subject: `${input.company} added you to the TruckMates driver app`,
+      body: [
+        `${input.company} dispatches with TruckMates. Open this link on your phone to see your loads, send paperwork and mark stops:`,
+        '',
+        input.link,
+        '',
+        `Sign up with this email address (${input.email}). The link works until ${until}.`,
+        '',
+        'If you were not expecting this, you can ignore it.',
+      ].join('\n'),
+    };
+  }
+
+  return {
+    subject: `${input.company} invited you to TruckMates`,
+    body: [
+      `${input.company} invited you to TruckMates as ${ROLE_WORDS[input.role]}. Open this link to join:`,
+      '',
+      input.link,
+      '',
+      `Sign up with this email address (${input.email}). The link works until ${until}.`,
+      '',
+      'If you were not expecting this, you can ignore it.',
+    ].join('\n'),
+  };
+}

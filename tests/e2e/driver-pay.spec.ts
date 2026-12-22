@@ -142,6 +142,18 @@ test('a week of work becomes pay the driver can read', async ({ browser }) => {
   await expect(phonePage.getByText('Approved')).toBeVisible();
   await expect(phonePage.getByRole('button', { name: 'Open statement' })).toBeVisible();
 
+  // And pressing it opens the PDF. Until 22 December 2026 this test stopped
+  // at the button, and on the live site the button answered "That statement
+  // could not be opened": drivers could not read the file.
+  // A headless browser downloads a PDF rather than showing it, so what is
+  // watched is the signed link being fetched, and that it answered.
+  const fetched = phonePage
+    .context()
+    .waitForEvent('response', (response) => response.url().includes('/storage/v1/object/sign/'), { timeout: 30_000 });
+  await phonePage.getByRole('button', { name: 'Open statement' }).click();
+  expect((await fetched).status()).toBe(200);
+  await expect(phonePage.getByText('That statement could not be opened.')).toHaveCount(0);
+
   // And a line they do not recognise goes back to the office, without
   // changing a figure.
   await phonePage.getByRole('button', { name: 'Question this' }).first().click();

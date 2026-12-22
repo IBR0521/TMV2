@@ -1,5 +1,46 @@
 # Progress
 
+## Tracking survives the app being swiped away and the phone restarting
+
+**Status: done, PR open.** 22 December 2026, the owner's next ask after the
+background fix: track like Life360 does. The plugin could not: it hands each
+reading to the page and stops its service when the page goes, which is what
+swiping the app away does, and nothing started it after a restart.
+
+- **Our own service** (`android/.../tracking/TrackingService.java`): Android's
+  fused location, the same buffer and timings as the browser
+  (25 m, 90 s "still here", one request a minute), and the request to
+  `/api/driver/position` itself, signed with the app's own session cookie
+  from the WebView's store, refreshed cookies written back. Nothing in it
+  needs the page.
+- **After a restart or an update** (`TrackingBoot.java`): starts again if it
+  was on, but only with "Allow all the time"; Android refuses location to a
+  service started that way otherwise. The app explains this once (and again
+  after a week if refused) before opening Android's settings for it.
+- **When it stops:** the endpoint now answers `onLoad`, whether the driver
+  has a load dispatched or in transit, and the service stops itself when it
+  is false; also on signing out (straight away from Me, or at the next
+  request when the server no longer knows the driver). Opening the app starts
+  it again. A driver between loads is not the office's to follow.
+- The background-geolocation plugin is gone, and with it last fix's
+  legacy-bridge setting and native posting from the page, which only existed
+  for it.
+- Checked on the Android 16 emulator against this branch: swiped away with
+  "Clear all", readings every minute for four minutes along a route; rebooted
+  with "Allow all the time", the service came back without the app being
+  opened and readings arrived every minute; signed out from Me, the service
+  stopped. `tests/rls/positions.test.ts` covers `onLoad` both ways.
+
+### Worth knowing
+
+- The install file and the site have to match: an install file from before
+  this change has no tracking service to talk to, and one from after it has
+  no plugin for an older site. Install the new file after the deploy.
+- "Allow all the time" needs a Play Store declaration (a background-location
+  form and a short video) when the app goes on the store.
+- A phone maker's own battery saver can still stop any of this; the driver
+  sets TruckMates to "Unrestricted" if it does.
+
 ## The Android app keeps tracking in the background
 
 **Status: done, PR open.** 22 December 2026. Found by the owner on their own

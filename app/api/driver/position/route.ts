@@ -86,8 +86,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const { kept, noticed } = await record(asDriver(ctx), parsed.data.fixes);
-    return NextResponse.json({ kept, noticed });
+    const { kept, noticed, onLoad } = await record(asDriver(ctx), parsed.data.fixes);
+    return NextResponse.json({ kept, noticed, onLoad });
   } catch (problem) {
     if (problem instanceof ActionError) {
       return NextResponse.json({ error: problem.message }, { status: 400 });

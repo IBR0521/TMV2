@@ -19,6 +19,7 @@ import { COMPLIANCE_KINDS, complianceKindLabel, type ComplianceKind } from '@/do
 import type { DriverLoad } from '@/domain/driver';
 import { alertState, standalone, turnOffAlerts, turnOnAlerts, type AlertState } from '@/driver/alerts';
 import { photoFrom } from '@/driver/camera';
+import { stopTracking } from '@/driver/position';
 import { signOut } from '@/server/actions/session';
 import { useInstallOffer } from '@/driver/install';
 import { useDriver } from '@/driver/use-driver';
@@ -135,6 +136,7 @@ export function MeScreen({
             disabled={busy || !ready}
             onClick={() =>
               startTransition(async () => {
+                await stopTracking();
                 await signOut({});
                 router.replace('/login?next=%2Fd');
                 router.refresh();

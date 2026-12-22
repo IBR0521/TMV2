@@ -1,8 +1,24 @@
 # Progress
 
+## The live site moves from Sydney to Virginia
+
+**Status: in progress.** 22 December 2026. The database (Supabase,
+ap-southeast-2) and the website's functions (Vercel, syd1) both ran in
+Sydney, so every page a US carrier opened went to Australia and back. The
+owner decided on 15 December to move to the US and, with only their own test
+companies on the live site, chose a fresh start over copying them.
+
+- A new Supabase project in East US (North Virginia), every migration applied
+  from empty, the job queue installed, and the auth settings of the Sydney
+  project redone by hand: custom SMTP through Resend, emails 30 an hour,
+  passwords at least 8 characters, the site and redirect URLs, the six email
+  templates word for word.
+- `vercel.json`: functions in `iad1` (Washington, D.C.), beside the database.
+- The Sydney project is left as it was, as a fallback, until the owner
+  deletes it.
 ## Founding carriers get their six months, and no trial ends at a dead button
 
-**Status: built, not merged. One migration.** 22 December 2026. Every
+**Status: merged (#64). Its migration is applied with the move to Virginia.** 22 December 2026. Every
 carrier who signed up got 14 days. On day 14 the account went read-only and
 said "Pick a plan in Settings", beside a "Pick a plan" button that was switched
 off, because paying (Paddle, phase 8b) is not on yet: a carrier had no way to

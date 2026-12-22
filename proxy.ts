@@ -78,7 +78,7 @@ export default async function proxy(request: NextRequest) {
 export const config = {
   /*
    * Not /privacy or /terms: they need no session and keep nobody
-   * out, and running this first sent every visit to the server in Sydney
+   * out, and running this first sent every visit to the app's own server
    * instead of serving them ready-made from the nearest edge. The home page
    * stays covered: it sends a signed-in visitor straight to the app, and
    * needs a fresh session to know.

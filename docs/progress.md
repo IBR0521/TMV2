@@ -1,5 +1,15 @@
 # Progress
 
+## A same-day run is not called late
+
+**Status: built, not merged. No migration.** 22 December 2026. Found while
+re-filming: a 249-mile run, Atlanta 08:00 to Nashville 14:00, showed
+"Misses its deadline · gets there about 19:51". src/domain/deadline.ts drove
+every leg at 550 miles per 24 hours, about 23 mph. It now drives at 50 mph
+with a 10-hour rest after every 11 hours of driving (driveHours), which
+agrees with 550 miles a day over a long haul and gets a short one there the
+same day.
+
 ## Fifteen things a reviewer's pass over the how-to videos found
 
 **Status: built, not merged. One migration

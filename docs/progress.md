@@ -1,5 +1,40 @@
 # Progress
 
+## A delivered load stays on the phone until its paperwork is in
+
+**Status: done, PR open.** 22 December 2026. Found by the owner on the live
+site: the moment the load turned delivered, the driver app said "Nothing
+assigned to you", and the POD and BOL had nowhere to go. Both phone screens
+(Loads and Capture) only ever looked at loads not yet delivered, and the
+comment on `myLoads` promising otherwise was not true on the phone.
+
+- The Loads screen lists delivered loads under "Delivered" with what is
+  missing ("Send the signed POD and the BOL…", or "The POD is in…") and a
+  Send paperwork button that opens Capture on that load.
+- Capture files photographs on the load being run or a delivered one, and
+  asks which when there is a choice. On a delivered load it starts at POD.
+- Which delivered loads stay (`delivered()` in `src/domain/driver.ts`): any
+  still missing a POD, any with a photograph sent back, and anything
+  delivered in the last day; nothing older than 14 days, the window the
+  driver's website already nags about a missing POD in.
+- "Take it again" requests now show for delivered loads too, not only for
+  the load being run.
+- The server sends the phone only the last 14 days of delivered loads
+  (`myLoads(ctx, { forPhone: true })`); the driver's website keeps the whole
+  history as before.
+- Tests: `tests/domain/driver.test.ts` (which loads stay) and a new
+  driver-paperwork e2e (delivered → still on the phone → POD sent from it →
+  "The POD is in").
+
+### Also asked: Driver pay was empty
+Not a bug, but confusing. The load page's driver pay is an estimate from the
+carrier's rates per mile in Settings. Statements are built per week, after
+the week closes (Sunday for BHK), and "Build this week" with no date builds
+the week that just ended, so a load delivered on Tuesday shows nowhere yet.
+The test driver also has no pay rate of their own (Fleet → driver → Pay),
+which the statement needs. Worth a follow-up: say on Driver pay what this
+week holds so far, and which drivers have no pay rate.
+
 ## The office sees what the driver did without reloading
 
 **Status: done, PR open.** 22 December 2026. Found by the owner on the live

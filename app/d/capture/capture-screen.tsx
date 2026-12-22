@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Button,
   ChecklistRow,
@@ -12,7 +13,7 @@ import {
   Notice,
   Select,
 } from '@/ui';
-import { currentLoad, nextStop, type DriverLoad } from '@/domain/driver';
+import { nextStop, paperworkLoads, type DriverLoad } from '@/domain/driver';
 import { PHOTO_KINDS, photoKindLabel, type PhotoKind } from '@/domain/photo';
 import { photoFrom } from '@/driver/camera';
 import { useDriver } from '@/driver/use-driver';
@@ -44,12 +45,29 @@ export function CaptureScreen({
   const [busy, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
 
-  const load = currentLoad(driver.loads);
-  const stop = load === null ? null : nextStop(load);
+  // The load being run, then the ones just delivered, which stay on the phone
+  // for their paperwork (src/domain/driver.ts). "Send paperwork" on a
+  // delivered load opens this screen with ?load= naming it.
+  const choices = paperworkLoads(driver.loads, new Date());
+  const asked = useSearchParams().get('load');
+  const [chosen, setChosen] = useState<string | null>(asked);
+  // Pages already taken belong to the load they were taken for.
+  const draftFor = driver.capture?.subject === 'load' ? driver.capture.loadId : null;
+  const load =
+    choices.find((one) => one.id === (draftFor ?? chosen)) ?? choices[0] ?? null;
+  const stop = load === null || load.status === 'delivered' ? null : nextStop(load);
 
-  // At a delivery the thing in a driver's hand is the POD; everywhere else it
-  // is the bill of lading. They can change it.
-  const [kind, setKind] = useState<PhotoKind>(stop?.type === 'delivery' ? 'pod' : 'bol');
+  // At a delivery, or after it, the thing in a driver's hand is the POD;
+  // everywhere else it is the bill of lading. They can change it.
+  const [kind, setKind] = useState<PhotoKind>(
+    load?.status === 'delivered' || stop?.type === 'delivery' ? 'pod' : 'bol',
+  );
+
+  function choose(id: string) {
+    setChosen(id);
+    const next = choices.find((one) => one.id === id);
+    if (next?.status === 'delivered') setKind('pod');
+  }
 
   function take(file: File | null) {
     if (file === null || load === null) return;
@@ -75,8 +93,8 @@ export function CaptureScreen({
         <DriverCard label="Nothing to send">
           <div className="font-medium">No load to put paperwork on</div>
           <DriverCaption>
-            Photographs are filed against the load you are running. When dispatch puts you on one,
-            send its paperwork from here.
+            Photographs are filed against the load you are running, or one you delivered in the last
+            few days. When dispatch puts you on one, send its paperwork from here.
           </DriverCaption>
         </DriverCard>
       </DriverScreen>
@@ -137,6 +155,20 @@ export function CaptureScreen({
       )}
 
       <DriverCard label="What you are sending">
+        {choices.length > 1 && driver.capture === null ? (
+          <div className="mb-3.5">
+            <Field label="Load">
+              <Select value={load.id} aria-label="Load" onChange={(event) => choose(event.target.value)}>
+                {choices.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {`Load #${one.loadNumber}${one.status === 'delivered' ? ' · delivered' : ''}`}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        ) : null}
+
         {driver.capture !== null ? (
           <DriverCaption>
             Adding pages to a {photoKindLabel(sending).toLowerCase()}. Send it, or start again, to

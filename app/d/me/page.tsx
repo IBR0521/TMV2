@@ -23,7 +23,7 @@ export default async function MePage() {
   const [company, paperwork, loads] = await Promise.all([
     getCompany(ctx),
     myPaperwork(driver, today),
-    myLoads(driver),
+    myLoads(driver, { forPhone: true }),
   ]);
 
   return (

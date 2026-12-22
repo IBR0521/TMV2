@@ -25,7 +25,7 @@ export default async function DriverPage() {
   // A driver login linked to no driver: say so, rather than loop through sign-in.
   if (ctx.driverId === null) return <NotLinked ctx={ctx} />;
 
-  const loads = await myLoads(asDriver(ctx));
+  const loads = await myLoads(asDriver(ctx), { forPhone: true });
 
   return (
     <LoadsScreen initial={loads} now={new Date().toISOString()} companyId={ctx.companyId} />

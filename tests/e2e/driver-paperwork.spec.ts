@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
+import { adminDb } from '../support/supabase';
 import { signUp, uniqueAccount } from './support/accounts';
 import { arrangeALoad, inviteTheDriver, pageJpeg, workTheStop } from './support/driver';
 
@@ -198,6 +199,64 @@ test('a photograph nobody can read is sent back to the driver', async ({ browser
       timeout: 5_000,
     });
   }).toPass({ timeout: 90_000 });
+
+  await office.close();
+  await phone.close();
+});
+
+/**
+ * Found by the owner on the live site, 22 December 2026: once the load was
+ * delivered the phone said "Nothing assigned to you", and the POD and BOL had
+ * nowhere to go. A delivered load now stays on the phone while its POD is
+ * missing, with a way to send it.
+ */
+test('a delivered load stays on the phone until its paperwork is sent', async ({ browser }) => {
+  const { office, officePage, phone, phonePage } = await aDriverOnTheRoad(browser);
+
+  // Both stops worked, nothing photographed.
+  await workTheStop(phonePage);
+  await expect(phonePage.getByText('Stop 2 of 2 · Delivery')).toBeVisible({ timeout: 30_000 });
+  await workTheStop(phonePage);
+
+  // The office marks it delivered, as it would from the load page. Written
+  // straight to the load so this test is about the phone, not that button.
+  const admin = adminDb();
+  const { data: driverRow } = await admin.from('drivers').select('id').eq('name', 'Dee Baker').order('created_at', { ascending: false }).limit(1).single();
+  const { data: load } = await admin.from('loads').select('id, load_number').eq('driver_id', driverRow!.id).single();
+  await admin.from('loads').update({ status: 'delivered', delivered_at: new Date().toISOString() }).eq('id', load!.id);
+
+  // The phone still shows it, says what is missing, and offers the way.
+  await expect(async () => {
+    await phonePage.goto('/d');
+    await expect(phonePage.getByText(`Load #${load!.load_number} is delivered`)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(phonePage.getByText('Nothing assigned to you')).toHaveCount(0);
+  await expect(phonePage.getByText(/Send the signed POD and the BOL/)).toBeVisible();
+
+  await phonePage.getByRole('link', { name: 'Send paperwork' }).click();
+  await expect(phonePage.getByText(`Proof of delivery · Load #${load!.load_number}`)).toBeVisible();
+
+  await phonePage.getByLabel('Photograph it').setInputFiles(pageJpeg());
+  await expect(phonePage.getByText('Page 1')).toBeVisible({ timeout: 30_000 });
+  await phonePage.getByRole('button', { name: 'Send it' }).click();
+  await expect(phonePage.getByText('Page 1')).toBeHidden({ timeout: 60_000 });
+  await expect(phonePage.getByText(/waiting/)).toBeHidden({ timeout: 60_000 });
+
+  // It reached the office, on that load.
+  await expect(async () => {
+    const { count } = await admin
+      .from('documents')
+      .select('id', { count: 'exact', head: true })
+      .eq('load_id', load!.id)
+      .eq('kind', 'pod');
+    expect(count).toBe(1);
+  }).toPass({ timeout: 90_000 });
+
+  // And the phone now says the POD is in.
+  await expect(async () => {
+    await phonePage.goto('/d');
+    await expect(phonePage.getByText('The POD is in.', { exact: false })).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
 
   await office.close();
   await phone.close();

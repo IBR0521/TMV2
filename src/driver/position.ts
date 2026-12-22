@@ -1,17 +1,17 @@
-import { CapacitorHttp, registerPlugin } from '@capacitor/core';
-import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
+import { type PluginListenerHandle, registerPlugin } from '@capacitor/core';
 import type { Fix } from '@/domain/geofence';
 
 /**
  * Telling the office where the truck is, without anybody typing it.
  *
- * Two ways in, one way out. On a phone running the installed Android app the
- * readings come from Android's own location service, which keeps going with
- * the screen off — that is the whole reason the app was wrapped natively. In a
- * browser they come from the page, which the specification only allows to read
- * a position while it is visible. The browser version is therefore partial and
- * honest about it: better than nothing at a dock, where the driver has the app
- * open to photograph paperwork anyway.
+ * Two ways. In the installed Android app a service of our own does all of it
+ * (android/app/src/main/java/com/truckmates/driver/tracking): Android's
+ * location, the buffer and the request, so it carries on with the screen off,
+ * with the app swiped away and after the phone restarts, until the server says
+ * the driver has no load on the go. This file only starts it. In a browser the
+ * page does it, which the specification only allows while the page is
+ * visible: partial, and honest about it — better than nothing at a dock, where
+ * the driver has the app open to photograph paperwork anyway.
  *
  * Nothing here decides anything. It collects readings and posts them; what
  * they mean for the load is worked out on the server, in one place, where the
@@ -19,17 +19,17 @@ import type { Fix } from '@/domain/geofence';
  */
 const ENDPOINT = '/api/driver/position';
 
-const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>(
-  'BackgroundGeolocation',
-);
+/** The installed app's tracking service: tracking/TrackingPlugin.java. */
+type TrackingPlugin = {
+  start(options: { origin: string }): Promise<{ always: boolean }>;
+  stop(): Promise<void>;
+  addListener(
+    event: 'noticed',
+    heard: (event: { stopIds: string[] }) => void,
+  ): Promise<PluginListenerHandle>;
+};
 
-/**
- * How far the truck has to move before the phone bothers reporting. Twenty-five
- * metres is a truck's length and a half: enough that a phone sitting in a
- * cradle at a dock stops sending the same spot over and over, little enough
- * that pulling off a lot is noticed.
- */
-const MOVED_METRES = 25;
+const Tracking = registerPlugin<TrackingPlugin>('Tracking');
 
 /** Hold readings this long before sending, so a drive is one request a minute. */
 const HOLD_MS = 60_000;
@@ -70,28 +70,8 @@ function native(): boolean {
   return capacitor?.isNativePlatform?.() === true;
 }
 
-/**
- * Send a batch of readings.
- *
- * In the installed app through Android's own HTTP client, not the page's
- * fetch: after five minutes in the background Android throttles requests the
- * page makes, so readings piled up on the phone while the truck drove on (the
- * background-geolocation README, its issue 14). Capacitor's native requests
- * use the page's cookie store, so the driver's session goes with them and the
- * endpoint needs nothing new.
- */
+/** Send a batch of readings from the page. */
 async function post(fixes: readonly Fix[]): Promise<Sent> {
-  if (native()) {
-    const response = await CapacitorHttp.post({
-      url: new URL(ENDPOINT, globalThis.location.origin).toString(),
-      headers: { 'content-type': 'application/json' },
-      data: { fixes },
-    });
-    if (response.status < 200 || response.status >= 300) throw new Error(String(response.status));
-    const body = (typeof response.data === 'string' ? JSON.parse(response.data) : response.data) as Partial<Sent>;
-    return { kept: body.kept ?? 0, noticed: body.noticed ?? [] };
-  }
-
   const response = await fetch(ENDPOINT, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -131,6 +111,8 @@ async function askToNotify(): Promise<void> {
 export async function watchWhereIAm(
   onNoticed?: (stopIds: readonly string[]) => void,
 ): Promise<Watching> {
+  if (native()) return watchNatively(onNoticed);
+
   const held: Fix[] = [];
   let lastSentAt = 0;
   let sending = false;
@@ -177,48 +159,6 @@ export async function watchWhereIAm(
     take({ ...latest, at: new Date().toISOString() });
   }, STILL_HERE_MS);
 
-  if (native()) {
-    await askToNotify();
-
-    const id = await BackgroundGeolocation.addWatcher(
-      {
-        /**
-         * Naming a background message is what makes Android keep the service
-         * alive with the screen off, and it is the notification the driver
-         * sees while it does. It says what it is for, because a notification
-         * a driver does not understand is a notification a driver turns off.
-         */
-        backgroundTitle: 'TruckMates',
-        backgroundMessage: 'Telling the office where the truck is.',
-        requestPermissions: true,
-        stale: false,
-        distanceFilter: MOVED_METRES,
-      },
-      (location, error) => {
-        if (error !== undefined || location === undefined) return;
-
-        take({
-          at: new Date(location.time ?? Date.now()).toISOString(),
-          lat: location.latitude,
-          lng: location.longitude,
-          accuracyM: location.accuracy,
-        });
-      },
-    );
-
-    return {
-      stop: () => {
-        stopped = true;
-        clearInterval(stillHere);
-        // Swallowed on purpose: the only way this fails is the watcher
-        // already being gone, and Capacitor logs a rejected plugin call to
-        // the console whether anybody cares or not — which in development
-        // puts a red error over the driver's screen for a non-event.
-        void BackgroundGeolocation.removeWatcher({ id }).catch(() => undefined);
-      },
-    };
-  }
-
   // The browser. Only while the page is showing, because that is all a page
   // is allowed; the driver app is open at a dock, which is where it matters
   // most.
@@ -255,4 +195,44 @@ export async function watchWhereIAm(
       document.removeEventListener('visibilitychange', onHidden);
     },
   };
+}
+
+/**
+ * The installed app: hand it to the service, and listen while the app is open.
+ *
+ * Stopping here only stops listening. The screen going away is the driver
+ * closing the app or changing tab, not asking to stop being tracked; the
+ * service stops itself when the server says there is no load on the go, or
+ * on signing out.
+ */
+async function watchNatively(
+  onNoticed?: (stopIds: readonly string[]) => void,
+): Promise<Watching> {
+  await askToNotify();
+
+  const heard = await Tracking.addListener('noticed', (event) => onNoticed?.(event.stopIds));
+
+  // Again whenever the app comes back to the front: a load may have been
+  // dispatched while it sat in the background, and starting twice is harmless.
+  const start = (): void => {
+    void Tracking.start({ origin: globalThis.location.origin }).catch(() => undefined);
+  };
+  const onShown = (): void => {
+    if (document.visibilityState === 'visible') start();
+  };
+  start();
+  document.addEventListener('visibilitychange', onShown);
+
+  return {
+    stop: () => {
+      document.removeEventListener('visibilitychange', onShown);
+      void heard.remove();
+    },
+  };
+}
+
+/** Signing out: stop now, rather than at the service's next request. */
+export async function stopTracking(): Promise<void> {
+  if (!native()) return;
+  await Tracking.stop().catch(() => undefined);
 }

@@ -35,6 +35,14 @@ export type Recorded = {
   kept: number;
   /** The facts the geofence made, if any: ids of arrivals and departures. */
   noticed: string[];
+  /**
+   * Whether this driver has a load on the go (dispatched or in transit).
+   *
+   * The installed app keeps tracking with the app closed and after a restart,
+   * and this is what tells it to stop: a driver between loads is not the
+   * office's to follow. Opening the app with a load on the go starts it again.
+   */
+  onLoad: boolean;
 };
 
 type StopRow = {
@@ -47,7 +55,7 @@ type StopRow = {
 };
 
 export async function record(ctx: DriverCtx, fixes: readonly Fix[]): Promise<Recorded> {
-  if (fixes.length === 0) return { kept: 0, noticed: [] };
+  if (fixes.length === 0) return { kept: 0, noticed: [], onLoad: await onALoad(ctx) };
 
   const rows = fixes.map((fix) => ({
     company_id: ctx.companyId,
@@ -68,8 +76,20 @@ export async function record(ctx: DriverCtx, fixes: readonly Fix[]): Promise<Rec
 
   if (error) fail(error, 'That position could not be recorded.');
 
-  const noticed = await noticeArrivals(ctx);
-  return { kept: data?.length ?? 0, noticed };
+  const [noticed, onLoad] = await Promise.all([noticeArrivals(ctx), onALoad(ctx)]);
+  return { kept: data?.length ?? 0, noticed, onLoad };
+}
+
+async function onALoad(ctx: DriverCtx): Promise<boolean> {
+  const { count, error } = await ctx.db
+    .from('loads')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', ctx.companyId)
+    .eq('driver_id', ctx.driverId)
+    .in('status', ['dispatched', 'in_transit']);
+
+  if (error) fail(error, 'Your loads could not be read.');
+  return (count ?? 0) > 0;
 }
 
 /**

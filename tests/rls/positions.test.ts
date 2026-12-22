@@ -117,7 +117,7 @@ async function factsOnTheStop(): Promise<{ kind: string; happened_at: string }[]
 
 describe('a phone reporting where it is', () => {
   it('records nothing from an empty batch', async () => {
-    expect(await record(asDriver(ctx), [])).toEqual({ kept: 0, noticed: [] });
+    expect(await record(asDriver(ctx), [])).toEqual({ kept: 0, noticed: [], onLoad: true });
   });
 
   it('keeps what it is sent, and nothing twice', async () => {
@@ -283,5 +283,30 @@ describe('what one carrier cannot do to another', () => {
 
     expect(error).toBeNull();
     expect(data).toEqual([]);
+  });
+});
+
+// Last, and in its own carrier: making one takes seconds, and the arrival
+// tests above lean on readings timed a minute ago.
+describe('a driver between loads', () => {
+  it('tells the phone when there is no load on the go, so it stops tracking', async () => {
+    const idle = await createCarrier(admin, 'Idle');
+    const person = idle.people.driver;
+
+    const recorded = await record(
+      asDriver({
+        userId: person.userId,
+        authId: '',
+        email: person.email,
+        name: 'driver',
+        db: person.db,
+        companyId: idle.companyId,
+        role: 'driver',
+        driverId: idle.fleet.driverId,
+      }),
+      [],
+    );
+
+    expect(recorded.onLoad).toBe(false);
   });
 });

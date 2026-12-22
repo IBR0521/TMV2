@@ -1,5 +1,25 @@
 # Progress
 
+## A driver can open their own pay statement
+
+**Status: done, PR open.** 22 December 2026. Found by the owner on the live
+site: My pay showed the approved statement, and "Open statement" answered
+"That statement could not be opened". The PDF is in the documents bucket, and
+reading that bucket is for the office only (auth_company_ids() leaves drivers
+out), so a driver could never get a link to it. `driver-pay.spec.ts` stopped
+at checking the button was there.
+
+- Migration `20261222000400_driver_reads_own_statement.sql`: a driver may
+  read a file only when it is the statement of their own approved or paid
+  settlement. Nothing else in the bucket changes for them.
+- `tests/rls/driver-statement.test.ts`: own approved and paid open; a draft,
+  a colleague's, another carrier's, and any other file do not; the office
+  still opens everything. Checked to fail with the rule switched off.
+- `driver-pay.spec.ts` now presses Open statement and waits for the signed
+  PDF to answer.
+- Drivers seeing their statements is the spec (screens.md D4, flows.md
+  "Approve all"), not a new permission.
+
 ## A delivered load stays on the phone until its paperwork is in
 
 **Status: done, PR open.** 22 December 2026. Found by the owner on the live

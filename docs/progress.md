@@ -1,5 +1,42 @@
 # Progress
 
+## The office sees what the driver did without reloading
+
+**Status: done, PR open.** 22 December 2026. Found by the owner on the live
+site: a driver tapped a stop in the app, it reached the database, and the
+office went on showing the old state until somebody reloaded. Only the
+Dispatch map re-read itself (every minute); every other office screen was
+still.
+
+- Every office screen follows the company's `events` over Supabase Realtime
+  (`app/(office)/_live/office-live.tsx`, in the office layout) and re-reads
+  itself a moment after one arrives: arrived, departed, paperwork in,
+  dispatched, delivered. A burst is one re-read; a hidden tab re-reads once
+  when looked at; what somebody is typing is kept.
+- Migration `20261222000300_events_realtime.sql` adds `events` to the
+  Realtime publication. RLS applies: a browser only hears its own company
+  (`tests/rls/events-live.test.ts`, which also asks for another carrier's by
+  name and hears nothing).
+- **Why Today's live suggestions never worked either:** a Realtime join goes
+  out at once and the browser client loads its session lazily, so every
+  channel joined as nobody and RLS refused it. `liveDb()` in
+  `src/server/db/browser.ts` loads the session and signs Realtime in first;
+  both live components use it, with a fresh channel name per mount.
+- If the live connection drops, the screen re-reads every 30 seconds until it
+  is back, then once more for whatever it missed.
+- `tests/e2e/office-live.spec.ts`: an arrival written behind an open load page
+  shows on it with no reload.
+
+### Worth knowing
+- The office only hears a driver's tap once the worker has applied it to the
+  stop, and the live worker still runs on the owner's Mac. While the Mac
+  sleeps, taps are stored and wait for it, and nothing moves in the office;
+  the "Automatic steps are paused" banner says so. The Hetzner
+  server fixes that, when the first carriers sign up.
+- Local e2e: `.env.local` sets NEXT_PUBLIC_APP_URL to port 3000, which
+  Playwright uses as its address, so `PORT=3300` alone still tests whatever
+  runs on 3000. Set both to test a branch.
+
 ## A driver typed in during setup can be given the app
 
 **Status: done, PR open.** 22 December 2026. Found by the owner signing up on

@@ -22,9 +22,8 @@ three silent minutes). Loads can still be typed in by hand.
    `ssh-keygen -t ed25519` and press Enter through the questions. Copy the
    public half with `pbcopy < ~/.ssh/id_ed25519.pub`.
 3. **The server.** In the Hetzner Cloud console: New project, Add server.
-   - Location: Ashburn or Hillsboro (US), next to where the carriers are.
-     The database is in Sydney today; the worker's speed barely depends on
-     where it sits, and it moves with the database later.
+   - Location: Ashburn (US East), beside the database (Supabase, East US)
+     and the website (Vercel, iad1).
    - Image: Ubuntu 24.04.
    - Type: the smallest shared one (2 vCPU, 4 GB is plenty). Check the
      monthly price it shows before you create it.

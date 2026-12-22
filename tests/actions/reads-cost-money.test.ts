@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * The stand-in exists so a laptop can exercise the whole pipe for nothing.
  */
 const LOCAL = 'http://127.0.0.1:54321';
-const LIVE = 'https://mvrzivcypwtfjgsketnd.supabase.co';
+const LIVE = 'https://ghosdavzcllcxuesunfy.supabase.co';
 
 async function readerWith(env: Record<string, string | undefined>): Promise<string> {
   vi.resetModules();

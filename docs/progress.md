@@ -1,5 +1,25 @@
 # Progress
 
+## Search engines and link previews
+
+**Status: built, not merged. No migration.** 22 December 2026. Before the first
+carriers: the site had no robots.txt and no sitemap, and nothing for a link
+preview, so a link pasted into a trucking Facebook group, a text or an email
+showed as bare text.
+
+- `app/robots.ts` and `app/sitemap.ts`: the public pages (home, sign-up,
+  terms, privacy) and the sitemap's address; the API, auth callbacks and the
+  driver app are left out. Built from `NEXT_PUBLIC_APP_URL`.
+- `app/layout.tsx`: `metadataBase`, Open Graph and Twitter tags with
+  `public/og.png` (1200 x 630: the headline over the Today picture, taken from
+  the live home page at double size and stitched with ffmpeg, so it is the
+  product as the page shows it rather than a drawing of it).
+- `proxy.ts` no longer runs for robots.txt, the sitemap or the picture.
+- `tests/e2e/public-site.spec.ts` checks all three are served.
+
+Still the owner's: Google Search Console (add the domain, submit the
+sitemap), which needs their Google account.
+
 ## The home page's app pictures show the real address
 
 Done (22 December 2026): the three app pictures on the home page had

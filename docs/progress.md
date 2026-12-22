@@ -1,5 +1,42 @@
 # Progress
 
+## Five things an outside review found
+
+**Status: built, not merged. No migration.** 22 December 2026. A review of
+the demo company listed five product problems; the owner decided two of the
+fixes (warn rather than block; rename profit rather than add fixed costs).
+
+- **A held truck is never suggested.** Unit 131 was offered for a load with
+  its DOT annual inspection 6 days overdue, and the fleet list said "In
+  order". src/domain/road-ready.ts says what holds a driver, truck or
+  trailer: an expired document or an overdue service (any schedule, so a
+  truck 1,400 miles past its oil change is held too). The dispatch rule skips
+  them, the assign form warns ("Check first") but still lets you, and the
+  units list column is now "Paperwork and service". A suggestion card raised
+  before this may still name a held truck until it is acted on.
+- **Check calls in the carrier's clock.** The field opened at the server's
+  hour, and the typed time was parsed on the server too, so on the live site
+  (UTC) every check call saved hours off. Both now use the company's zone.
+  Check calls already saved on the live site keep their wrong times.
+- **IFTA says when a return is not complete** (missing rates, loads with no
+  state miles), and "Mark filed" is not the primary button until it is. The
+  "routing server" developer note is gone.
+- **A load's profit is "Profit before fixed costs".** Reports already spread
+  each truck's other costs over its miles.
+- **Today and Dispatch agree** (src/domain/deadline.ts deadlineTrouble):
+  Today now says "N will miss a deadline". **The assign form starts on the
+  suggested driver and truck**, not the top of the lists.
+
+Checked: typecheck, lint, check:ui, unit and action (822), RLS (650), e2e
+and visual (CI build) pass locally; all five seen on the local demo copy.
+
+Open questions:
+- **Nothing in the app writes a load's miles by state** (load_state_miles):
+  only the demo seed does. So every real carrier's IFTA has no state miles.
+  Needs a way to type them on the load, or the routing server (phase 7b).
+- The review also raised the name (Trimble sells "TruckMate"), ELD and
+  trust items on the home page: business decisions for the owner.
+
 ## Five things filming turned up
 
 **Status: built, waiting to merge; one migration

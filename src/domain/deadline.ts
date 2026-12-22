@@ -175,3 +175,18 @@ export function stopWarning(
   if (mine.atRisk && mine.eta !== null) return `Misses its deadline · gets there about ${atDock(mine.eta, timeZone)}`;
   return null;
 }
+
+/**
+ * What is wrong with a load's deadlines, the one answer every screen gives.
+ *
+ * Found in review (22 December 2026): Today said "All on time" while Dispatch
+ * said #1066 would miss its deadline. Today counted only stops already past
+ * their window; Dispatch also counted a deadline the truck will miss at its
+ * pace. Both now ask this. Only a load still to be run can be in trouble.
+ */
+export function deadlineTrouble(status: string, outlook: LoadOutlook): 'late' | 'misses' | null {
+  const running = status === 'booked' || status === 'dispatched' || status === 'in_transit';
+  if (!running) return null;
+  if (outlook.late) return 'late';
+  return outlook.misses === null ? null : 'misses';
+}

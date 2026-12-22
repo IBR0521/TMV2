@@ -332,7 +332,10 @@ export function Money({
         </Cell>
 
         <Cell basis="sm">
-          <CellLabel>Profit, estimated</CellLabel>
+          {/* Before fixed costs (owner, 22 December 2026): it takes off driver pay
+              and fuel only, and "Profit" alone flattered it. Reports take off
+              each truck's other costs as well. */}
+          <CellLabel>Profit before fixed costs</CellLabel>
           <Amount cents={estimate.profitCents} className="text-24 font-medium" />
           <div className="text-text-muted">
             {estimate.perMileCents === null
@@ -342,7 +345,7 @@ export function Money({
           <div className="text-12 text-text-muted">
             {editing
               ? 'Updates when you save.'
-              : 'Driver pay and fuel are estimated from your rates per mile in Settings.'}
+              : 'Estimated: driver pay and fuel only, from your rates per mile in Settings. Insurance, repairs and other truck costs come off in Reports.'}
           </div>
         </Cell>
       </CellGroup>

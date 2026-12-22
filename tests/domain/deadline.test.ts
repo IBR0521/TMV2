@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dueAt, isLate, loadOutlook, stopWarning, type TimedStop } from '@/domain/deadline';
+import { dueAt, isLate, loadOutlook, stopWarning, type TimedStop, deadlineTrouble } from '@/domain/deadline';
 
 const stop = (over: Partial<TimedStop> = {}): TimedStop => ({
   seq: 1,
@@ -114,3 +114,23 @@ describe('the words beside a stop', () => {
     expect(stopWarning(loadOutlook(gone, null, now), gone[0]!, 'America/New_York')).toBe('Late · due Dec 20, 13:00');
   });
 });
+
+describe('one answer for every screen', () => {
+  const clear = { stops: [], late: false, misses: null };
+  const willMiss = { stops: [], late: false, misses: { seq: 2, due: '2026-12-23T18:00:00Z', eta: '2026-12-23T21:00:00Z' } };
+
+  it('counts a deadline the truck will miss, not only one already gone', () => {
+    // Today said "All on time" while Dispatch said #1066 misses its deadline.
+    expect(deadlineTrouble('dispatched', willMiss)).toBe('misses');
+    expect(deadlineTrouble('booked', willMiss)).toBe('misses');
+    expect(deadlineTrouble('in_transit', { ...willMiss, late: true })).toBe('late');
+    expect(deadlineTrouble('in_transit', clear)).toBeNull();
+  });
+
+  it('says nothing about a load that is done or cancelled', () => {
+    expect(deadlineTrouble('delivered', { ...willMiss, late: true })).toBeNull();
+    expect(deadlineTrouble('cancelled', willMiss)).toBeNull();
+    expect(deadlineTrouble('draft', willMiss)).toBeNull();
+  });
+});
+

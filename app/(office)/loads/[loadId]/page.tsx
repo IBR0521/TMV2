@@ -244,9 +244,9 @@ export default async function LoadPage({
     note: call.note,
   }));
 
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const now = new Date();
-  const nowLocal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  // Now on the carrier's clock, the one the timeline reads in, not the
+  // server's: on the live site the server runs on UTC.
+  const nowLocal = (wallClockOf(new Date().toISOString(), company.timezone) ?? '').slice(0, 16);
 
   return (
     <>

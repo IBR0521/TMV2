@@ -1025,17 +1025,29 @@ export async function listCheckCalls(ctx: Ctx, loadId: string): Promise<CheckCal
 /**
  * Where the truck was when somebody asked.
  *
- * The time is an instant, not a wall clock: a check call happens wherever the
- * truck is, which is not a dock with a known zone, so it is recorded in UTC
- * and shown in the carrier's own.
+ * A check call happens wherever the truck is, which is not a dock with a known
+ * zone, so it is typed in the carrier's own clock — the one the load page
+ * shows it in — recorded as an instant, and shown in the carrier's clock
+ * again. Found in review (22 December 2026): it was read in the server's
+ * clock, so the field opened at the wrong hour and the call saved hours off.
  */
 export async function addCheckCall(
   ctx: Ctx,
   loadId: string,
-  at: string,
+  wallClock: string,
   location: string,
   note: string | null,
 ): Promise<string> {
+  const { data: company, error: companyError } = await ctx.db
+    .from('companies')
+    .select('timezone')
+    .eq('id', ctx.companyId)
+    .single();
+  if (companyError) fail(companyError, 'This company could not be read.');
+
+  const at = instantFromWallClock(wallClock, company.timezone);
+  if (at === null) throw new ActionError('Enter when the call was.');
+
   const { data, error } = await ctx.db
     .from('check_calls')
     .insert({

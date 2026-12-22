@@ -6,8 +6,7 @@ import {
   quarterIsOver,
   quarterLabel,
   quarterOf,
-  quarterRange,
-} from '@/domain/ifta';
+  quarterRange, returnLeftOut } from '@/domain/ifta';
 
 /**
  * A quarter's IFTA return, worked out by hand first.
@@ -190,3 +189,18 @@ describe('which quarter a day is in', () => {
     expect(quarterLabel({ year: 2026, quarter: 3 })).toBe('Q3 2026');
   });
 });
+
+describe('a return that is not finished', () => {
+  it('says what it leaves out, so a credit does not read as the answer', () => {
+    expect(returnLeftOut(['NM', 'OR', 'KY', 'NY'], 0)).toBe('Not complete: no tax rate for NM, OR, KY, NY');
+    expect(returnLeftOut([], 1)).toBe('Not complete: 1 load with no miles by state');
+    expect(returnLeftOut(['OR'], 3)).toBe(
+      'Not complete: no tax rate for OR and 3 loads with no miles by state',
+    );
+  });
+
+  it('says nothing when it has everything', () => {
+    expect(returnLeftOut([], 0)).toBeNull();
+  });
+});
+

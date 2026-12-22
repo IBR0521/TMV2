@@ -28,6 +28,11 @@ export type DriverCandidate = {
   lastDropAt: Place | null;
   /** Days since they were last at home. Null when nobody has recorded one. */
   daysSinceHome: number | null;
+  /**
+   * Why the driver or their truck should not go out (src/domain/road-ready.ts):
+   * an expired document or an overdue service. Never suggested while held.
+   */
+  hold?: string | null;
 };
 
 export type Ranked = {
@@ -77,7 +82,7 @@ const LONG_AWAY = 10;
  */
 export function rankCandidates(candidates: readonly DriverCandidate[], pickup: Place | null): Ranked[] {
   const ranked = candidates
-    .filter((candidate) => candidate.free && candidate.truckId !== null)
+    .filter((candidate) => candidate.free && candidate.truckId !== null && !candidate.hold)
     .map((candidate): Ranked => {
       const deadheadMiles =
         pickup === null || candidate.lastDropAt === null

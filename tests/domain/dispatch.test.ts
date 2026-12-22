@@ -46,6 +46,13 @@ describe('ranking', () => {
   });
 
   // A truck is not optional: there is nothing to dispatch without one.
+  it('will not suggest a driver or truck that is held: overdue service, expired papers', () => {
+    const held = driver({ driverId: 'd2', driverName: 'Ray Kim', hold: 'DOT annual inspection overdue by 6 days' });
+    const ranked = rankCandidates([held, driver({ lastDropAt: ATLANTA })], DALLAS);
+    // The held one is right at the pickup and still not suggested.
+    expect(ranked.map((entry) => entry.candidate.driverName)).toEqual(['Ana Reyes']);
+  });
+
   it('will not suggest a driver with no truck', () => {
     expect(rankCandidates([driver({ truckId: null })], DALLAS)).toEqual([]);
   });

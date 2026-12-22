@@ -32,6 +32,8 @@ export type Waiting = {
   rateCents: number;
   route: string;
   meta: string;
+  /** Who the dispatch rule suggested: the form starts on them. */
+  suggested: { driverId: string | null; truckId: string | null } | null;
 };
 
 export function AssignPanel({
@@ -41,8 +43,9 @@ export function AssignPanel({
   open,
 }: {
   waiting: Waiting[];
-  drivers: { id: string; name: string }[];
-  trucks: { id: string; unit: string }[];
+  /** hold: an expired document or overdue service, said before assigning. */
+  drivers: { id: string; name: string; hold: string | null }[];
+  trucks: { id: string; unit: string; hold: string | null }[];
   /** A load to start with its assign form open: "Assign a driver" on the load page links here. */
   open?: string;
 }) {
@@ -50,12 +53,31 @@ export function AssignPanel({
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [chosen, setChosen] = useState<string | null>(
-    open !== undefined && waiting.some((load) => load.id === open) ? open : null,
-  );
-  const [driverId, setDriverId] = useState(drivers[0]?.id ?? '');
-  const [truckId, setTruckId] = useState(trucks[0]?.id ?? '');
+  const opening = open !== undefined && waiting.some((load) => load.id === open) ? open : null;
+
+  // The suggestion where there is one, else whoever is first. Found in review
+  // (22 December 2026): the form opened on Ana Reyes and unit 101, the top of
+  // the lists, while the board suggested Ray Kim and unit 131.
+  function startingPoint(loadId: string | null): { driverId: string; truckId: string } {
+    const suggested = waiting.find((load) => load.id === loadId)?.suggested ?? null;
+    const driver = drivers.find((row) => row.id === suggested?.driverId) ?? drivers[0];
+    const truck = trucks.find((row) => row.id === suggested?.truckId) ?? trucks[0];
+    return { driverId: driver?.id ?? '', truckId: truck?.id ?? '' };
+  }
+
+  const [chosen, setChosen] = useState<string | null>(opening);
+  const [driverId, setDriverId] = useState(() => startingPoint(opening).driverId);
+  const [truckId, setTruckId] = useState(() => startingPoint(opening).truckId);
   const [problem, setProblem] = useState<string | null>(null);
+
+  // A warning, not a block (owner, 22 December 2026): the inspection may have
+  // been done and not recorded yet. The suggestion never offers these.
+  const driverChosen = drivers.find((driver) => driver.id === driverId);
+  const truckChosen = trucks.find((truck) => truck.id === truckId);
+  const holds = [
+    driverChosen?.hold ? `${driverChosen.name}: ${driverChosen.hold}.` : null,
+    truckChosen?.hold ? `Unit ${truckChosen.unit}: ${truckChosen.hold}.` : null,
+  ].filter((words): words is string => words !== null);
 
   function confirm() {
     if (chosen === null) return;
@@ -99,6 +121,9 @@ export function AssignPanel({
           onAssign={() => {
             setProblem(null);
             setChosen(load.id);
+            const start = startingPoint(load.id);
+            setDriverId(start.driverId);
+            setTruckId(start.truckId);
           }}
         />
       ))}
@@ -134,6 +159,13 @@ export function AssignPanel({
               </Select>
             </Field>
           </FormGrid>
+
+          {holds.length === 0 ? null : (
+            <Notice tone="warning" label="Check first">
+              {holds.join(' ')} It can still be assigned, if the work is done and not recorded
+              yet.
+            </Notice>
+          )}
 
           {problem === null ? null : (
             <Notice tone="warning" label="Not yet">

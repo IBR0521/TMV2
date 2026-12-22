@@ -1,3 +1,5 @@
+import { deadlineTrouble } from '@/domain/deadline';
+import { holdsFor } from './road-ready';
 import { estimatedDeliveryAt, needsADriver, stillRunningInto } from '@/domain/dispatch';
 import { seenWords } from '@/domain/geofence';
 import type { Ctx } from '../context';
@@ -62,8 +64,15 @@ export type Board = {
   trucks: BoardTruck[];
   unassigned: LoadRow[];
   /** Who can be put on a load, for the assign form. */
-  drivers: { id: string; name: string }[];
-  trucksForAssigning: { id: string; unit: string }[];
+  /**
+   * Who the dispatch rule suggested for each load waiting, so the assign form
+   * starts there rather than on whoever is first in the list (found in
+   * review, 22 December 2026).
+   */
+  suggestedFor: Record<string, { driverId: string | null; truckId: string | null }>;
+  /** hold: why they should not go out, or null (src/domain/road-ready.ts). */
+  drivers: { id: string; name: string; hold: string | null }[];
+  trucksForAssigning: { id: string; unit: string; hold: string | null }[];
 };
 
 export function addDays(date: string, days: number): string {
@@ -128,7 +137,7 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     return { date, label: dayLabel(date, date === today), today: date === today };
   });
 
-  const [loads, trucks, drivers, suggested, whereabouts] = await Promise.all([
+  const [loads, trucks, drivers, suggested, whereabouts, holds] = await Promise.all([
     listLoads(ctx),
     ctx.db
       .from('trucks')
@@ -154,6 +163,9 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
       .eq('type', 'load.booked')
       .eq('status', 'open'),
     lastSeenByDriver(ctx),
+    // What would stop a driver or truck going out (src/domain/road-ready.ts),
+    // so the assign form can say so before anybody presses the button.
+    holdsFor(ctx.db, ctx.companyId, today),
   ]);
 
   if (trucks.error) fail(trucks.error, 'The trucks could not be read.');
@@ -164,11 +176,15 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
   /** Which truck the rule suggested for each load still waiting. */
   const suggestedTruck = new Map<string, string>();
+  const suggestedFor: Board['suggestedFor'] = {};
   for (const card of suggested.data) {
-    const params = card.action_params as { loadId?: unknown; truckId?: unknown } | null;
-    if (typeof params?.truckId === 'string' && card.subject_id !== null) {
-      suggestedTruck.set(card.subject_id, params.truckId);
-    }
+    const params = card.action_params as { driverId?: unknown; truckId?: unknown } | null;
+    if (card.subject_id === null) continue;
+    if (typeof params?.truckId === 'string') suggestedTruck.set(card.subject_id, params.truckId);
+    suggestedFor[card.subject_id] = {
+      driverId: typeof params?.driverId === 'string' ? params.driverId : null,
+      truckId: typeof params?.truckId === 'string' ? params.truckId : null,
+    };
   }
   const last = days[days.length - 1];
 
@@ -243,9 +259,9 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
 
       // Orange when a deadline is already gone, or will be at the truck's
       // pace (src/domain/deadline.ts) — a deadline that changes moves this.
-      const running = load.status === 'dispatched' || load.status === 'in_transit' || load.status === 'booked';
-      const overdue = running && load.outlook.late;
-      const misses = running && !overdue ? load.outlook.misses : null;
+      const trouble = deadlineTrouble(load.status, load.outlook);
+      const overdue = trouble === 'late';
+      const misses = trouble === 'misses' ? load.outlook.misses : null;
 
       blocks.push({
         loadId: load.id,
@@ -347,7 +363,12 @@ export async function board(ctx: Ctx, opts: { from?: string } = {}): Promise<Boa
     unassigned: loads
       .filter(needsADriver)
       .sort((a, b) => (a.firstPickupAt ?? '').localeCompare(b.firstPickupAt ?? '')),
-    drivers: drivers.data.map((row) => ({ id: row.id, name: row.name })),
-    trucksForAssigning: trucks.data.map((row) => ({ id: row.id, unit: row.unit_number })),
+    suggestedFor,
+    drivers: drivers.data.map((row) => ({ id: row.id, name: row.name, hold: holds.get(row.id) ?? null })),
+    trucksForAssigning: trucks.data.map((row) => ({
+      id: row.id,
+      unit: row.unit_number,
+      hold: holds.get(row.id) ?? null,
+    })),
   };
 }

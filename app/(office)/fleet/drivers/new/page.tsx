@@ -1,4 +1,5 @@
 import { Breadcrumb, PageHeader, Panel, PanelHeader } from '@/ui';
+import { canInviteRole } from '@/domain/roles';
 import { requireSection } from '@/server/guard';
 import { DriverForm } from '../driver-form';
 
@@ -6,7 +7,7 @@ export const metadata = { title: 'New driver' };
 
 /** The same form the driver page uses, with nothing in it yet. */
 export default async function NewDriverPage() {
-  await requireSection('fleet');
+  const ctx = await requireSection('fleet');
 
   return (
     <>
@@ -16,7 +17,7 @@ export default async function NewDriverPage() {
 
       <Panel label="Driver">
         <PanelHeader title="Details" />
-        <DriverForm />
+        <DriverForm canInvite={canInviteRole(ctx.role, 'driver')} />
       </Panel>
     </>
   );

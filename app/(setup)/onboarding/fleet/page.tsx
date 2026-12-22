@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Button, DataTable, EmptyState, FormActions, Panel, PanelHeader } from '@/ui';
+import { canInviteRole } from '@/domain/roles';
 import { getContext } from '@/server/context';
 import { listDrivers, listTrucks } from '@/server/services/fleet';
 import { Importer } from '../../../(office)/settings/import/importer';
@@ -51,7 +52,10 @@ export default async function SetupFleetPage() {
         subtitle="Add your trucks and drivers, import a spreadsheet, or skip and add them later."
       />
 
-      <ByHand drivers={drivers.map((driver) => ({ id: driver.id, name: driver.name }))} />
+      <ByHand
+        drivers={drivers.map((driver) => ({ id: driver.id, name: driver.name }))}
+        canInvite={canInviteRole(ctx.role, 'driver')}
+      />
 
       <Panel label="Your fleet so far">
         <PanelHeader title="Your fleet so far" count={lines.length} />

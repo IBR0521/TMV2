@@ -15,9 +15,8 @@ import type { DriverAccess } from '@/server/services/team';
  * know whose loads to show. Until somebody sends it, the driver exists on the
  * office's records and nowhere else.
  *
- * Email delivery arrives with Resend in phase 5, so the link is the invitation
- * — copied into a text message, which is how a dispatcher reaches a driver
- * anyway.
+ * The link is emailed to the driver, and also shown here to copy into a text
+ * message, which is how a dispatcher reaches a driver as often as not.
  */
 export function AppAccess({ driverId, access }: { driverId: string; access: DriverAccess }) {
   const router = useRouter();
@@ -98,7 +97,7 @@ export function AppAccess({ driverId, access }: { driverId: string; access: Driv
       )}
 
       <FormGrid columns={1}>
-        <Field label="Their email" hint="The link only works for this address.">
+        <Field label="Their email" hint="We email them the link. It only works for this address.">
           <Input
             type="email"
             value={email}

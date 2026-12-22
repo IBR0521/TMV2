@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Button, FormActions, Panel, PanelHeader } from '@/ui';
 import { getContext } from '@/server/context';
-import { listInvitations } from '@/server/services/team';
+import { driversWithoutApp, listInvitations } from '@/server/services/team';
 import { InviteForm } from '../../../(office)/settings/team/invite-form';
 import { PendingInvitations } from '../../../(office)/settings/team/pending-invitations';
 import { Steps } from '../steps';
@@ -20,19 +20,19 @@ export default async function SetupTeamPage() {
   const ctx = await getContext();
   if (ctx === null) redirect('/onboarding');
 
-  const invitations = await listInvitations(ctx);
+  const [invitations, drivers] = await Promise.all([listInvitations(ctx), driversWithoutApp(ctx)]);
 
   return (
     <>
       <Steps
         current="team"
         title="Your team"
-        subtitle="Invite dispatch and accounting, or go on alone and invite them later."
+        subtitle="Invite dispatch and accounting, and send your drivers the app. Or go on alone and invite them later."
       />
 
       <Panel label="Invite someone">
         <PanelHeader title="Invite someone" />
-        <InviteForm />
+        <InviteForm drivers={drivers} />
       </Panel>
 
       {invitations.length === 0 ? null : <PendingInvitations invitations={invitations} />}

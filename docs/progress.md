@@ -1,5 +1,39 @@
 # Progress
 
+## A driver typed in during setup can be given the app
+
+**Status: done, PR open.** 22 December 2026. Found by the owner signing up on
+the live site: the "Add a driver" form had no email, and inviting that driver
+afterwards from the team step or Settings made a second driver with the login,
+leaving the first with the history. The only way to link a login to an
+existing driver was the App access panel on the driver's own page in Fleet,
+which nobody setting up would find. And no invite was ever emailed: the link
+was only on screen to copy.
+
+- "Add a driver", in setup and on New driver, has an optional "Email for the
+  driver app" box for the owner. Filled in, the invitation is made tied to
+  that driver. It is checked before the driver is saved, so a refused email
+  never leaves a driver behind.
+- Inviting a driver from the team step or Settings asks "Which driver",
+  listing the drivers who have no login and no link out, with "Someone new"
+  last (which keeps the old behaviour: accepting makes the driver).
+- Every invitation is emailed through Resend, with the copy link kept for
+  texting. Wording in `src/domain/invitations.ts` (`invitationLetter`). The
+  screen says "Invite sent" only when Resend took it; with no key it says
+  "Invite ready" and points at the link.
+- One driver, one link: a second link for a driver who has one waiting, or a
+  second invitation to the same address, is refused in words.
+- Tests: `tests/domain/invitations.test.ts` (the email),
+  `tests/rls/driver-app-invite.test.ts` (typed-in driver → invite → accept is
+  one driver), and a new setup-wizard e2e.
+
+### Open
+- The invite email comes from RESEND_FROM, the same address as invoices.
+  Vercel's production settings have RESEND_API_KEY and RESEND_FROM (checked
+  22 December); if either goes missing, the screen says "Invite ready" and
+  nothing is sent. To check on the live site once merged: invite a test
+  address and see that it arrives.
+
 ## The live site moves from Sydney to Virginia
 
 **Status: in progress.** 22 December 2026. The database (Supabase,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TRIAL_DAYS } from "@/domain/trial";
+import { freeOffer } from "@/domain/trial";
 import "./site.css";
 
 /**
@@ -50,7 +50,7 @@ export function SiteFoot() {
             <Mark />
             <p>
               Dispatch, invoicing and driver pay for US carriers with 5 to 50 trucks.{" "}
-              {TRIAL_DAYS} days free, no card.
+              {freeOffer()}, no card.
             </p>
           </div>
           <div className="foot-cols">

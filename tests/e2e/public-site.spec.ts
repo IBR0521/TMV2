@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { freeOffer } from '../../src/domain/trial';
 
 /**
  * The public site (docs/build-plan.md, phase 8 item 10).
@@ -16,7 +17,7 @@ test('a visitor reads what it does and starts a trial, with no price on the way'
   await expect(
     page.getByRole('heading', { name: /the whole job, in one place/i }),
   ).toBeVisible();
-  await expect(page.getByText('14 days free').first()).toBeVisible();
+  await expect(page.getByText(freeOffer()).first()).toBeVisible();
 
   // No price, no pricing link, in the page or its menus. (The dollar amounts
   // inside the product pictures are loads and invoices, not what it costs.)

@@ -1,5 +1,36 @@
 # Progress
 
+## Founding carriers get their six months, and no trial ends at a dead button
+
+**Status: built, not merged. One migration.** 22 December 2026. Every
+carrier who signed up got 14 days. On day 14 the account went read-only and
+said "Pick a plan in Settings", beside a "Pick a plan" button that was switched
+off, because paying (Paddle, phase 8b) is not on yet: a carrier had no way to
+keep working. And the owner's founding-carrier offer (the first ten, six
+months free, decided 15 December) lived only in a note, to be set by hand.
+
+- `20261222000200_founding_carriers.sql`: sign-up gives the first ten
+  carriers `plan = 'founding'` and six months; everybody after them the
+  14-day trial. An advisory lock makes sign-ups in the same moment take turns,
+  so the tenth place is given once. Carriers who signed up before keep what
+  they have; moving one onto a founding place is the owner's call, by hand.
+- `src/domain/trial.ts`: `FOUNDING_PLACES`, `FOUNDING_MONTHS`,
+  `FOUNDING_OPEN` (the public site's half, set to false by hand when the
+  tenth place goes: nothing on the site may call the database before sign-in)
+  and `PAYING_IS_ON` (false until Paddle). While paying is off, no banner says
+  "pick a plan": they say to write to us, and the plan page shows the support
+  address instead of the switched-off button. The sidebar says "Founding
+  carrier · N days left".
+- The site, the sign-up form and the terms (section 3, now "The free period";
+  terms dated 22 December) say "6 months free for the first 10 carriers".
+- Tests: `tests/rls/founding.test.ts` signs twelve carriers up at once and
+  checks there are never more than ten founding places, six months each, and
+  14 days for the rest; domain tests for the words; the read-only end-to-end
+  test pins its carrier to an ordinary trial, because in a fresh database the
+  first ten are founding carriers.
+
+When the tenth place is taken: set `FOUNDING_OPEN` to false.
+
 ## The home page's app pictures show the real address
 
 Done (22 December 2026): the three app pictures on the home page had

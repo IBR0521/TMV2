@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { PageHead, Prose } from '@/ui/site/pieces';
-import { TRIAL_DAYS } from '@/domain/trial';
+import { FOUNDING_MONTHS, FOUNDING_PLACES, TRIAL_DAYS } from '@/domain/trial';
 import { Clause } from '../clause';
 import { LEGAL, legalIsReady } from '../legal';
 import { dayWords } from '@/domain/time';
@@ -54,11 +54,13 @@ export default function TermsPage() {
           </p>
         </Clause>
 
-        <Clause title="3. The trial">
+        <Clause title="3. The free period">
           <p>
-            New accounts get {TRIAL_DAYS} days free. No card is needed and nothing is charged when
-            it ends. If you do not subscribe, your account becomes read-only: you can still see and
-            export everything in it.
+            The first {FOUNDING_PLACES} carriers to sign up (&ldquo;founding carriers&rdquo;) get{' '}
+            {FOUNDING_MONTHS} months free. Every account after them gets {TRIAL_DAYS} days free. No
+            card is needed and nothing is charged when the free period ends. If you do not
+            subscribe, your account becomes read-only: you can still see and export everything in
+            it.
           </p>
         </Clause>
 

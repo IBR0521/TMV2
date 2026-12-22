@@ -2,13 +2,33 @@ import type { Metadata, Viewport } from 'next';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import { AppearanceScript, THEME_COLORS } from '@/ui';
+import { appUrl } from '@/env';
 import './globals.css';
 
+const SHARED_TITLE = 'TruckMates — dispatch, invoicing and driver pay for small carriers';
+const SHARED_WORDS =
+  'Book the load off the rate con, dispatch it, get the POD from the driver\u2019s phone, invoice '
+  + 'the broker and pay the driver. Built for US carriers with 5 to 50 trucks.';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl()),
   title: { default: 'TruckMates', template: '%s · TruckMates' },
   description: 'Dispatch, billing and driver pay for carriers with 5 to 50 trucks.',
   applicationName: 'TruckMates',
   manifest: '/manifest.webmanifest',
+  /*
+   * What a link to the site shows when it is pasted into a Facebook group, a
+   * text or an email: the headline and the Today screen, the same picture the
+   * home page opens with (public/og.png, 1200 x 630, taken from the live page).
+   */
+  openGraph: {
+    type: 'website',
+    siteName: 'TruckMates',
+    title: SHARED_TITLE,
+    description: SHARED_WORDS,
+    images: [{ url: '/og.png', width: 1200, height: 630, alt: 'TruckMates: the Today screen under the headline “The whole job, in one place.”' }],
+  },
+  twitter: { card: 'summary_large_image', title: SHARED_TITLE, description: SHARED_WORDS, images: ['/og.png'] },
 };
 
 export const viewport: Viewport = {

@@ -64,3 +64,30 @@ test('the root is the landing page now, not a redirect to sign in', async ({ pag
   expect(landed?.status()).toBe(200);
   await expect(page).toHaveURL(/\/$/);
 });
+
+/**
+ * Found before the first carriers: the site had no robots.txt, no sitemap and
+ * nothing for a link preview, so a link pasted into a trucking group showed
+ * as bare text and search engines had to guess what to read.
+ */
+test('search engines and link previews get what they need', async ({ page, request }) => {
+  const robots = await request.get('/robots.txt');
+  expect(robots.ok()).toBe(true);
+  const rules = await robots.text();
+  expect(rules).toMatch(/Allow: \//);
+  expect(rules).toMatch(/Sitemap: .*\/sitemap\.xml/);
+
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.ok()).toBe(true);
+  expect(await sitemap.text()).toMatch(/<loc>[^<]*\/signup<\/loc>/);
+
+  await page.goto('/');
+  const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(image).toMatch(/\/og\.png$/);
+  expect(await page.locator('meta[property="og:title"]').getAttribute('content')).toContain('TruckMates');
+  expect(await page.locator('meta[name="twitter:card"]').getAttribute('content')).toBe('summary_large_image');
+
+  const picture = await request.get(new URL(image!).pathname);
+  expect(picture.ok()).toBe(true);
+  expect(picture.headers()['content-type']).toBe('image/png');
+});

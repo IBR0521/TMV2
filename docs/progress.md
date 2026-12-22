@@ -1,8 +1,16 @@
 # Progress
 
+
+## The home page's app pictures show the real address
+
+Done (22 December 2026): the three app pictures on the home page had
+"app.truckmates.com" in their address bar; the app lives at
+truckmates-logistic.com, as the explainer video already shows. Text only;
+no screenshot test covers the home page.
+
 ## The IFTA card only for a quarter with something in it
 
-**Status: built, not merged. No migration.** 22 December 2026. Found while
+**Status: merged (#61). No migration.** 22 December 2026. Found while
 rebuilding the demo for the re-film: a carrier that started in October was
 asked in December for its Q3 return. worker/tasks/close-the-quarter.ts
 counted state miles over every quarter, and ran each quarter to the 31st, so

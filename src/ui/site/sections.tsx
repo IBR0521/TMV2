@@ -226,7 +226,7 @@ export function HomeSections() {
         <div className="hero-shot">
           <div className="wrap">
             <Screen
-              url="app.truckmates.com/today"
+              url="truckmates-logistic.com/today"
               label="The TruckMates Today screen: loads in transit, money ready to bill, and the six things that need you"
             >
               <TodayPreview />
@@ -336,7 +336,7 @@ export function HomeSections() {
               </div>
             </div>
             <div className="feature-visual">
-              <Screen url="app.truckmates.com/dispatch" label="The dispatch board: trucks down the side, days across, loads as blocks">
+              <Screen url="truckmates-logistic.com/dispatch" label="The dispatch board: trucks down the side, days across, loads as blocks">
                 <DispatchPreview />
               </Screen>
             </div>
@@ -378,7 +378,7 @@ export function HomeSections() {
               </ul>
             </div>
             <div className="feature-visual">
-              <Screen zoom url="app.truckmates.com/loads/1041" label="A load page: stops, revenue, costs, profit per mile and the timeline">
+              <Screen zoom url="truckmates-logistic.com/loads/1041" label="A load page: stops, revenue, costs, profit per mile and the timeline">
                 <LoadPreview />
               </Screen>
             </div>

@@ -31,7 +31,7 @@ export default async function SetupCustomersPage() {
         Customers page.
       </Notice>
 
-      <Importer />
+      <Importer startWith="customers" />
 
       <Panel>
         <PanelHeader title="Done with customers?" />

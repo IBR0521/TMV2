@@ -165,6 +165,42 @@ export function apptWords(
   return named === undefined ? dock : `${dock} ${named}`;
 }
 
+/**
+ * " EST" when the dock's clock reads differently from the office's at that
+ * instant, else "". For a time written in the facility's zone next to times
+ * written in the office's: the load page showed a pickup "Arrived 10:06"
+ * beside a timeline saying 09:06 for the same moment, with nothing to say
+ * which clock either was. Same test as apptWords: render both and look.
+ */
+export function zoneMark(instant: string, zone: string, officeZone: string): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return '';
+
+  const read = (timeZone: string): string | null => {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(at);
+    } catch {
+      return null;
+    }
+  };
+
+  const dock = read(zone);
+  if (dock === null || dock === read(officeZone)) return '';
+
+  const named = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
+    .formatToParts(at)
+    .find((part) => part.type === 'timeZoneName')?.value;
+
+  return named === undefined ? '' : ` ${named}`;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
 /**

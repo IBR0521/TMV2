@@ -107,7 +107,7 @@ export const podDeliveredRule: Rule = {
     const card = {
       title: `${number} has a signed POD on its last stop`,
       detail: photo.look.standIn
-        ? 'Nothing read that document: no reading key is set up yet. Accepting marks it delivered.'
+        ? 'Nothing read that document: document reading is not switched on. Look at it, then accept to mark it delivered.'
         : 'Accepting marks it delivered.',
       dedupeKey: `document.delivered:${photo.look.loadId}`,
       actionName: 'move_load_delivered',

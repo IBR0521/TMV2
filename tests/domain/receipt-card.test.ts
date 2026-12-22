@@ -95,7 +95,7 @@ describe('a receipt a stand-in invented', () => {
   const [card] = cardsIn(receiptReadRule.handle(event, facts({}, true)));
 
   it('says so, and leads to the screen rather than offering to file it', () => {
-    expect(card?.detail).toContain('no reading key is set up yet');
+    expect(card?.detail).toContain('document reading is not switched on');
     expect(card?.actionName).toBe('open_costs');
   });
 });

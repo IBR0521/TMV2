@@ -180,6 +180,68 @@ export function expiryThreshold(daysLeft: number): ExpiryThreshold | null {
 }
 
 // ---------------------------------------------------------------------------
+// What is not on file
+// ---------------------------------------------------------------------------
+/**
+ * The paperwork a carrier keeps on each kind of thing. A truck with none of it
+ * entered used to read "In order", because the chip only looked at documents
+ * that had an expiry date; nothing on file looked exactly like everything
+ * fine. A trailer's insurance usually sits on the fleet policy, so it is not
+ * expected per trailer.
+ */
+const EXPECTED_PAPERWORK: Record<ComplianceSubject, readonly ComplianceKind[]> = {
+  driver: ['cdl', 'medical'],
+  truck: ['registration', 'insurance', 'inspection'],
+  trailer: ['registration', 'inspection'],
+};
+
+const COMPLIANCE_KIND_IN_A_SENTENCE: Record<ComplianceKind, string> = {
+  cdl: 'CDL',
+  medical: 'medical card',
+  registration: 'registration',
+  insurance: 'insurance',
+  inspection: 'annual inspection',
+};
+
+/** The expected kinds that have no document at all, in the order above. */
+export function missingPaperwork(
+  subject: ComplianceSubject,
+  held: readonly ComplianceKind[],
+): ComplianceKind[] {
+  const have = new Set(held);
+  return EXPECTED_PAPERWORK[subject].filter((kind) => !have.has(kind));
+}
+
+export type PaperworkChip = { tone: 'idle' | 'warning'; label: string };
+
+/**
+ * The one thing a list says about someone's paperwork.
+ *
+ * Expired beats missing (it is the one that stops a truck), missing beats
+ * running out soon, and only when nothing is wrong does it say "In order".
+ */
+export function paperworkChip(
+  subject: ComplianceSubject,
+  worst: Expiry | null,
+  missing: readonly ComplianceKind[],
+): PaperworkChip {
+  if (worst !== null && worst.state === 'expired') return { tone: 'warning', label: worst.label };
+
+  if (missing.length > 0) {
+    if (missing.length === EXPECTED_PAPERWORK[subject].length) {
+      return { tone: 'warning', label: 'Nothing on file' };
+    }
+    const words = missing.map((kind) => COMPLIANCE_KIND_IN_A_SENTENCE[kind]);
+    const list =
+      words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
+    return { tone: 'warning', label: `No ${list} on file` };
+  }
+
+  if (worst !== null && worst.state !== 'ok') return { tone: 'warning', label: worst.label };
+  return { tone: 'idle', label: 'In order' };
+}
+
+// ---------------------------------------------------------------------------
 // Tidying what people type
 // ---------------------------------------------------------------------------
 /**

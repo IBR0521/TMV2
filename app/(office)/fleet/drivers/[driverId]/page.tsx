@@ -64,11 +64,11 @@ export default async function DriverPage({ params }: { params: Promise<{ driverI
         title={driver.name}
         subtitle={driver.homeLocation === null ? undefined : `Home: ${driver.homeLocation}`}
         status={
-          driver.worstExpiry === null ? (
+          driver.paperwork.tone === 'idle' ? (
             <StatusChip tone="idle">{driverStatusLabel(driver.status)}</StatusChip>
           ) : (
             <StatusChip tone="warning" dot>
-              {driver.worstExpiry.label}
+              {driver.paperwork.label}
             </StatusChip>
           )
         }

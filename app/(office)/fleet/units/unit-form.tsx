@@ -120,7 +120,7 @@ export function TruckForm({
           <Input
             value={unitNumber}
             onChange={(event) => setUnitNumber(event.target.value)}
-            placeholder="117"
+            placeholder="e.g. 117"
             aria-label="Unit number"
           />
         </Field>
@@ -139,7 +139,7 @@ export function TruckForm({
           <Input
             value={vin}
             onChange={(event) => setVin(event.target.value)}
-            placeholder="1FUJGBDV8CLBA1234"
+            placeholder="e.g. 1FUJGBDV8CLBA1234"
             aria-label="VIN"
           />
         </Field>
@@ -148,7 +148,7 @@ export function TruckForm({
           <Input
             value={plate}
             onChange={(event) => setPlate(event.target.value)}
-            placeholder="TX 4R18329"
+            placeholder="e.g. TX 4R18329"
             aria-label="Plate"
           />
         </Field>
@@ -157,7 +157,7 @@ export function TruckForm({
           <Input
             value={odometerMiles}
             onChange={(event) => setOdometerMiles(event.target.value)}
-            placeholder="412980"
+            placeholder="e.g. 412980"
             aria-label="Odometer"
           />
         </Field>
@@ -242,7 +242,7 @@ export function TrailerForm({ trailer }: { trailer?: TrailerDraft }) {
           <Input
             value={unitNumber}
             onChange={(event) => setUnitNumber(event.target.value)}
-            placeholder="T450"
+            placeholder="e.g. T450"
             aria-label="Trailer number"
           />
         </Field>

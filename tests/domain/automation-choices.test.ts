@@ -9,7 +9,7 @@ describe('automation choices', () => {
 
   it('offers on or off to a rule that can only suggest', () => {
     expect(modeChoices('stop.departed.detention')).toEqual([
-      { value: 'suggest', label: 'On' },
+      { value: 'suggest', label: 'Suggest it on Today' },
       { value: 'off', label: 'Off' },
     ]);
   });

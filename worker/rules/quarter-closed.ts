@@ -28,8 +28,10 @@ export const quarterClosedRule: Rule = {
       {
         kind: 'suggest',
         type: event.type,
-        title: `IFTA for ${label} is ready`,
-        detail: 'Miles and gallons by state, from the loads and the fuel. Nothing is filed for you.',
+        // Not "ready": nothing is built until somebody presses the button,
+        // and a card that said ready led to a screen with no return on it.
+        title: `${label} has ended: time for its IFTA return`,
+        detail: 'Build it from the loads and the fuel, check it, then file it with your state. Nothing is filed for you.',
         dedupeKey,
         subjectType: 'company',
         subjectId: event.companyId,

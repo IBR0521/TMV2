@@ -60,12 +60,14 @@ type PreviewRow = {
 
 type Outcome = { created: number; skipped: number; problems: { line: number; what: string }[] };
 
-export function Importer() {
+/** `startWith`: what the file is taken to hold until somebody says otherwise. The
+ * customers step of the signup used to open on Trucks. */
+export function Importer({ startWith = 'trucks' }: { startWith?: ImportKind } = {}) {
   const router = useRouter();
   const ready = useHydrated();
   const [pending, startTransition] = useTransition();
 
-  const [kind, setKind] = useState<ImportKind>('trucks');
+  const [kind, setKind] = useState<ImportKind>(startWith);
   const [fileName, setFileName] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});

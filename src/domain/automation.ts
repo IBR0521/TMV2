@@ -250,8 +250,10 @@ export function modeChoices(key: string): ModeChoice[] {
     ];
   }
   const on = defaultModeFor(key) === 'off' ? 'suggest' : defaultModeFor(key);
+  // The same words as the three-way rules, so one screen does not say "On"
+  // in one row and "Suggest it on Today" in the next for the same thing.
   return [
-    { value: on, label: 'On' },
+    { value: on, label: on === 'suggest' ? 'Suggest it on Today' : 'Do it automatically' },
     { value: 'off', label: 'Off' },
   ];
 }
@@ -373,7 +375,7 @@ export function suggestionLink(
 
     return {
       href: year === null || quarter === null ? '/costs/ifta' : `/costs/ifta?q=${year}-${quarter}`,
-      label: 'Open return',
+      label: 'Build the return',
     };
   }
 

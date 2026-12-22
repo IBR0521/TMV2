@@ -86,7 +86,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Northline Logistics"
+            placeholder="Their name, as on the rate con"
             aria-label="Customer name"
           />
         </Field>
@@ -109,7 +109,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
           <Input
             value={mcNumber}
             onChange={(event) => setMcNumber(event.target.value)}
-            placeholder="883102"
+            placeholder="e.g. 883102"
             aria-label="MC number"
           />
         </Field>
@@ -122,7 +122,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
           <Input
             value={billingEmail}
             onChange={(event) => setBillingEmail(event.target.value)}
-            placeholder="ap@northline.com"
+            placeholder="ap@broker.com"
             aria-label="Billing email"
           />
         </Field>
@@ -135,7 +135,7 @@ export function CustomerForm({ customer }: { customer?: CustomerDraft }) {
           <Input
             value={address}
             onChange={(event) => setAddress(event.target.value)}
-            placeholder="PO Box 1290, Dallas, TX 75201"
+            placeholder="e.g. PO Box 1290, Dallas, TX 75201"
             aria-label="Billing address"
           />
         </Field>

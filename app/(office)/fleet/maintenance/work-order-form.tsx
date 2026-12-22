@@ -171,7 +171,7 @@ export function WorkOrderForm({
           <Input
             value={description}
             aria-label="What the shop is doing"
-            placeholder="Oil change and a DOT inspection"
+            placeholder="e.g. Oil change and a DOT inspection"
             onChange={(event) => setDescription(event.target.value)}
           />
         </Field>
@@ -180,7 +180,7 @@ export function WorkOrderForm({
           <Input
             value={vendor}
             aria-label="Shop"
-            placeholder="Memphis Truck Centre"
+            placeholder="The shop"
             onChange={(event) => setVendor(event.target.value)}
           />
         </Field>
@@ -205,6 +205,7 @@ export function WorkOrderForm({
           <Input
             value={openedOn}
             aria-label="Opened"
+            type="date"
             placeholder={today}
             onChange={(event) => setOpenedOn(event.target.value)}
           />
@@ -218,6 +219,7 @@ export function WorkOrderForm({
           <Input
             value={completedOn}
             aria-label="Finished"
+            type="date"
             placeholder={done ? today : ''}
             onChange={(event) => setCompletedOn(event.target.value)}
           />
@@ -232,7 +234,7 @@ export function WorkOrderForm({
             value={cost}
             inputMode="decimal"
             aria-label="Cost"
-            placeholder="860.00"
+            placeholder="0.00"
             onChange={(event) => setCost(event.target.value)}
           />
         </Field>
@@ -246,7 +248,7 @@ export function WorkOrderForm({
             value={odometer}
             inputMode="numeric"
             aria-label="Odometer"
-            placeholder={unit?.odometer === null || unit === null ? '' : String(unit.odometer)}
+            placeholder={unit?.odometer === null || unit === null ? '' : `Last known ${unit.odometer}`}
             onChange={(event) => setOdometer(event.target.value)}
           />
         </Field>

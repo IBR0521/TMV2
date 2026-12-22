@@ -79,7 +79,6 @@ export default async function TodayPage() {
     : gap.key.startsWith('settlement:') ? menu.includes('pay')
     : true,
   );
-  const needsYou = suggestions.length + missing.length;
 
   return (
     <>
@@ -152,20 +151,32 @@ export default async function TodayPage() {
 
       <Columns>
         <MainColumn>
-          <Panel label="Needs you">
-            <PanelHeader title="Needs you" count={needsYou} action={{ label: 'Loads', href: '/loads' }} />
-            {needsYou === 0 ? (
-              <EmptyState
-                title="Nothing needs you"
-                hint="New loads, invoices to send and problems to fix show up here as they happen."
-              />
-            ) : (
-              <>
+          {suggestions.length === 0 && missing.length > 0 ? null : (
+            <Panel label="Needs you">
+              {/* The same number as Today in the menu: the open cards. */}
+              <PanelHeader title="Needs you" count={suggestions.length} action={{ label: 'Loads', href: '/loads' }} />
+              {suggestions.length === 0 ? (
+                <EmptyState
+                  title="Nothing needs you"
+                  hint="New loads, invoices to send and problems to fix show up here as they happen."
+                />
+              ) : (
                 <SuggestionList rows={suggestions} />
-                <GapList rows={missing} firstIsPrimary={suggestions.length === 0} />
-              </>
-            )}
-          </Panel>
+              )}
+            </Panel>
+          )}
+
+          {missing.length === 0 ? null : (
+            <Panel label="Not done yet">
+              {/*
+               * Worked out from the records each time Today is read, so it is
+               * counted here and not in the menu: the menu would have to read
+               * every delivered load on every page.
+               */}
+              <PanelHeader title="Not done yet" count={missing.length} />
+              <GapList rows={missing} firstIsPrimary={suggestions.length === 0} />
+            </Panel>
+          )}
         </MainColumn>
 
         <SideColumn>

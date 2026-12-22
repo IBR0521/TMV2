@@ -18,7 +18,7 @@ import {
   Timeline,
 } from '@/ui';
 import { chargeKindLabel, loadStatusLabel, nextMove } from '@/domain/load';
-import { appointmentLabel, shortDay, wallClockOf } from '@/domain/time';
+import { appointmentLabel, shortDay, wallClockOf, zoneMark } from '@/domain/time';
 import { stopWarning } from '@/domain/deadline';
 import { driverOnPage, requireSection } from '@/server/guard';
 import { DriverLoad } from './driver-load';
@@ -81,10 +81,15 @@ function stopState(stop: StopRow, stops: StopRow[]): 'done' | 'current' | 'upcom
   return firstOpen?.id === stop.id ? 'current' : 'upcoming';
 }
 
-function stopDetail(stop: StopRow): string {
+/** A time at the dock, marked with its zone when the office's clock reads otherwise. */
+function atTheDock(iso: string, stop: StopRow, officeZone: string): string {
+  return `${when(iso, stop.timezone)}${zoneMark(iso, stop.timezone, officeZone)}`;
+}
+
+function stopDetail(stop: StopRow, officeZone: string): string {
   const parts = [
-    stop.arrivedAt === null ? null : `Arrived ${when(stop.arrivedAt, stop.timezone)}`,
-    stop.departedAt === null ? null : `Left ${when(stop.departedAt, stop.timezone)}`,
+    stop.arrivedAt === null ? null : `Arrived ${atTheDock(stop.arrivedAt, stop, officeZone)}`,
+    stop.departedAt === null ? null : `Left ${atTheDock(stop.departedAt, stop, officeZone)}`,
     stop.reference === null ? null : `Ref ${stop.reference}`,
     stop.notes,
   ].filter((part): part is string => part !== null && part !== '');
@@ -193,8 +198,10 @@ export default async function LoadPage({
     reference: stop.reference,
     notes: stop.notes,
     state: stopState(stop, stops),
-    label: `${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}`,
-    detail: stopDetail(stop),
+    label: `${stop.type === 'pickup' ? 'Pickup' : 'Delivery'} · ${appointmentLabel(stop.apptStart, stop.apptEnd, stop.timezone)}${
+      stop.apptStart ?? stop.apptEnd ? zoneMark((stop.apptStart ?? stop.apptEnd) as string, stop.timezone, company.timezone) : ''
+    }`,
+    detail: stopDetail(stop, company.timezone),
     warning: stopWarning(load.outlook, stop, stop.timezone),
   }));
 

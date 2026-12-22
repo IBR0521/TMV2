@@ -231,7 +231,7 @@ describe('the week building itself', () => {
   it('gives it a number of its own', async () => {
     const detail = await getSettlement(ctx, settlementId);
 
-    expect(detail?.settlement.settlementNumber).toMatch(/^\d+$/);
+    expect(detail?.settlement.settlementNumber).toMatch(/^ST-\d+$/);
   }, 120_000);
 
   it('takes the advance off once and only once', async () => {

@@ -1,5 +1,56 @@
 # Progress
 
+## Fifteen things a reviewer's pass over the how-to videos found
+
+**Status: built, not merged. One migration
+(20261222000100_own_number_prefixes) to push after merging, with the
+owner's word.** 22 December 2026. Built on top of "Five things an outside
+review found" (PR #59). Watching all 15 how-to videos as a carrier would
+turned up 15 product problems; the owner said fix them before re-filming.
+
+- **Paperwork never says "In order" for an empty file.** src/domain/fleet.ts
+  `paperworkChip`: a driver needs a CDL and medical card, a truck its
+  registration, insurance and inspection, a trailer registration and
+  inspection. Missing ones read "No medical card on file", all missing
+  "Nothing on file".
+- **Numbers cannot clash.** New companies' invoices start INV- and
+  settlements ST- (a trigger on number_sequences). A company that already
+  has invoices or settlements keeps its bare numbers, so nothing printed
+  changes.
+- **Today's menu number matches "Needs you".** The menu counts open cards;
+  things not done yet (no invoice, no POD) now sit in their own "Not done
+  yet" panel. The demo seed no longer writes cards by hand; that was where
+  the second medical-card card came from.
+- **Billing says what is not due yet** and the buckets say "days late".
+  **Driver pay's "Net this week" counts the whole week** and says how much
+  is still to approve; a settlement that carries money to next week shows
+  it in a "To next week" column.
+- **Cost a mile includes driver pay** (settlement earnings on the loads
+  each truck delivered), with its own column and a line on the truck page.
+- **The IFTA card says the quarter has ended and the return is to build.**
+  It said "is ready" when nothing had been built.
+- **A stop's times say their zone** (EST, CST) when the office's clock reads
+  them differently, as Dispatch already did.
+- **Maintenance does not ask to book in a service already booked in.**
+- **A driver already offered for a load that day is not offered again.**
+  An open needs-a-driver card for another load on the same pickup day
+  counts that driver and truck as taken.
+- **Dates read "Dec 18, 2026" everywhere**, and date fields are pickers.
+- **Field examples cannot pass for entries**: "e.g." on samples, 0.00 on
+  money, a description instead of a name; no real businesses.
+- **The customers import in signup starts on Customers**, automation
+  choices use the same words on every rule, and a document nothing read
+  says "document reading is not switched on".
+
+Checked: typecheck, lint, check:ui, unit and action (827), RLS (650), visual
+and e2e pass locally, except the offline driver reload, which fails here
+the same way with nothing in this branch touching the driver app; CI decides.
+
+Next: re-film all 15 on Chicago time with a rebuilt demo (the recording
+problems: the Loading flash, the clock, speed, demo data that looks made
+up, video 7 dispatching an overdue truck).
+
+
 ## Five things an outside review found
 
 **Status: built, not merged. No migration.** 22 December 2026. A review of

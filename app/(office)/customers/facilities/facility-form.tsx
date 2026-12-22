@@ -104,7 +104,7 @@ export function FacilityForm({
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Northline Dallas DC"
+            placeholder="The name drivers know it by"
             aria-label="Facility name"
           />
         </Field>
@@ -126,7 +126,7 @@ export function FacilityForm({
             }}
             onChoose={choose}
             suggest={suggestAddresses}
-            placeholder="Costco Woodstock, or 4700 Sunbelt Drive, Dallas, TX"
+            placeholder="A place name or a street address"
             aria-label="Address"
           />
         </Field>
@@ -157,7 +157,7 @@ export function FacilityForm({
           <Input
             value={detentionFreeMinutes}
             onChange={(event) => setDetentionFreeMinutes(event.target.value)}
-            placeholder="120"
+            placeholder="e.g. 120"
             aria-label="Free minutes before detention"
           />
         </Field>
@@ -168,7 +168,7 @@ export function FacilityForm({
           <Textarea
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
-            placeholder="Check in at the guard shack. Lumper paid by the broker."
+            placeholder="e.g. Check in at the guard shack."
             aria-label="Notes"
           />
         </Field>

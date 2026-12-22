@@ -40,7 +40,7 @@ test('a rate con is read, checked and saved as a booked load', async ({ page }) 
   });
 
   // Nothing read it, and the screen says so in as many words.
-  await expect(page.getByText(/No reading key is set up yet/)).toBeVisible();
+  await expect(page.getByText(/Document reading is not switched on/)).toBeVisible();
 
   // What it claims: the rate off the document, and both stops.
   await expect(page.getByText('$2,712.00').first()).toBeVisible();

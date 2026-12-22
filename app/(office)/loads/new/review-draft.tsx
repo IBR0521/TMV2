@@ -132,8 +132,8 @@ export function ReviewDraft({
     <>
       {!view.standIn ? null : (
         <Notice tone="warning" label="Not read">
-          Nothing on this screen came off your document. No reading key is set up yet, so these
-          figures are a stand-in that lets the screen be used. Do not save it as a real load.
+          Nothing on this screen came off your document. Document reading is not switched on, so
+          these figures are a stand-in that lets the screen be used. Do not save it as a real load.
         </Notice>
       )}
 

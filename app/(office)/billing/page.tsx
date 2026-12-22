@@ -1,4 +1,4 @@
-import { Amount, Button, Metric, PageHeader, Panel, PanelHeader, SearchField, SummaryStrip } from '@/ui';
+import { Amount, Button, formatMoney, Metric, PageHeader, Panel, PanelHeader, SearchField, SummaryStrip } from '@/ui';
 import { AGING_BUCKETS } from '@/domain/invoice';
 import { requireSection } from '@/server/guard';
 import { aging, listInvoices } from '@/server/services/billing';
@@ -42,15 +42,28 @@ export default async function BillingPage({
           buckets are one column — past sixty days is one problem, not two,
           and the Overdue view below has them apart. */}
       <SummaryStrip>
-        <Metric label="Owed" value={<Amount cents={outstanding} decimals={false} />} />
-        <Metric label="1–30 days" value={<Amount cents={owed['1-30']} decimals={false} />} />
+        {/* The late columns add up to Owed only with what is not due yet,
+            so that is said under it: without it a carrier saw $73,463 owed
+            and $7,707 across the columns, and the rest seemed to vanish. */}
         <Metric
-          label="31–60 days"
+          label="Owed"
+          value={<Amount cents={outstanding} decimals={false} />}
+          sub={
+            outstanding === 0
+              ? undefined
+              : owed.current === 0
+                ? 'All of it past due'
+                : `${formatMoney(owed.current, { decimals: false })} not due yet`
+          }
+        />
+        <Metric label="1–30 days late" value={<Amount cents={owed['1-30']} decimals={false} />} />
+        <Metric
+          label="31–60 days late"
           value={<Amount cents={owed['31-60']} decimals={false} />}
           tone={owed['31-60'] > 0 ? 'warning' : 'muted'}
         />
         <Metric
-          label="Over 60 days"
+          label="Over 60 days late"
           value={<Amount cents={overSixty} decimals={false} />}
           sub={overSixty === 0 ? undefined : 'Chase these first'}
           tone={overSixty > 0 ? 'warning' : 'muted'}

@@ -390,6 +390,8 @@ export type TruckCost = {
   miles: number;
   fuelCents: number;
   otherCents: number;
+  /** What the drivers earned on the loads it delivered, from their settlements. */
+  driverCents: number;
   totalCents: number;
   /** Null until there are miles to divide by. */
   centsPerMile: number | null;
@@ -398,9 +400,14 @@ export type TruckCost = {
 /**
  * Cost per mile per truck (build plan, phase 7 step 9).
  *
- * Miles are the loads that truck delivered in the window, which is the only
- * mileage TruckMates has until the routing server arrives — and the same
- * figure the loads screen shows, so the two never disagree.
+ * Miles are the loads that truck delivered in the window, the same figure
+ * the loads screen shows, so the two never disagree.
+ *
+ * Driver pay is in it. Without it the fleet's cost a mile came out near
+ * ninety cents, and anybody who runs trucks knows the real figure is about
+ * twice that, so they stopped believing the screen. It is what the drivers'
+ * settlements paid for those loads; a load not on a settlement yet adds its
+ * miles and no pay until it is.
  */
 export async function truckCosts(ctx: Ctx, since: string): Promise<TruckCost[]> {
   const [trucks, loads, fuel, expenses] = await Promise.all([
@@ -412,7 +419,7 @@ export async function truckCosts(ctx: Ctx, since: string): Promise<TruckCost[]> 
       .order('unit_number', { ascending: true }),
     ctx.db
       .from('loads')
-      .select('truck_id, total_miles, empty_miles')
+      .select('id, truck_id, total_miles, empty_miles')
       .eq('company_id', ctx.companyId)
       .eq('status', 'delivered')
       .gte('delivered_at', `${since}T00:00:00Z`),
@@ -433,6 +440,28 @@ export async function truckCosts(ctx: Ctx, since: string): Promise<TruckCost[]> 
   if (fuel.error) fail(fuel.error, 'The fuel could not be read.');
   if (expenses.error) fail(expenses.error, 'The expenses could not be read.');
 
+  const loadIds = loads.data.map((load) => load.id);
+  const earnings =
+    loadIds.length === 0
+      ? { data: [], error: null }
+      : await ctx.db
+          .from('settlement_lines')
+          .select('load_id, amount_cents, settlements(status)')
+          .eq('company_id', ctx.companyId)
+          .eq('kind', 'earning')
+          .in('load_id', loadIds);
+
+  if (earnings.error) fail(earnings.error, 'The settlements could not be read.');
+
+  const truckOfLoad = new Map(loads.data.map((load) => [load.id, load.truck_id] as const));
+  const payByTruck = new Map<string, number>();
+  for (const line of earnings.data) {
+    if (line.load_id === null || line.settlements?.status === 'void') continue;
+    const truckId = truckOfLoad.get(line.load_id);
+    if (truckId === undefined || truckId === null) continue;
+    payByTruck.set(truckId, (payByTruck.get(truckId) ?? 0) + line.amount_cents);
+  }
+
   return trucks.data.map((truck) => {
     const miles = loads.data
       .filter((load) => load.truck_id === truck.id)
@@ -446,7 +475,8 @@ export async function truckCosts(ctx: Ctx, since: string): Promise<TruckCost[]> 
       .filter((row) => row.truck_id === truck.id)
       .reduce((total, row) => total + row.amount_cents, 0);
 
-    const totalCents = fuelCents + otherCents;
+    const driverCents = payByTruck.get(truck.id) ?? 0;
+    const totalCents = fuelCents + otherCents + driverCents;
 
     return {
       truckId: truck.id,
@@ -454,6 +484,7 @@ export async function truckCosts(ctx: Ctx, since: string): Promise<TruckCost[]> 
       miles,
       fuelCents,
       otherCents,
+      driverCents,
       totalCents,
       centsPerMile: miles > 0 ? Math.round(totalCents / miles) : null,
     };

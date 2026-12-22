@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apptWords, dayWords, instantFromWallClock, wallClockOf, appointmentLabel } from '@/domain/time';
+import { apptWords, dayWords, instantFromWallClock, wallClockOf, appointmentLabel, zoneMark } from '@/domain/time';
 
 /**
  * The bug this module was written for: a dispatcher typed 08:00 for a Memphis
@@ -173,5 +173,15 @@ describe('a stop appointment in words', () => {
     expect(appointmentLabel('2026-12-21T13:00:00Z', '2026-12-22T22:00:00Z', 'America/New_York')).toBe(
       'Dec 21, 08:00 – Dec 22, 17:00',
     );
+  });
+});
+
+describe('zoneMark', () => {
+  it('marks a dock time when the office clock reads otherwise, and only then', () => {
+    const instant = '2026-12-21T15:06:00Z';
+    expect(zoneMark(instant, 'America/New_York', 'America/Chicago')).toBe(' EST');
+    expect(zoneMark(instant, 'America/Chicago', 'America/Chicago')).toBe('');
+    expect(zoneMark(instant, 'US/Eastern', 'America/New_York')).toBe('');
+    expect(zoneMark(instant, 'Not/AZone', 'America/Chicago')).toBe('');
   });
 });

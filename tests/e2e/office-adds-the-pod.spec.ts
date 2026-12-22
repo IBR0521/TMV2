@@ -34,7 +34,7 @@ test('a POD the office adds lets the waiting invoice go', async ({ page }) => {
     });
   }).toPass({ timeout: 90_000 });
 
-  await page.getByRole('link', { name: /^\d+$/ }).first().click();
+  await page.getByRole('link', { name: /^INV-\d+$/ }).first().click();
   await expect(page).toHaveURL(/\/billing\/invoices\/[0-9a-f-]{36}$/);
   const invoiceUrl = page.url();
   await expect(page.getByText(/Missing POD\. The invoice stays in draft/)).toBeVisible();

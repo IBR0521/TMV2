@@ -89,6 +89,7 @@ export function Exporter({ from, to }: { from: string; to: string }) {
           <Input
             value={start}
             aria-label="From"
+            type="date"
             placeholder={from}
             onChange={(event) => setStart(event.target.value)}
           />
@@ -98,6 +99,7 @@ export function Exporter({ from, to }: { from: string; to: string }) {
           <Input
             value={end}
             aria-label="To"
+            type="date"
             placeholder={to}
             onChange={(event) => setEnd(event.target.value)}
           />

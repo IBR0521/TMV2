@@ -1,5 +1,6 @@
 import {
   Amount,
+  formatMoney,
   Metric,
   PageHeader,
   Panel,
@@ -56,7 +57,12 @@ export default async function PayPage({
   const drafts = thisWeek.filter((row) => row.status === 'draft');
   const readyToApprove = drafts.filter((row) => row.exceptions.length === 0).length;
   const needALook = drafts.length - readyToApprove;
-  const owed = drafts.reduce((total, row) => total + row.netCents, 0);
+  // The whole week, whatever has been approved: approving somebody used to
+  // make "Net this week" go down, as if their pay had left the week.
+  const weekNet = thisWeek
+    .filter((row) => row.status !== 'void')
+    .reduce((total, row) => total + row.netCents, 0);
+  const draftNet = drafts.reduce((total, row) => total + row.netCents, 0);
 
   const approvedIds = rows.filter((row) => row.status === 'approved').map((row) => row.id);
 
@@ -86,7 +92,15 @@ export default async function PayPage({
           value={String(drafts.length)}
           sub={drafts.length === 0 ? 'Nothing waiting' : 'Drafted and waiting'}
         />
-        <Metric label="Net this week" value={<Amount cents={owed} decimals={false} />} />
+        <Metric
+          label="Net this week"
+          value={<Amount cents={weekNet} decimals={false} />}
+          sub={
+            drafts.length === 0
+              ? 'All of it approved'
+              : `${formatMoney(draftNet, { decimals: false })} of it still to approve`
+          }
+        />
         <Metric
           label="Need a look"
           value={String(needALook)}

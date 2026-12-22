@@ -152,7 +152,7 @@ export function ScheduleForm({
             value={intervalMiles}
             inputMode="numeric"
             aria-label="Every, in miles"
-            placeholder="25000"
+            placeholder="e.g. 25000"
             onChange={(event) => setIntervalMiles(event.target.value)}
           />
         </Field>
@@ -166,7 +166,7 @@ export function ScheduleForm({
             value={intervalDays}
             inputMode="numeric"
             aria-label="Every, in days"
-            placeholder="365"
+            placeholder="e.g. 365"
             onChange={(event) => setIntervalDays(event.target.value)}
           />
         </Field>
@@ -175,7 +175,7 @@ export function ScheduleForm({
           <Input
             value={lastDoneOn}
             aria-label="Last done on"
-            placeholder="2026-08-01"
+            type="date"
             onChange={(event) => setLastDoneOn(event.target.value)}
           />
         </Field>
@@ -189,7 +189,7 @@ export function ScheduleForm({
             value={lastDoneOdometer}
             inputMode="numeric"
             aria-label="Last done at"
-            placeholder={unit?.odometer === null || unit === null ? '500000' : String(unit.odometer)}
+            placeholder={unit?.odometer === null || unit === null ? 'e.g. 500000' : `Last known ${unit.odometer}`}
             onChange={(event) => setLastDoneOdometer(event.target.value)}
           />
         </Field>

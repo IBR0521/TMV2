@@ -44,7 +44,7 @@ export const receiptReadRule: Rule = {
         detail:
           `${receipt.words ?? ''}.${askAbout}`
           + (receipt.standIn
-            ? ' Nothing read that receipt: no reading key is set up yet.'
+            ? ' Nothing read that receipt: document reading is not switched on.'
             : ''),
         dedupeKey: `receipt.read:${receipt.documentId}`,
         subjectType: 'document',

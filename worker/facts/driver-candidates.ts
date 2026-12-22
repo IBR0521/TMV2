@@ -134,6 +134,47 @@ export async function driverCandidatesFor(
     }
   }
 
+  // Already offered: an open "needs a driver" card for another load on the
+  // same pickup day names this driver and truck. Without this, two loads
+  // booked the same morning both came up "Ray Kim, unit 131", and taking
+  // one card made the other wrong.
+  const offeredTrucks = new Set<string>();
+  if (pickupDay !== null) {
+    const { data: pending, error: pendingError } = await db
+      .from('suggestions')
+      .select('subject_id, action_params')
+      .eq('company_id', companyId)
+      .eq('status', 'open')
+      .eq('type', 'load.booked')
+      .neq('subject_id', loadId);
+    if (pendingError) throw new Error(`open cards: ${pendingError.message}`);
+
+    const pendingLoads = (pending ?? []).flatMap((card) => {
+      const params = (card.action_params ?? {}) as Record<string, unknown>;
+      return card.subject_id === null || typeof params.driverId !== 'string'
+        ? []
+        : [{ loadId: card.subject_id, driverId: params.driverId, truckId: typeof params.truckId === 'string' ? params.truckId : null }];
+    });
+
+    if (pendingLoads.length > 0) {
+      const { data: pendingStops, error: pendingStopsError } = await db
+        .from('load_stops')
+        .select('load_id, type, seq, appt_start, timezone')
+        .eq('company_id', companyId)
+        .eq('type', 'pickup')
+        .in('load_id', pendingLoads.map((card) => card.loadId))
+        .order('seq', { ascending: true });
+      if (pendingStopsError) throw new Error(`open card stops: ${pendingStopsError.message}`);
+
+      for (const card of pendingLoads) {
+        const first = (pendingStops ?? []).find((stop) => stop.load_id === card.loadId && stop.appt_start !== null);
+        if (first === undefined || dayOf(first.appt_start as string, first.timezone) !== pickupDay) continue;
+        busy.add(card.driverId);
+        if (card.truckId !== null) offeredTrucks.add(card.truckId);
+      }
+    }
+  }
+
   // Where each driver's most recent delivery leaves them.
   const lastDrop = new Map<string, Place>();
   for (const load of otherLoads.data) {
@@ -179,7 +220,11 @@ export async function driverCandidatesFor(
       .map((load) => load.truck_id as string),
   );
   const spare = trucks.data.filter(
-    (truck) => !spokenFor.has(truck.id) && !busyTruckIds.has(truck.id) && !holds.has(truck.id),
+    (truck) =>
+      !spokenFor.has(truck.id) &&
+      !busyTruckIds.has(truck.id) &&
+      !offeredTrucks.has(truck.id) &&
+      !holds.has(truck.id),
   );
 
   let nextSpare = 0;

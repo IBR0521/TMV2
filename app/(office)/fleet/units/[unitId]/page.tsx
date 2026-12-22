@@ -22,6 +22,7 @@ import { CompliancePanel, type PaperworkRow } from '../../compliance-panel';
 import { TrailerForm, TruckForm } from '../unit-form';
 
 import { ArchiveButton } from '../../../_archive/archive-button';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Unit' };
 
@@ -48,7 +49,7 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
   const subject = isTruck ? 'truck' : 'trailer';
   const unitNumber = isTruck ? truck.unitNumber : (trailer?.unitNumber ?? '');
   const status = isTruck ? truck.status : (trailer?.status ?? 'active');
-  const worstExpiry = isTruck ? truck.worstExpiry : (trailer?.worstExpiry ?? null);
+  const paperwork = isTruck ? truck.paperwork : (trailer?.paperwork ?? null);
 
   // Ninety days, the same window the Costs screen uses.
   const since = new Date(new Date().getTime() - 90 * 86_400_000).toISOString().slice(0, 10);
@@ -88,13 +89,13 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
       <PageHeader
         title={`${isTruck ? 'Truck' : 'Trailer'} ${unitNumber}`}
         status={
-          worstExpiry === null ? (
+          paperwork === null || paperwork.tone === 'idle' ? (
             <StatusChip tone={status === 'active' ? 'idle' : 'warning'}>
               {unitStatusLabel(status)}
             </StatusChip>
           ) : (
             <StatusChip tone="warning" dot>
-              {worstExpiry.label}
+              {paperwork.label}
             </StatusChip>
           )
         }
@@ -126,6 +127,11 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
                 subtitle="The last ninety days"
                 value={cost.centsPerMile === null ? '—' : <Amount cents={cost.centsPerMile} />}
                 valueSub={cost.miles === 0 ? 'No delivered miles' : `${cost.miles.toLocaleString()} miles`}
+              />
+              <SplitRow
+                title="Driver pay"
+                subtitle="On the loads it delivered"
+                value={<Amount cents={cost.driverCents} />}
               />
               <SplitRow title="Fuel" subtitle="Card and receipts" value={<Amount cents={cost.fuelCents} />} />
               <SplitRow
@@ -189,7 +195,7 @@ export default async function UnitPage({ params }: { params: Promise<{ unitId: s
                       {order.description}
                     </TextLink>
                   }
-                  subtitle={`${order.completedOn ?? order.openedOn} · ${workOrderStatusLabel(order.status)}`}
+                  subtitle={`${dayWords(order.completedOn ?? order.openedOn)} · ${workOrderStatusLabel(order.status)}`}
                   value={order.costCents === 0 ? '—' : <Amount cents={order.costCents} />}
                 />
               ))

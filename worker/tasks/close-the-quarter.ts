@@ -10,10 +10,10 @@ import { everyRow } from '../every-row';
  * docs/spec/spec.md, Event catalog — quarter.closed: "Daily job, first day of
  * a quarter. IFTA draft generated. Suggest: review and export."
  *
- * It runs daily and does nothing on the other eighty-nine days: the quarter
- * that has just ended either has a draft already or gets one. The draft is
- * built by the office service through a service-role client, so the same code
- * builds it here and when somebody presses the button.
+ * It runs daily and does nothing on the other eighty-nine days. When the
+ * quarter that has just ended has no return yet, it raises the event, and the
+ * card asks somebody to build one: the return is worked out when they press
+ * Build on the IFTA screen, not here.
  */
 export const closeTheQuarter: Task = async (_payload, helpers) => {
   const db = serviceDb();

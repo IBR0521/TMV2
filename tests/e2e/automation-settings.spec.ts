@@ -23,7 +23,7 @@ test('the owner sets what TruckMates does by itself, and it stays set', async ({
     'Suggest it on Today',
     'Off',
   ]);
-  await expect(detention.locator('option')).toHaveText(['On', 'Off']);
+  await expect(detention.locator('option')).toHaveText(['Suggest it on Today', 'Off']);
   await expect(detention).toHaveValue('suggest');
 
   await detention.selectOption('off');

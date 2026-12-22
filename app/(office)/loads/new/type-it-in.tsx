@@ -471,7 +471,7 @@ export function TypeItIn({
                 <Input
                   value={draft.name}
                   aria-label="Stop name"
-                  placeholder="Sysco Houston DC"
+                  placeholder="The name drivers know it by"
                   onChange={(event) => setD({ name: event.target.value })}
                 />
               </Field>
@@ -487,7 +487,7 @@ export function TypeItIn({
                 <AddressInput<AddressChoice>
                   value={draft.address}
                   aria-label="Stop address"
-                  placeholder="Costco Woodstock, or 10710 Greens Crossing Blvd, Houston, TX"
+                  placeholder="A place name or a street address"
                   onChange={(text) => setD({ address: text, pin: null })}
                   // A pick fills what it knows: the name if none is typed yet,
                   // the dock's own time zone, and where it is on the map.

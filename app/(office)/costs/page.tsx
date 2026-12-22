@@ -23,6 +23,7 @@ import {
 } from '@/server/services/costs';
 import { listDrivers, listTrucks } from '@/server/services/fleet';
 import { ExpenseForm } from './expense-form';
+import { dayWords } from '@/domain/time';
 
 export const metadata = { title: 'Costs' };
 
@@ -37,7 +38,7 @@ export const metadata = { title: 'Costs' };
  * screen files and the one a carrier thinks in.
  */
 const columns: Column<ExpenseRow>[] = [
-  { key: 'date', header: 'Day', render: (row) => row.spentOn },
+  { key: 'date', header: 'Day', render: (row) => dayWords(row.spentOn) },
   {
     key: 'what',
     header: 'What for',
@@ -121,7 +122,8 @@ export default async function CostsPage({
     .reduce((total, row) => total + row.amountCents, 0);
 
   const miles = perTruck.reduce((total, truck) => total + truck.miles, 0);
-  const perMile = miles > 0 ? Math.round((spent + fuelSpent) / miles) : null;
+  const driverPay = perTruck.reduce((total, truck) => total + truck.driverCents, 0);
+  const perMile = miles > 0 ? Math.round((spent + fuelSpent + driverPay) / miles) : null;
 
   return (
     <>
@@ -135,7 +137,11 @@ export default async function CostsPage({
         <Metric
           label="Cost a mile"
           value={perMile === null ? '—' : <Amount cents={perMile} />}
-          sub={miles === 0 ? 'No delivered miles yet' : `${miles.toLocaleString()} miles`}
+          sub={
+            miles === 0
+              ? 'No delivered miles yet'
+              : `With driver pay · ${miles.toLocaleString('en-US')} miles`
+          }
         />
         <Metric
           label="Owed to drivers"
@@ -189,6 +195,12 @@ export default async function CostsPage({
                 header: 'Miles',
                 align: 'right',
                 render: (row) => (row.miles === 0 ? '—' : row.miles.toLocaleString()),
+              },
+              {
+                key: 'driver',
+                header: 'Driver pay',
+                align: 'right',
+                render: (row) => <Amount cents={row.driverCents} decimals={false} />,
               },
               {
                 key: 'fuel',

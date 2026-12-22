@@ -1,5 +1,5 @@
 import type { Task } from 'graphile-worker';
-import { previousQuarter, quarterIsOver, quarterLabel } from '../../src/domain/ifta';
+import { previousQuarter, quarterIsOver, quarterLabel, quarterRange, type Quarter } from '../../src/domain/ifta';
 import { todayInZone } from '../../src/server/clock';
 import { serviceDb } from '../db';
 import { everyRow } from '../every-row';
@@ -15,6 +15,47 @@ import { everyRow } from '../every-row';
  * card asks somebody to build one: the return is worked out when they press
  * Build on the IFTA screen, not here.
  */
+/**
+ * Whether a carrier has anything to file a return from for that quarter: a
+ * carrier with no miles and no fuel in it should not get a card about it.
+ * Both counted the way the IFTA screen builds the return
+ * (src/server/services/ifta.ts): fuel bought in the quarter, and the state
+ * miles of loads delivered in it.
+ *
+ * The miles used to be counted over every quarter, so a carrier that started
+ * in October was asked for its Q3 return; and the quarter ran to the 31st,
+ * which June and September do not have, so the fuel count failed quietly in
+ * those two quarters and read as none.
+ */
+export async function somethingToFile(
+  db: ReturnType<typeof serviceDb>,
+  companyId: string,
+  quarter: Quarter,
+): Promise<boolean> {
+  const { from, to } = quarterRange(quarter);
+
+  const { count: fuelRows, error: fuelError } = await db
+    .from('fuel_purchases')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', companyId)
+    .gte('bought_on', from)
+    .lte('bought_on', to);
+
+  if (fuelError) throw new Error(`fuel_purchases: ${fuelError.message}`);
+  if ((fuelRows ?? 0) > 0) return true;
+
+  const { count: milesRows, error: milesError } = await db
+    .from('loads')
+    .select('id, load_state_miles!inner(id)', { count: 'exact', head: true })
+    .eq('company_id', companyId)
+    .eq('status', 'delivered')
+    .gte('delivered_at', `${from}T00:00:00Z`)
+    .lte('delivered_at', `${to}T23:59:59Z`);
+
+  if (milesError) throw new Error(`load_state_miles: ${milesError.message}`);
+  return (milesRows ?? 0) > 0;
+}
+
 export const closeTheQuarter: Task = async (_payload, helpers) => {
   const db = serviceDb();
 
@@ -45,26 +86,7 @@ export const closeTheQuarter: Task = async (_payload, helpers) => {
     if (existingError) throw new Error(`ifta_reports: ${existingError.message}`);
     if (already !== null) continue;
 
-    // Nothing to file a return from: a carrier with no miles and no fuel in
-    // three months should not get a card about a quarter.
-    const { from, to } = {
-      from: `${quarter.year}-${String((quarter.quarter - 1) * 3 + 1).padStart(2, '0')}-01`,
-      to: `${quarter.year}-${String(quarter.quarter * 3).padStart(2, '0')}-31`,
-    };
-
-    const { count: fuelRows } = await db
-      .from('fuel_purchases')
-      .select('id', { count: 'exact', head: true })
-      .eq('company_id', company.id)
-      .gte('bought_on', from)
-      .lte('bought_on', to);
-
-    const { count: milesRows } = await db
-      .from('load_state_miles')
-      .select('id', { count: 'exact', head: true })
-      .eq('company_id', company.id);
-
-    if ((fuelRows ?? 0) === 0 && (milesRows ?? 0) === 0) continue;
+    if (!(await somethingToFile(db, company.id, quarter))) continue;
 
     const { data: event, error: eventError } = await db
       .from('events')

@@ -1,5 +1,15 @@
 # Progress
 
+## The IFTA card only for a quarter with something in it
+
+**Status: built, not merged. No migration.** 22 December 2026. Found while
+rebuilding the demo for the re-film: a carrier that started in October was
+asked in December for its Q3 return. worker/tasks/close-the-quarter.ts
+counted state miles over every quarter, and ran each quarter to the 31st, so
+June and September made the fuel count fail quietly. It now counts fuel
+bought in the quarter and the state miles of loads delivered in it, the way
+the IFTA screen builds the return (tests/rls/quarter-close.test.ts).
+
 ## Fifteen things a reviewer's pass over the how-to videos found
 
 **Status: built, not merged. One migration

@@ -1,12 +1,21 @@
 # Progress
 
-
 ## The home page's app pictures show the real address
 
 Done (22 December 2026): the three app pictures on the home page had
 "app.truckmates.com" in their address bar; the app lives at
 truckmates-logistic.com, as the explainer video already shows. Text only;
 no screenshot test covers the home page.
+
+## A same-day run is not called late
+
+**Status: merged (#62). No migration.** 22 December 2026. Found while
+re-filming: a 249-mile run, Atlanta 08:00 to Nashville 14:00, showed
+"Misses its deadline · gets there about 19:51". src/domain/deadline.ts drove
+every leg at 550 miles per 24 hours, about 23 mph. It now drives at 50 mph
+with a 10-hour rest after every 11 hours of driving (driveHours), which
+agrees with 550 miles a day over a long haul and gets a short one there the
+same day.
 
 ## The IFTA card only for a quarter with something in it
 

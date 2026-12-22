@@ -10,7 +10,7 @@
  *
  * Pure: the clock is passed in.
  */
-import { distanceMiles, MILES_A_DAY, type Place } from './dispatch';
+import { distanceMiles, type Place } from './dispatch';
 
 export type TimedStop = {
   seq: number;
@@ -31,7 +31,26 @@ export const DWELL_HOURS = 2;
 export const ROAD_FACTOR = 1.2;
 
 const HOUR = 3_600_000;
-const DRIVE_HOURS_PER_MILE = 24 / MILES_A_DAY;
+/** Average road speed with traffic and fuel stops, the figure dispatchers plan on. */
+export const MILES_AN_HOUR = 50;
+/** Driving a driver does before the rest the hours rules require, and that rest. */
+export const DRIVING_HOURS_BEFORE_REST = 11;
+export const REST_HOURS = 10;
+
+/**
+ * Hours a leg takes on the road: 50 mph, with a 10-hour rest after every 11
+ * hours of driving. It used to be 550 miles a day spread over 24 hours, about
+ * 23 mph around the clock: a fair average over a long haul, but it had a
+ * 249-mile morning run arriving after dark and called a same-day delivery
+ * "misses its deadline". Over a long haul the two agree: 550 miles is 11
+ * hours of driving, and a day with its rest.
+ */
+export function driveHours(miles: number): number {
+  if (miles <= 0) return 0;
+  const driving = miles / MILES_AN_HOUR;
+  const rests = Math.max(0, Math.ceil(driving / DRIVING_HOURS_BEFORE_REST) - 1);
+  return driving + rests * REST_HOURS;
+}
 
 /** The moment a stop is late after: its deadline, or its appointment when there is no deadline. */
 export function dueAt(stop: Pick<TimedStop, 'apptStart' | 'apptEnd'>): string | null {
@@ -67,8 +86,8 @@ export type LoadOutlook = {
  * Every stop's prospects, in the order the truck drives them.
  *
  * The truck starts from what has happened (the last departure or arrival) or,
- * before anything has, from the first stop's appointment; it drives at a day
- * per MILES_A_DAY and spends DWELL_HOURS at each dock; it waits for an
+ * before anything has, from the first stop's appointment; it drives as
+ * driveHours says and spends DWELL_HOURS at each dock; it waits for an
  * appointment it is early for; and it cannot arrive in the past. Legs are
  * straight lines between geocoded docks times ROAD_FACTOR, scaled to the
  * load's own miles when those are known. A leg that cannot be measured stops
@@ -118,7 +137,7 @@ export function loadOutlook(stops: readonly TimedStop[], totalMiles: number | nu
       eta = index === 0 && booked !== null ? Date.parse(booked) : null;
     } else {
       const leg = legs[index] === null ? share : legs[index]! * scale;
-      eta = leg === null ? null : clock + leg * DRIVE_HOURS_PER_MILE * HOUR;
+      eta = leg === null ? null : clock + driveHours(leg) * HOUR;
     }
 
     if (eta !== null) {

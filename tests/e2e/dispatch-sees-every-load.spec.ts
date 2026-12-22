@@ -42,8 +42,10 @@ test('a booked load whose pickup has passed is still waiting for a driver on Dis
 /**
  * A load with no delivery date ends on the board where it should, not at the
  * end of the week (owner, 20 December 2026: "the platform is thinking that
- * this load goes on forever"). Picked up today, 1,100 miles: about two days
- * on the road, so three day columns, and the block says the date is missing.
+ * this load goes on forever"). Picked up today, 1,100 miles: 22 hours of
+ * driving and a rest, so it ends tomorrow, or the day after when the test
+ * runs late enough that the truck starts after noon; never the whole week.
+ * The block says the date is missing.
  */
 test('a load with no delivery date ends on its estimated day and says so', async ({ page }) => {
   await createCarrier(page, 'Open Ended Freight');
@@ -91,10 +93,10 @@ test('a load with no delivery date ends on its estimated day and says so', async
 
   const block = page.getByRole('link', { name: /no delivery date/ });
   await expect(block).toBeVisible();
-  // Three days from today's column, and the rest of the week open after it.
+  // Two or three days from today's column, and the rest of the week open after it.
   const today_ = await page.getByText(/· today$/).count();
   expect(today_).toBe(1);
   const column = await block.evaluate((element) => (element as HTMLElement).style.gridColumn);
-  expect(column.replace(/\s/g, '')).toMatch(/^\d+\/span3$/);
+  expect(column.replace(/\s/g, '')).toMatch(/^\d+\/span[23]$/);
   await expect(page.getByText('Available').first()).toBeVisible();
 });

@@ -19,6 +19,7 @@ import { useHydrated } from '@/client/use-hydrated';
 import { authFailure } from '@/domain/auth-failure';
 import { isInvitePath } from '@/domain/next-path';
 import { browserDb } from '@/server/db/browser';
+import { freeOffer } from '@/domain/trial';
 
 /**
  * Step one of signup: the account. Step two (the carrier itself) is
@@ -150,7 +151,7 @@ export function SignupForm({ next }: { next: string | null }) {
               onChange={(event) => setEmail(event.target.value)}
             />
           </Field>
-          <Field label="Password" hint="At least 8 characters. 14 days free, no card.">
+          <Field label="Password" hint={`At least 8 characters. ${freeOffer()}, no card.`}>
             <Input
               type="password"
               autoComplete="new-password"

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TRIAL_DAYS } from "@/domain/trial";
+import { freeOffer, freeOfferShort } from "@/domain/trial";
 import { AmountRow, Button, Cell, CellGroup, CellLabel, Panel, PanelHeader, StatusChip } from "../index";
 import { DispatchPreview } from "../previews/DispatchPreview";
 import { DriverPreview } from "../previews/DriverPreview";
@@ -220,7 +220,7 @@ export function HomeSections() {
             <WatchVideo />
           </div>
           <p className="fine">
-            {TRIAL_DAYS} days free · No card
+            {freeOffer()} · No card
           </p>
         </div>
         <div className="hero-shot">
@@ -251,7 +251,7 @@ export function HomeSections() {
             <div className="proof-v">Stops, photos and signed PODs from the driver&rsquo;s phone.</div>
           </div>
           <div>
-            <div className="proof-k">{TRIAL_DAYS} days free</div>
+            <div className="proof-k">{freeOfferShort()}</div>
             <div className="proof-v">No card, nothing to cancel. Your data exports any time.</div>
           </div>
         </div>

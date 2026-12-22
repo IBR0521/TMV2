@@ -44,7 +44,7 @@ export default async function OfficeLayout({ children }: { children: React.React
     access.state === 'locked'
       ? 'Read-only'
       : entitlements.status === 'trialing'
-        ? trialLabel(entitlements.trialEndsAt, new Date())
+        ? trialLabel(entitlements.trialEndsAt, new Date(), entitlements.plan === 'founding')
         : entitlements.plan;
 
   return (

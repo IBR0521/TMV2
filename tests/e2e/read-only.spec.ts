@@ -29,9 +29,11 @@ test('a trial that has ended says so, stops writes, and still exports', async ({
   const companyId = membership!.company_id;
 
   // Yesterday, so the trial is over however long the test took to get here.
+  // And an ordinary trial: in a fresh database the first ten carriers are
+  // founding carriers, whose banner speaks of their six months instead.
   await admin
     .from('subscriptions')
-    .update({ trial_ends_at: new Date(Date.now() - 86_400_000).toISOString() })
+    .update({ plan: 'starter', trial_ends_at: new Date(Date.now() - 86_400_000).toISOString() })
     .eq('company_id', companyId);
 
   await page.goto('/today');

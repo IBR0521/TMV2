@@ -21,6 +21,7 @@ export const accessFor = cache(async (ctx: Ctx): Promise<Access> => {
   return accessOf(
     {
       status: plan.status,
+      founding: plan.plan === 'founding',
       trialEndsAt: plan.trialEndsAt,
       currentPeriodEnd: plan.currentPeriodEnd,
     },

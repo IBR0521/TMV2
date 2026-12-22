@@ -140,3 +140,33 @@ describe('a subscription that ended', () => {
     expect(access.banner?.words).toContain('exportable');
   });
 });
+
+/**
+ * While paying is not switched on, no banner may send a carrier to a plan
+ * they cannot pick. The first carriers were heading for exactly that: a
+ * 14-day trial, then "Pick a plan in Settings" beside a button that was off.
+ */
+describe('a free period ending before paying is switched on', () => {
+  it('sends the carrier to us, never to a plan', () => {
+    for (const trialEndsAt of [inDays(5), inDays(0)]) {
+      for (const founding of [false, true]) {
+        const access = accessOf({ status: 'trialing', founding, trialEndsAt, currentPeriodEnd: null }, NOW);
+        expect(access.banner?.words).toMatch(/write to us/i);
+        expect(access.banner?.words).not.toMatch(/pick a plan/i);
+      }
+    }
+  });
+
+  it('names a founding carrier\'s six months, and keeps the same read-only rules', () => {
+    const ended = accessOf({ status: 'trialing', founding: true, trialEndsAt: inDays(0), currentPeriodEnd: null }, NOW);
+    expect(ended.state).toBe('locked');
+    expect(ended.canWrite).toBe(false);
+    expect(ended.banner?.label).toBe('Free period ended');
+    expect(ended.banner?.words).toMatch(/^Your six free months have ended, so TruckMates is read-only/);
+    expect(ended.banner?.words).toContain('exportable');
+
+    const running = accessOf({ status: 'trialing', founding: true, trialEndsAt: inDays(150), currentPeriodEnd: null }, NOW);
+    expect(running.canWrite).toBe(true);
+    expect(running.banner).toBeNull();
+  });
+});

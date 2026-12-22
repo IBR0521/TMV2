@@ -183,7 +183,7 @@ The weekly owner digest email is not an event; it is a template filled from the 
 | HOS / ELD | Not in v2. Dispatch suggestions use availability, last delivery location and home time |
 | Driver app | PWA that works offline; facts queue on the phone and sync later |
 | Pricing model | Per truck, unlimited users: $99/month includes 5 trucks, then $12 per extra truck; annual = 2 months free |
-| Trial | 14 days, no card, handled in the app (Paddle only when they pay) |
+| Trial | The first 10 carriers ("founding carriers") get 6 months free; everybody after them 14 days. No card, handled in the app (Paddle only when they pay). Owner, 15 December 2026 |
 | AI quota | About 30 document reads per truck per month (final number after measuring real cost per document) |
 | Stack | Next.js + Supabase |
 | Invoices | One load per invoice by default; the tables allow multi-load later |

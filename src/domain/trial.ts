@@ -1,10 +1,50 @@
 /**
- * The 14-day trial (docs/spec/spec.md, Decisions). The current time is always
- * an argument: the same inputs give the same answer in a test and on screen.
+ * The free period: six months for the first ten carriers, 14 days for
+ * everybody after them (docs/spec/spec.md, Decisions). The current time is
+ * always an argument: the same inputs give the same answer in a test and on
+ * screen.
  *
  * Pure: no database, no network, no clock.
  */
 export const TRIAL_DAYS = 14;
+
+/**
+ * The founding carriers (owner, 15 December 2026): the first ten to sign up
+ * get six months free while they help shape TruckMates. The database hands the
+ * places out (tm_create_company_with_owner, which has the same two numbers);
+ * these are for the words.
+ */
+export const FOUNDING_PLACES = 10;
+export const FOUNDING_MONTHS = 6;
+
+/**
+ * Whether the public site still offers founding places. The database stops
+ * giving them by itself after the tenth; this is the site's half, and is set
+ * to false by hand when that happens, so the eleventh carrier reads "14 days"
+ * before signing up rather than after. The public site cannot ask the
+ * database: nothing there is callable before sign-in.
+ */
+export const FOUNDING_OPEN = true;
+
+/**
+ * Whether a carrier can pay yet. False until Paddle is switched on (phase 8b).
+ * While it is false, a free period that ends is carried on by writing to
+ * support, so no screen may tell anybody to "pick a plan": there is nothing
+ * to pick.
+ */
+export const PAYING_IS_ON = false;
+
+/** What the public site offers, short enough for a line under a button. */
+export function freeOffer(): string {
+  return FOUNDING_OPEN
+    ? `${FOUNDING_MONTHS} months free for the first ${FOUNDING_PLACES} carriers`
+    : `${TRIAL_DAYS} days free`;
+}
+
+/** The same in two or three words, for a figure on its own. */
+export function freeOfferShort(): string {
+  return FOUNDING_OPEN ? `${FOUNDING_MONTHS} months free` : `${TRIAL_DAYS} days free`;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -22,11 +62,12 @@ export function trialHasEnded(trialEndsAt: Date | string | null, now: Date): boo
 }
 
 /** Wording for the sidebar, in the house style: facts, no sentences. */
-export function trialLabel(trialEndsAt: Date | string | null, now: Date): string {
+export function trialLabel(trialEndsAt: Date | string | null, now: Date, founding = false): string {
   const days = trialDaysLeft(trialEndsAt, now);
-  if (days === 0) return 'Trial ended';
-  if (days === 1) return 'Trial · 1 day left';
-  return `Trial · ${days} days left`;
+  const name = founding ? 'Founding carrier' : 'Trial';
+  if (days === 0) return founding ? 'Free period ended' : 'Trial ended';
+  if (days === 1) return `${name} · 1 day left`;
+  return `${name} · ${days} days left`;
 }
 
 // ---------------------------------------------------------------------------
@@ -49,6 +90,8 @@ export const TRIAL_WARNING_DAYS = 7;
 
 export type PlanState = {
   status: 'trialing' | 'active' | 'past_due' | 'cancelled';
+  /** One of the first ten carriers, free for six months. */
+  founding?: boolean;
   trialEndsAt: string | null;
   /** When the paid period ended, which is when a failed payment was due. */
   currentPeriodEnd: string | null;
@@ -92,6 +135,8 @@ export function accessOf(plan: PlanState, now: Date): Access {
   if (plan.status === 'trialing') {
     const left = days(plan.trialEndsAt, now);
 
+    const founding = plan.founding === true;
+
     if (left === 0) {
       return {
         state: 'locked',
@@ -99,10 +144,13 @@ export function accessOf(plan: PlanState, now: Date): Access {
         daysLeft: 0,
         banner: {
           tone: 'warning',
-          label: 'Trial ended',
+          label: founding ? 'Free period ended' : 'Trial ended',
           words:
-            'Your trial has ended, so TruckMates is read-only. Everything is still here and '
-            + 'still exportable. Pick a plan in Settings to carry on working.',
+            `${founding ? 'Your six free months have' : 'Your trial has'} ended, so TruckMates `
+            + 'is read-only. Everything is still here and still exportable. '
+            + (PAYING_IS_ON
+              ? 'Pick a plan in Settings to carry on working.'
+              : 'To carry on working, write to us; the address is in Settings, under Plan and billing.'),
         },
       };
     }
@@ -116,10 +164,13 @@ export function accessOf(plan: PlanState, now: Date): Access {
           ? null
           : {
               tone: left <= 3 ? 'warning' : 'info',
-              label: trialLabel(plan.trialEndsAt, now),
+              label: trialLabel(plan.trialEndsAt, now, founding),
               words:
-                `${left === 1 ? 'Tomorrow' : `In ${left} days`} this account goes read-only `
-                + 'until you pick a plan. Nothing is deleted and nothing is charged by surprise.',
+                `${left === 1 ? 'Tomorrow' : `In ${left} days`} this account goes read-only`
+                + (PAYING_IS_ON
+                  ? ' until you pick a plan. Nothing is deleted and nothing is charged by surprise.'
+                  : '. Nothing is deleted and nothing is charged. To keep it going, write to us; '
+                    + 'the address is in Settings, under Plan and billing.'),
             },
     };
   }

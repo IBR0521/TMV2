@@ -46,6 +46,14 @@ const config: CapacitorConfig = {
   android: {
     /** The driver app is portrait, like its manifest says. */
     backgroundColor: '#05080f',
+    /**
+     * Keeps location updates coming after the app has been in the background
+     * for five minutes. The modern bridge stops delivering them to the page
+     * then, which is what the background-geolocation plugin's README says to
+     * set this for (its issue 89). Found on the owner's phone, 22 December
+     * 2026: 937 metres driven with the app in the background, no readings.
+     */
+    useLegacyBridge: true,
   },
 };
 

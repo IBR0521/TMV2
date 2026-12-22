@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core';
+import { CapacitorHttp, registerPlugin } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import type { Fix } from '@/domain/geofence';
 
@@ -71,6 +71,60 @@ function native(): boolean {
 }
 
 /**
+ * Send a batch of readings.
+ *
+ * In the installed app through Android's own HTTP client, not the page's
+ * fetch: after five minutes in the background Android throttles requests the
+ * page makes, so readings piled up on the phone while the truck drove on (the
+ * background-geolocation README, its issue 14). Capacitor's native requests
+ * use the page's cookie store, so the driver's session goes with them and the
+ * endpoint needs nothing new.
+ */
+async function post(fixes: readonly Fix[]): Promise<Sent> {
+  if (native()) {
+    const response = await CapacitorHttp.post({
+      url: new URL(ENDPOINT, globalThis.location.origin).toString(),
+      headers: { 'content-type': 'application/json' },
+      data: { fixes },
+    });
+    if (response.status < 200 || response.status >= 300) throw new Error(String(response.status));
+    const body = (typeof response.data === 'string' ? JSON.parse(response.data) : response.data) as Partial<Sent>;
+    return { kept: body.kept ?? 0, noticed: body.noticed ?? [] };
+  }
+
+  const response = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ fixes }),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  return (await response.json()) as Sent;
+}
+
+/**
+ * Ask to show notifications, once, before tracking starts.
+ *
+ * Android 13 and later need this to show "Telling the office where the truck
+ * is", the notification that keeps the location service in the foreground
+ * and tells the driver it is running. Nothing asked for it before, so the
+ * service ran unseen, and Android is quicker to stop what nobody can see.
+ * The same permission later lets dispatch's alerts through. A refusal is the
+ * driver's to make, and tracking starts either way.
+ */
+async function askToNotify(): Promise<void> {
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    const now = await PushNotifications.checkPermissions();
+    if (now.receive === 'prompt' || now.receive === 'prompt-with-rationale') {
+      await PushNotifications.requestPermissions();
+    }
+  } catch {
+    // No plugin in this build, or the question could not be asked: carry on.
+  }
+}
+
+/**
  * Start reporting. Returns the way to stop, which the driver app calls when
  * the screen goes away.
  */
@@ -90,18 +144,8 @@ export async function watchWhereIAm(
     sending = true;
 
     try {
-      const response = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ fixes: batch }),
-        cache: 'no-store',
-      });
-
-      if (!response.ok) throw new Error(String(response.status));
-
+      const body = await post(batch);
       lastSentAt = Date.now();
-
-      const body = (await response.json()) as Sent;
       if (body.noticed.length > 0) onNoticed?.(body.noticed);
     } catch {
       // No signal, or the server said no. Put them back at the front — they
@@ -134,6 +178,8 @@ export async function watchWhereIAm(
   }, STILL_HERE_MS);
 
   if (native()) {
+    await askToNotify();
+
     const id = await BackgroundGeolocation.addWatcher(
       {
         /**

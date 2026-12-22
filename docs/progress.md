@@ -1,5 +1,37 @@
 # Progress
 
+## The Android app keeps tracking in the background
+
+**Status: done, PR open.** 22 December 2026. Found by the owner on their own
+phone, with the installed app: 22 readings in two hours, all while the app was
+on screen, and none for the 44 minutes and 937 metres driven with it in the
+background. The background-geolocation plugin's README names three things an
+Android app must do, and we had done none of them.
+
+- `capacitor.config.ts`: `android.useLegacyBridge`. Without it the plugin
+  stops handing readings to the page after five minutes in the background
+  (plugin issue 89). This was the silence.
+- `src/driver/position.ts` posts readings through `CapacitorHttp` in the
+  installed app: Android throttles the page's own requests after five minutes
+  in the background (plugin issue 14). The native client shares the page's
+  cookies, so the endpoint and the session are unchanged.
+- It asks for notification permission before tracking starts (Android 13 and
+  later), so "Telling the office where the truck is" shows and the service
+  runs in the foreground where Android leaves it alone.
+- Checked on the Android 16 emulator against this branch: app sent to the
+  background, a route driven for eight and a half minutes, readings kept
+  arriving at four or five a minute through minutes 5, 6 and 7. The
+  notification was up throughout.
+- The config change is in the install file, the other two come from the
+  site, so a driver needs both the new file and the deploy.
+
+### Not yet
+
+- Starting again by itself after the phone restarts, and carrying on after
+  the app is swiped away. Those need native code of our own.
+- A real phone's own battery saver (Samsung and others) can still stop it;
+  the driver may need to set TruckMates to "Unrestricted".
+
 ## A driver can open their own pay statement
 
 **Status: done, PR open.** 22 December 2026. Found by the owner on the live

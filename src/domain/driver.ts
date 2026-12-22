@@ -42,6 +42,13 @@ export type DriverLoad = {
   stops: DriverStop[];
   /** Photographs the office cannot use, and what is wrong with them. */
   retakes: Retake[];
+  /**
+   * When the last stop was left, for a delivered load. Optional because a
+   * phone may still hold loads it saved before this was sent.
+   */
+  deliveredAt?: string | null;
+  /** Whether a usable POD is on the load: one the office has not sent back. */
+  podIn?: boolean;
 };
 
 /**
@@ -116,6 +123,53 @@ export function currentLoad(loads: readonly DriverLoad[]): DriverLoad | null {
 export function upcoming(loads: readonly DriverLoad[]): DriverLoad[] {
   const current = currentLoad(loads);
   return loads.filter((load) => load.status !== 'delivered' && load.id !== current?.id);
+}
+
+/**
+ * How long a delivered load can stay on the phone, waiting for its POD.
+ *
+ * Found by the owner, 22 December 2026: the last Departed turned the load
+ * delivered, the phone dropped it, and with it the only place to send its POD
+ * and BOL. A POD is often photographed in the cab after pulling out, or that
+ * evening, and a retake can come back days later. Fourteen days is the window
+ * the driver's website already nags about a missing POD in
+ * (app/(office)/_driver/needs-you.ts); the server sends the phone nothing
+ * delivered before it.
+ */
+export const PAPERWORK_DAYS = 14;
+
+/** Once the POD is in, a delivered load stays this long for the rest (BOL, receipts). */
+const AFTER_POD_HOURS = 24;
+
+/**
+ * Delivered loads still on the phone, the most recent first: those still
+ * missing a POD, those the office sent a photograph back on, and anything
+ * delivered in the last day.
+ */
+export function delivered(loads: readonly DriverLoad[], now: Date): DriverLoad[] {
+  const recent = now.getTime() - AFTER_POD_HOURS * 3_600_000;
+  const oldest = now.getTime() - PAPERWORK_DAYS * 86_400_000;
+
+  return loads
+    .filter((load) => {
+      if (load.status !== 'delivered') return false;
+      const at = load.deliveredAt == null ? null : Date.parse(load.deliveredAt);
+      // A phone holding a load from before deliveredAt was sent: keep it until
+      // the next sync brings the date.
+      if (at === null || Number.isNaN(at)) return true;
+      if (at < oldest) return false;
+      return load.podIn !== true || (load.retakes ?? []).length > 0 || at >= recent;
+    })
+    .sort((a, b) => (b.deliveredAt ?? '').localeCompare(a.deliveredAt ?? ''));
+}
+
+/**
+ * The loads paperwork can go on, the likeliest first: the one being run, then
+ * the ones just delivered.
+ */
+export function paperworkLoads(loads: readonly DriverLoad[], now: Date): DriverLoad[] {
+  const current = currentLoad(loads);
+  return [...(current === null ? [] : [current]), ...delivered(loads, now)];
 }
 
 function nextAppointment(load: DriverLoad): string | null {

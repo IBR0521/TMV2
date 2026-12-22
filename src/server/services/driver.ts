@@ -1,4 +1,4 @@
-import type { DriverLoad, DriverStop, FactKind } from '@/domain/driver';
+import { PAPERWORK_DAYS, type DriverLoad, type DriverStop, type FactKind } from '@/domain/driver';
 import { complianceKindLabel, expiryOf, type ComplianceKind, type Expiry } from '@/domain/fleet';
 import { wallClockOf } from '@/domain/time';
 import type { Ctx } from '../context';
@@ -31,25 +31,41 @@ const STOP_COLUMNS =
 /**
  * The loads this driver is on, newest work first.
  *
- * Delivered loads are included for the day they were delivered, so a driver
- * who taps the last departure still sees the load finish rather than watching
- * it vanish from the screen.
+ * Delivered loads come too, so the driver can still send their POD and BOL
+ * and answer a retake; the phone decides which to show (delivered() in
+ * src/domain/driver.ts). Before 22 December 2026 it threw them all away the
+ * moment they were delivered. `forPhone` sends only the last PAPERWORK_DAYS of
+ * them, since a phone keeps everything it is sent; the driver's website shows
+ * the whole history.
  */
-export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
-  const { data: loads, error } = await ctx.db
+export async function myLoads(
+  ctx: DriverCtx,
+  options: { forPhone?: boolean; now?: Date } = {},
+): Promise<DriverLoad[]> {
+  let query = ctx.db
     .from('loads')
-    .select('id, load_number, status')
+    .select('id, load_number, status, delivered_at')
     .eq('company_id', ctx.companyId)
-    .eq('driver_id', ctx.driverId)
-    .in('status', ['dispatched', 'in_transit', 'delivered'])
-    .order('created_at', { ascending: true });
+    .eq('driver_id', ctx.driverId);
+
+  if (options.forPhone === true) {
+    const now = options.now ?? new Date();
+    const since = new Date(now.getTime() - PAPERWORK_DAYS * 86_400_000).toISOString();
+    query = query.or(
+      `status.in.(dispatched,in_transit),and(status.eq.delivered,delivered_at.gte.${since})`,
+    );
+  } else {
+    query = query.in('status', ['dispatched', 'in_transit', 'delivered']);
+  }
+
+  const { data: loads, error } = await query.order('created_at', { ascending: true });
 
   if (error) fail(error, 'Your loads could not be read.');
   if (loads.length === 0) return [];
 
   const loadIds = loads.map((load) => load.id);
 
-  const [stops, facilities, retakes] = await Promise.all([
+  const [stops, facilities, papers] = await Promise.all([
     ctx.db
       .from('load_stops')
       .select(STOP_COLUMNS)
@@ -59,19 +75,20 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
     // Readable only for the docks on this driver's own loads; see the policy
     // facilities_read_on_own_loads.
     ctx.db.from('facilities').select('id, name, address'),
-    // Photographs the office cannot use. The driver reads these on their own
-    // loads already, which is why the request lives on the document.
+    // The paperwork on these loads: which photographs the office cannot use
+    // (the request lives on the document, which the driver reads on their own
+    // loads already) and whether a usable POD is in.
     ctx.db
       .from('documents')
       .select('id, kind, load_id, retake')
       .eq('company_id', ctx.companyId)
-      .in('load_id', loadIds)
-      .not('retake', 'is', null),
+      .in('load_id', loadIds),
   ]);
 
   if (stops.error) fail(stops.error, 'Your stops could not be read.');
   if (facilities.error) fail(facilities.error, 'Your stops could not be read.');
-  if (retakes.error) fail(retakes.error, 'Your paperwork could not be read.');
+  if (papers.error) fail(papers.error, 'Your paperwork could not be read.');
+  const retakes = { data: papers.data.filter((row) => row.retake !== null) };
 
   const dockById = new Map(facilities.data.map((row) => [row.id, row] as const));
 
@@ -110,6 +127,8 @@ export async function myLoads(ctx: DriverCtx): Promise<DriverLoad[]> {
       retakes: retakes.data
         .filter((row) => row.load_id === load.id && row.retake !== null)
         .map((row) => ({ documentId: row.id, kind: row.kind, words: row.retake as string })),
+      deliveredAt: load.delivered_at,
+      podIn: papers.data.some((row) => row.load_id === load.id && row.kind === 'pod' && row.retake === null),
     }));
 }
 

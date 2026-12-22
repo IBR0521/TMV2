@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   appointmentWords,
   currentLoad,
+  delivered,
+  paperworkLoads,
   factFor,
   inOrder,
   nextStop,
@@ -320,5 +322,56 @@ describe('a fact that has been sent but not applied yet', () => {
     });
 
     expect(stillShows([load()], photo)).toBe(false);
+  });
+});
+
+describe('a delivered load, for its paperwork', () => {
+  // Found by the owner, 22 December 2026: the last Departed made the load
+  // vanish from the phone, and with it the only place to send its POD.
+  const now = new Date('2026-12-22T18:00:00Z');
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
+
+  it('stays while its POD is missing', () => {
+    const done = load({ id: 'done', status: 'delivered', deliveredAt: hoursAgo(72), podIn: false });
+    expect(delivered([done], now).map((one) => one.id)).toEqual(['done']);
+  });
+
+  it('stays a day after the POD is in, for the BOL and receipts, then goes', () => {
+    const today = load({ id: 'today', status: 'delivered', deliveredAt: hoursAgo(5), podIn: true });
+    const older = load({ id: 'older', status: 'delivered', deliveredAt: hoursAgo(30), podIn: true });
+    expect(delivered([today, older], now).map((one) => one.id)).toEqual(['today']);
+  });
+
+  it('stays while a photograph has been sent back, POD or not', () => {
+    const sentBack = load({
+      id: 'retake',
+      status: 'delivered',
+      deliveredAt: hoursAgo(48),
+      podIn: true,
+      retakes: [{ documentId: 'd1', kind: 'bol', words: 'Too blurred to read.' }],
+    });
+    expect(delivered([sentBack], now)).toHaveLength(1);
+  });
+
+  it('goes after fourteen days, POD or not', () => {
+    const stale = load({ id: 'stale', status: 'delivered', deliveredAt: hoursAgo(15 * 24), podIn: false });
+    expect(delivered([stale], now)).toEqual([]);
+  });
+
+  it('is kept when a phone holds it from before the delivery time was sent', () => {
+    expect(delivered([load({ status: 'delivered' })], now)).toHaveLength(1);
+  });
+
+  it('comes after the load being run, newest delivery first', () => {
+    const running = load({ id: 'running', status: 'in_transit' });
+    const first = load({ id: 'first', status: 'delivered', deliveredAt: hoursAgo(50), podIn: false });
+    const second = load({ id: 'second', status: 'delivered', deliveredAt: hoursAgo(2), podIn: false });
+    expect(paperworkLoads([first, running, second], now).map((one) => one.id)).toEqual([
+      'running',
+      'second',
+      'first',
+    ]);
+    // And it is still not "the load you are on".
+    expect(currentLoad([first, second])).toBeNull();
   });
 });

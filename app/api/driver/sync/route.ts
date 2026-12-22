@@ -116,7 +116,7 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const applied = await recordFacts(driver, parsed.data.items);
-    const loads = await myLoads(driver);
+    const loads = await myLoads(driver, { forPhone: true });
 
     return NextResponse.json({ applied, loads });
   } catch (problem) {
@@ -141,5 +141,5 @@ export async function GET(): Promise<Response> {
   const slowDown = await tooMuch(ctx);
   if (slowDown !== null) return slowDown;
 
-  return NextResponse.json({ applied: [], loads: await myLoads(asDriver(ctx)) });
+  return NextResponse.json({ applied: [], loads: await myLoads(asDriver(ctx), { forPhone: true }) });
 }

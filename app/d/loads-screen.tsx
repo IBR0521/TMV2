@@ -13,6 +13,7 @@ import {
 import {
   appointmentWords,
   currentLoad,
+  delivered,
   navigationHref,
   nextStop,
   stopAction,
@@ -51,10 +52,15 @@ export function LoadsScreen({
   const stop = load === null ? null : nextStop(load);
   const action = stopAction(stop);
   const rest = upcoming(driver.loads);
+  // Just delivered: still here for the paperwork (src/domain/driver.ts).
 
   // The clock comes from the server for the first paint and from the phone
   // afterwards, so "Today" is right either way without a hydration mismatch.
   const asOf = ready ? new Date() : new Date(now);
+
+  // Just delivered: still here for the paperwork (src/domain/driver.ts).
+  const done = delivered(driver.loads, asOf);
+  const retakes = [...(load === null ? [] : [load]), ...done].flatMap((one) => one.retakes ?? []);
 
   return (
     <DriverScreen
@@ -69,13 +75,13 @@ export function LoadsScreen({
         </Notice>
       )}
 
-      {(load?.retakes ?? []).map((retake) => (
+      {retakes.map((retake) => (
         <Notice key={retake.documentId} tone="warning" label="Take it again">
           {retake.words}
         </Notice>
       ))}
 
-      {load === null || stop === null ? (
+      {load === null && done.length > 0 ? null : load === null || stop === null ? (
         <DriverCard label={load === null ? 'No loads' : 'Load finished'}>
           <div className="font-medium">
             {load === null ? 'Nothing assigned to you' : `Load #${load.loadNumber} is finished`}
@@ -126,6 +132,25 @@ export function LoadsScreen({
               {action.label}
             </Button>
           )}
+        </>
+      )}
+
+      {done.length === 0 ? null : (
+        <>
+          <DriverCaption>{done.length === 1 ? 'Delivered' : `Delivered · ${done.length}`}</DriverCaption>
+          {done.map((other) => (
+            <DriverCard key={other.id} label={`Delivered load ${other.loadNumber}`}>
+              <div className="font-medium">Load #{other.loadNumber} is delivered</div>
+              <DriverCaption>
+                {other.podIn === true
+                  ? 'The POD is in. Send anything else that goes with it, like the BOL or a lumper receipt.'
+                  : 'Send the signed POD and the BOL so the office can bill it.'}
+              </DriverCaption>
+              <Button size="field" href={`/d/capture?load=${other.id}`} className="mt-3.5">
+                Send paperwork
+              </Button>
+            </DriverCard>
+          ))}
         </>
       )}
 

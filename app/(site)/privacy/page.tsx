@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PageHead, Prose } from '@/ui/site/pieces';
 import { Clause } from '../clause';
 import { LEGAL, legalIsReady } from '../legal';
+import { POSITION_DAYS } from '@/domain/retention';
 import { dayWords } from '@/domain/time';
 
 export const metadata = {
@@ -57,10 +58,17 @@ export default function PrivacyPage() {
             payments, costs, fuel purchases and maintenance records.
           </p>
           <p>
-            <strong>The driver app:</strong> when a driver marks a stop arrived or departed, the
-            phone records where it happened, so an arrival time can be trusted. It is recorded at
-            those moments only. TruckMates does not follow a truck down the road, and there is no
-            continuous tracking in it.
+            <strong>Where the truck is:</strong> if the driver allows it on their phone, the
+            installed Android app records the phone&rsquo;s location while the driver has a load
+            under way, as often as every 30 seconds, even when the app is closed. It stops by
+            itself when the driver has no load under way, or signs out. Opening the app without a
+            load can still record where the phone is at that moment. In a web browser, location is
+            recorded while the driver page is open and on screen, with or without a load.
+          </p>
+          <p>
+            The carrier&rsquo;s office uses it to see its trucks on a map and to mark arrivals and
+            departures without anybody typing them. Each location is deleted after {POSITION_DAYS}{' '}
+            days. The arrival and departure times stay with the load.
           </p>
           <p>
             <strong>Using the service:</strong> sign-in times, the pages an account opened and
@@ -84,7 +92,19 @@ export default function PrivacyPage() {
             server; <strong>Paddle</strong> takes payment and is the merchant of record;{' '}
             <strong>Resend</strong> sends the email, including the invoices you send to brokers;{' '}
             <strong>Anthropic</strong> reads documents you upload so the fields can be filled in;{' '}
-            <strong>Sentry</strong> receives error reports so faults can be fixed.
+            <strong>Sentry</strong> receives error reports so faults can be fixed;{' '}
+            <strong>Google</strong> delivers alerts to the Android driver app, through Firebase
+            Cloud Messaging; <strong>Cloudflare</strong> forwards the email you send to our support
+            address.
+          </p>
+          <p>
+            Addresses are looked up with <strong>Photon</strong>, run by komoot, as you type them,
+            and with the <strong>US Census Bureau</strong>. Map pictures come from{' '}
+            <strong>OpenFreeMap</strong>, and a DOT number is looked up in the{' '}
+            <strong>US Department of Transportation</strong>&rsquo;s public records. They are sent
+            the address, the area of the map or the number, not your name or your company&rsquo;s.
+            Photon and OpenFreeMap are asked by your browser directly, so they also see its
+            internet address.
           </p>
           <p>
             That is the whole list. If it changes, this page changes with it. We may also disclose
@@ -117,8 +137,9 @@ export default function PrivacyPage() {
         <Clause title="Your rights">
           <p>
             You can ask for a copy of the personal data we hold about you, ask us to correct it, or
-            ask us to delete it. Most of it you can do yourself: everything in TruckMates can be
-            exported from Settings at any time, including while an account is read-only.
+            ask us to delete it. Some of it you can do yourself: invoices, payments, costs, driver
+            pay and reports can be downloaded as files at any time, including while an account is
+            read-only. For anything else, write to us.
           </p>
           <p>
             Where a driver asks about their own data, we will point them to the carrier that

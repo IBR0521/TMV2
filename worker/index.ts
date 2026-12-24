@@ -13,6 +13,7 @@ import { geocodeFacilities } from './tasks/geocode-facilities';
 import { processEvent } from './tasks/process-event';
 import { sendWeeklyDigest } from './tasks/send-weekly-digest';
 import { sweepEvents } from './tasks/sweep-events';
+import { sweepPositions } from './tasks/sweep-positions';
 
 /**
  * The worker: a plain Node process that reads jobs from Postgres and applies
@@ -34,6 +35,7 @@ async function main(): Promise<void> {
     taskList: {
       process_event: processEvent,
       sweep_events: sweepEvents,
+      sweep_positions: sweepPositions,
       check_compliance_expiry: checkComplianceExpiry,
       check_maintenance_due: checkMaintenanceDue,
       send_weekly_digest: sendWeeklyDigest,
@@ -71,6 +73,10 @@ async function main(): Promise<void> {
       // Every hour, every day: the job itself decides whose Monday morning it
       // is, in their own zone, and skips a carrier whose week is covered.
       '5 * * * * send_weekly_digest',
+      // Truck locations older than 30 days, as the privacy page promises.
+      // Hourly rather than nightly, so a worker that was off at one hour
+      // catches up at the next.
+      '40 * * * * sweep_positions',
     ].join('\n'),
   });
 
@@ -92,6 +98,7 @@ async function main(): Promise<void> {
           tasks: [
             'process_event',
             'sweep_events',
+            'sweep_positions',
             'check_compliance_expiry',
             'geocode_facilities',
             'apply_driver_facts',

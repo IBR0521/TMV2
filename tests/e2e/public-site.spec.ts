@@ -54,6 +54,9 @@ test('the terms and the privacy notice are one click from any page', async ({ pa
   // Every company that touches a carrier's data is named.
   await expect(page.getByText('Supabase')).toBeVisible();
   await expect(page.getByText('Anthropic', { exact: true })).toBeVisible();
+  await expect(page.getByText('Google', { exact: true })).toBeVisible();
+  // It once said there was no continuous tracking, after the app had it.
+  await expect(page.getByText('Each location is deleted after 30 days.')).toBeVisible();
 
   await page.getByRole('contentinfo').getByRole('link', { name: 'Terms' }).click();
   await expect(page).toHaveURL(/\/terms$/);

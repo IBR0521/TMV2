@@ -1,5 +1,35 @@
 # Progress
 
+## Locations are deleted after 30 days, and the privacy page tells the truth
+
+**Status: built, not merged. No migration.** 24 December 2026. The public
+privacy page said "there is no continuous tracking" while the Android app
+records the truck with the app closed, and the driver_positions migration
+said rows were swept at 30 days by a job nobody had written.
+
+- `worker/tasks/sweep-positions.ts`: every hour, deletes locations older than
+  `POSITION_DAYS` (`src/domain/retention.ts`), for every carrier. Arrival and
+  departure times on the stops stay. The privacy page prints the same number.
+- **Privacy page** (dated 24 December): when the app and the browser record
+  location, what for, and for how long. The list of companies adds Google
+  (push alerts), Cloudflare (support email), Photon, the Census Bureau,
+  OpenFreeMap and the USDOT lookup. "Everything can be exported" is now what
+  can be: invoices, payments, costs, driver pay and reports.
+- Tests: `tests/rls/sweep-positions.test.ts`, `tests/domain/retention.test.ts`,
+  and the public-site end-to-end test reads the 30-day sentence.
+
+Next: restart the live worker on the merged code. Until it runs, nothing is
+deleted.
+
+Open questions:
+- In a browser, the driver page records location with no load under way. The
+  page says so; the Android app stops. Should the browser stop too?
+- The terms and the home page still say everything can be exported. There is
+  no download of documents, drivers, customers or full load records.
+- "Close your account and we delete it after 90 days" has no button and no
+  job: it is done by hand.
+- The new wording has not been read by a lawyer.
+
 ## Tracking survives the app being swiped away and the phone restarting
 
 **Status: done, PR open.** 22 December 2026, the owner's next ask after the

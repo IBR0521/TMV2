@@ -20,7 +20,7 @@ export const LEGAL = {
   /** Where a customer writes about their data. One inbox for now. */
   privacyEmail: 'support@truckmates-logistic.com',
   /** The day these documents last changed. */
-  updatedOn: '2026-12-22',
+  updatedOn: '2026-12-24',
 } as const;
 
 /** True while any of the above is still a placeholder. */
